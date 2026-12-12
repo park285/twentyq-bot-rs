@@ -45,7 +45,7 @@ cargo run --locked --example korean_decisions -- score \
 
 ## 비용과 실패 처리
 
-[API 키 관리 지침](https://aistudio.google.com/docs/api-key)에 맞춰 서버에서만 키를 읽고 `x-goog-api-key` 헤더에 넣습니다. 키는 URL에 넣지 않습니다. 요청 전 SQLite에 호출 시작을 기록합니다. Decisions는 리디렉션과 자동 재시도를 끄고, 결과가 불확실한 중단 작업은 재호출하지 않습니다. 오류·유보 시 점수와 정답 대기 시간은 유지합니다.
+[API 키 관리 지침](https://aistudio.google.com/docs/api-key)에 맞춰 서버에서만 키를 읽고 `x-goog-api-key` 헤더에 넣습니다. 키는 URL에 넣지 않습니다. Google AI Studio에서 봇 전용 서비스 계정에 연결된 인증 키를 발급하고 Generative Language API로 제한하십시오. 제한이 없는 표준 키는 거부됩니다. Vertex의 ADC와 별도로 관리하고 노출 시에는 키를 교체하십시오. 인증 키의 사용 기록은 Cloud의 서비스 계정 사용 지표에 나타나지 않으므로 별도로 프로젝트 할당량과 사용량을 확인하십시오. 요청 전 SQLite에 호출 시작을 기록합니다. Decisions는 리디렉션과 자동 재시도를 끄고, 결과가 불확실한 중단 작업은 재호출하지 않습니다. 오류·유보 시 점수와 정답 대기 시간은 유지합니다.
 
 Vertex AI는 `global` 위치의 `gemini-3.8-flash`를 기본값으로 사용하며 `VERTEX_MODEL`로 변경할 수 있습니다. 생성된 힌트에 정답·별칭·금지 단서가 포함되는지 검사합니다. 로컬 후보가 없을 때만 주제를 생성합니다. 정상적으로 생성됐지만 금지 목록에 있거나 분류와 맞지 않는 후보에 한해 총 네 번까지 새 후보를 요청할 수 있습니다.
 

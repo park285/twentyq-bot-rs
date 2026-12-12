@@ -1,5 +1,7 @@
 # 한 자리만 남은 대기열
 
+동기화 커밋: 652985b8cfa8b340fb46c8c80d9fc8f947a8c47f
+
 두 요청이 같은 게임에 동시에 도착할 때 마지막 한 자리를 둘 다 차지할 수 있는지 검사한다. 정상 설정에서 고유 상태 80개를 탐색한다.
 
 `LockPendingQueueGuard`는 `iris-shared-sqlitedb` 쓰기 트랜잭션이 획득한 SQLite 쓰기 권한을 나타낸다. `src/store/queue.rs`의 `enqueue`는 그 안에서 만료분을 지우고 `pending_capacity.sql`로 대기 중인 사용자와 총수를 확인한 뒤 `pending_insert.sql`을 실행한다. `0001_delivery.sql`의 부분 고유 인덱스는 queued 사용자 중복도 차단한다. `pending_refresh.sql`은 큐 전체 TTL 모드에만 사용한다.
