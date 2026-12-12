@@ -1,0 +1,11 @@
+FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.title="twentyq-bot-rs" \
+      org.opencontainers.image.source="https://github.com/park285/twentyq-bot-rs" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+COPY --chmod=0755 twentyq twentyq-state /app/
+USER 1000:1000
+ENTRYPOINT ["/app/twentyq"]
+CMD ["--serve"]

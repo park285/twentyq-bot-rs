@@ -92,3 +92,22 @@ PR과 `main` 푸시에서 위 검사를 모두 실행합니다. `fast-gate`는 �
 `cargo audit`에서는 잠금 파일에만 남는 선택 의존성 `chrono`의 유지보수 중단 공지 `RUSTSEC-2026-0543` 한 건만 제외합니다. `cargo deny`에서는 지원하는 Linux x86_64·aarch64의 전체 기능 그래프에 `chrono`가 들어오면 차단합니다. 실제 빌드와 실행 테스트는 Linux x86_64 기준입니다.
 
 라이선스는 [Apache-2.0](LICENSE)입니다.
+
+## Linux ARM64 서비스 이미지
+
+서비스 릴리스는 `VERSION`으로 관리합니다. Rust 도구 모음에 `aarch64-unknown-linux-gnu` 타깃이 필요하며 빌드 호스트에서 Zig, cargo-zigbuild와 Podman을 사용합니다. 깨끗한 체크아웃에서 아래 명령을 실행합니다.
+
+```sh
+set -eu
+test -z "$(git status --porcelain)"
+revision="$(git rev-parse HEAD)"
+version="$(cat VERSION)"
+cargo zigbuild --release --locked --target aarch64-unknown-linux-gnu.2.39 --bins
+context="$(mktemp -d)"
+install -m 0755 target/aarch64-unknown-linux-gnu/release/twentyq target/aarch64-unknown-linux-gnu/release/twentyq-state "$context/"
+podman build --platform linux/arm64 --network none -f deploy/Containerfile \
+  --build-arg "VERSION=$version" --build-arg "REVISION=$revision" \
+  -t "localhost/twentyq-bot-rs:$version" "$context"
+```
+
+기본 진입점은 `/app/twentyq --serve`입니다. 상태 관리용 진입점은 `/app/twentyq-state`입니다. 먼저 빈 전용 디렉터리에 UID 1000의 쓰기 권한을 설정하고 `fresh` 또는 이관 절차를 한 번 실행합니다. 기존 DB를 여는 `check`도 마이그레이션을 적용하므로 전환 전에는 프로세스를 멈추고 복원 가능한 사본을 준비합니다. 컨테이너 파일 시스템은 읽기 전용으로 두고 DB 디렉터리만 쓰기 가능하게 마운트합니다. 인증 설정은 실행 시 별도로 주입합니다. 외부 연결을 막고 준비 상태만 검사할 때는 네트워크를 `none`으로 두고 컨테이너의 네트워크 네임스페이스 안에서 `/health`와 `/ready`를 확인합니다.
