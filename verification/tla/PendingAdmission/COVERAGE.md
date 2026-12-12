@@ -9,3 +9,7 @@
 `AdmissionCapacity`는 커밋된 요청이 하나 이하임을 확인한다. `mutations/BypassGuard.cfg`로 직렬화를 빼면 서로 다른 사용자의 두 요청이 모두 빈자리를 읽고 함께 커밋한다. 같은 사용자의 후속 행, TTL 경계, 실제 SQL의 롤백은 `src/store/tests/queue.rs`에서 검사한다. 모델은 한 방과 두 사용자로 제한하고 DB 파일 손상이나 대기 시간은 다루지 않는다.
 
 `make formal`로 모델과 반례를 실행한다. `seal.sha256`은 이 디렉터리의 모델·설정과 관련 소스, SQL, SQLite 크레이트 버전을 연결한다. 입력이 바뀌면 관계와 반례를 대조하고 `bash scripts/ci/verify-tools.sh formal --update-seal` 후 `make formal`을 다시 실행한다.
+
+게임별 `SAVEPOINT game_turn` 안에서 빈자리 확인과 대기열 추가를 순서대로 처리한다. 실패한 게임만 되돌린 후 다음 게임을 진행한다. 최종 커밋 실패 시 그 묶음 전체에 성공을 알리지 않는다. `src/store/tests/commit.rs`에서 한쪽의 답장 저장을 실패시켜 상태와 통계가 분리되는지 확인한다.
+
+`7cfd361` 이후 변경분에서 네 모델과 21개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 위 동기화 커밋은 마지막으로 기록된 기준점이다.

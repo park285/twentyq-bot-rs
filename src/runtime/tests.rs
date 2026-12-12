@@ -68,10 +68,25 @@ struct WebhookClient {
     addr: SocketAddr,
 }
 
+fn message(id: &str, text: &str) -> Value {
+    json!({"messageId":id,"room":"room","userId":"user","sender":"guest","text":text,"chatLogId":"100","type":"1"})
+}
+
 impl WebhookClient {
-    async fn post(&self, id: &str, text: &str, secret: &str) -> StatusCode {
+    async fn in_thread(&self, id: &str, text: &str, thread: &str) {
+        assert_eq!(self.post(id, text, Some(thread)).await, StatusCode::OK);
+    }
+
+    async fn post(&self, id: &str, text: &str, thread: Option<&str>) -> StatusCode {
+        let mut body = message(id, text);
+        if let Some(root) = thread {
+            body["threadId"] = root.into();
+        }
+        self.signed(id, body, WEBHOOK).await
+    }
+
+    async fn signed(&self, id: &str, json: Value, secret: &str) -> StatusCode {
         let Self { client, addr } = self;
-        let json = json!({"messageId":id,"room":"room","userId":"user","sender":"guest","text":text,"chatLogId":"100","threadId":"100","type":"1"});
         let mut request = Request::post(format!("https://{addr}/webhook/iris"))
             .header(header::HOST, addr.to_string())
             .header(header::CONTENT_TYPE, "application/json")
@@ -86,7 +101,7 @@ impl WebhookClient {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn signed_h3_to_google_mock_and_iris_h3_uses_one_receipt_per_message() {
+async fn signed_h3_routes_decisions_hints_and_room_replies_to_their_own_threads() {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     tls::certificate(dir.path());
     let endpoint = tls::server(dir.path());
@@ -119,7 +134,9 @@ async fn signed_h3_to_google_mock_and_iris_h3_uses_one_receipt_per_message() {
     timeout(Duration::from_secs(12), async {
         let local = verify_probes(http).await;
         start_and_repeat(&client, &mut rx).await;
+        check_hint_thread(&client, &listener, &mut rx).await;
         check_question(&client, listener, &mut rx).await;
+        check_room_reply(&client, &mut rx).await;
         verify_diagnostics(&local, metrics, http).await;
     })
     .await
@@ -155,11 +172,7 @@ async fn local_service(path: &Path, addr: SocketAddr) -> (Arc<Store>, Arc<Servic
     let config = Config::load(&env).unwrap();
     let store = Arc::new(Store::create(&config.database).await.unwrap());
     let (decisions, listener) = local_client().await;
-    let vertex = Vertex::new(
-        &env,
-        google_cloud_auth::credentials::anonymous::Builder::new().build(),
-    )
-    .unwrap();
+    let vertex = Vertex::local_gemini(&env, &decisions, &listener);
     let service = Service::new(
         &env,
         config,
@@ -187,15 +200,20 @@ async fn verify_probes(http: SocketAddr) -> reqwest::Client {
 async fn start_and_repeat(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
     let start = "/스자 시작 생물";
     reject_unsigned(client, start).await;
-    assert_eq!(client.post("start", start, WEBHOOK).await, StatusCode::OK);
+    assert_eq!(client.post("start", start, None).await, StatusCode::OK);
     check_waiting(&rx.recv().await.unwrap());
     let reply = rx.recv().await.unwrap();
     check_start(&reply);
-    assert_eq!(client.post("start", start, WEBHOOK).await, StatusCode::OK);
+    assert_eq!(client.post("start", start, None).await, StatusCode::OK);
 }
 
 async fn reject_unsigned(client: &WebhookClient, start: &str) {
-    assert!(!client.post("start", start, "wrong").await.is_success());
+    assert!(
+        !client
+            .signed("start", message("start", start), "wrong")
+            .await
+            .is_success()
+    );
 }
 
 fn check_waiting(reply: &Value) {
@@ -210,20 +228,88 @@ fn check_start(reply: &Value) {
     assert!(reply["data"].as_str().unwrap().contains("생물"));
 }
 
+async fn check_hint_thread(
+    client: &WebhookClient,
+    listener: &TcpListener,
+    rx: &mut mpsc::Receiver<Value>,
+) {
+    let thread = "891234567891234567";
+    client.in_thread("other", "/스자 시작 음식", thread).await;
+    check_wait_and_reply(rx, thread, "other", "음식").await;
+
+    client.in_thread("hint", "/스자 힌트", thread).await;
+    serve_hint(listener).await;
+    check_wait_and_reply(rx, thread, "hint", "띠리링").await;
+}
+
+async fn check_wait_and_reply(
+    rx: &mut mpsc::Receiver<Value>,
+    thread: &str,
+    id: &str,
+    expected: &str,
+) {
+    let notice = receive_thread(rx, thread, id, "waiting").await;
+    assert!(notice.contains("잠시만"));
+    let answer = receive_thread(rx, thread, id, "reply").await;
+    assert!(answer.contains(expected));
+}
+
+async fn receive_thread(
+    rx: &mut mpsc::Receiver<Value>,
+    thread: &str,
+    id: &str,
+    phase: &str,
+) -> String {
+    let reply = rx.recv().await.unwrap();
+    assert_eq!(reply["threadId"], thread);
+    assert_eq!(
+        reply["clientRequestId"],
+        format!("twentyq:v1:{id}:{phase}:0")
+    );
+    reply["data"].as_str().unwrap().to_owned()
+}
+
+async fn serve_hint(listener: &TcpListener) {
+    let hints = json!({"hints":["띠리링"],"thought_signature":""});
+    let body = json!({"candidates":[{"content":{"parts":[{"text":hints.to_string()}]},"finishReason":"STOP"}]});
+    let (headers, _) = crate::test_http::serve_json(
+        listener,
+        200,
+        "text/event-stream",
+        &format!("data: {body}\n\n"),
+    )
+    .await;
+    assert!(
+        headers.starts_with("post /v1beta/models/gemini-3.8-flash:streamgeneratecontent?alt=sse ")
+    );
+    assert!(headers.contains("x-goog-api-key: test-only\r\n"));
+    assert!(!headers.contains("authorization:"));
+}
+
+async fn check_room_reply(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
+    assert_eq!(
+        client.post("room", "/스자 모델", None).await,
+        StatusCode::OK
+    );
+    let reply = rx.recv().await.unwrap();
+    assert_eq!(reply["clientRequestId"], "twentyq:v1:room:reply:0");
+    assert!(reply["threadId"].is_null());
+    assert!(reply["data"].as_str().unwrap().contains("Gemini API"));
+}
+
 async fn check_question(
     client: &WebhookClient,
     listener: TcpListener,
     rx: &mut mpsc::Receiver<Value>,
 ) {
-    assert_eq!(
-        client.post("question", "/스자 숲에 사나요", WEBHOOK).await,
-        StatusCode::OK
-    );
+    client
+        .in_thread("question", "/스자 숲에 사나요", "100")
+        .await;
     let request = decide(listener, 200, &property("yes", 0.99).to_string()).await;
     assert_eq!(request["model"], decisions::MODEL);
-    let answer = rx.recv().await.unwrap();
-    assert_eq!(answer["clientRequestId"], "twentyq:v1:question:reply:0");
-    assert!(answer["data"].as_str().unwrap().contains("숲에 사나요"));
+    let text = receive_thread(rx, "100", "question", "reply").await;
+    assert!(text.contains("생물") && text.contains("남은힌트1"));
+    assert!(text.contains("숲에 사나요"));
 }
 
 async fn verify_diagnostics(client: &reqwest::Client, metrics: SocketAddr, http: SocketAddr) {
@@ -271,6 +357,7 @@ async fn check_workers(client: &reqwest::Client, endpoint: &str) {
 fn check_metrics(data: &str) {
     for expected in [
         "twentyq_decisions_requests_total 1\n",
+        "twentyq_gemini_requests_total 1\n",
         "twentyq_decisions_input_tokens_total 81\n",
         "twentyq_decisions_observed_usage_total 1\n",
         "twentyq_pending_queue_rows",
@@ -324,4 +411,70 @@ async fn waiting_for_one_room_does_not_block_a_newly_due_room() {
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn only_definite_write_contention_yields_the_worker_without_stopping_the_service() {
+    use sqlitedb::rusqlite::{self, ffi};
+    use std::sync::atomic::Ordering;
+
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (store, service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    let busy = || rusqlite::Error::SqliteFailure(ffi::Error::new(ffi::SQLITE_BUSY), None);
+    let respond = |error| service.completed(Err(bot::Error::State(error)));
+    for error in [
+        store::Error::Expired,
+        store::Error::Database(sqlitedb::Error::Deadline),
+        store::Error::Database(sqlitedb::Error::Sqlite {
+            action: "begin transaction",
+            source: busy(),
+        }),
+        store::Error::Sql(busy()),
+    ] {
+        assert!(!respond(error).unwrap());
+    }
+    assert!(respond(store::Error::CommitUnknown(busy())).is_err());
+    assert!(respond(store::Error::Database(sqlitedb::Error::Closed)).is_err());
+    assert_eq!(store.activity.contention.load(Ordering::Relaxed), 4);
+}
+
+#[tokio::test]
+async fn fatal_worker_error_stops_claims_and_drains_unrelated_jobs_before_returning() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let endpoint = tls::server(dir.path());
+    let (_store, service, _listener) =
+        local_service(dir.path(), endpoint.local_addr().unwrap()).await;
+    let mut pool = JoinSet::new();
+    let stop = service.stop.clone();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    pool.spawn(async move {
+        stop.cancelled().await;
+        tx.send(()).unwrap();
+        Ok(bot::Progress::Completed)
+    });
+    pool.spawn(async { Err(bot::Error::Settings) });
+    let result = timeout(
+        Duration::from_secs(3),
+        service.drain_games(
+            pool,
+            Err(Error::State(store::Error::InvalidData)),
+            std::convert::identity,
+        ),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        result,
+        Err(Error::State(store::Error::InvalidData))
+    ));
+    rx.await.unwrap();
+    assert!(service.stop.is_cancelled());
+    timeout(
+        Duration::from_secs(1),
+        service.store.activity.reply_ready.notified(),
+    )
+    .await
+    .unwrap();
 }

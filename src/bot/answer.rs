@@ -55,7 +55,7 @@ impl Bot {
                 reply.participation = Participation::Register;
                 return Ok(reply);
             }
-            Next::RateLimited(seconds) if claim.pending_id().is_some() => {
+            Next::RateLimited(seconds) if matches!(turn.lane, Lane::Chain { .. }) => {
                 return Err(Error::Cooldown(seconds));
             }
             Next::RateLimited(seconds) => return Ok(rate_limited(seconds)),

@@ -65,7 +65,7 @@ struct Service {
 pub async fn serve(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
     let decisions = Decisions::from_env(env)?;
-    let vertex = Vertex::from_env(env)?;
+    let vertex = Vertex::for_bot(env, &decisions)?;
     let mut term = signal(SignalKind::terminate()).map_err(|_| Error::Listener)?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| Error::Listener)?;
     let shutdown = async move {
@@ -87,6 +87,10 @@ pub async fn serve(env: &Env) -> Result<(), Error> {
         service.supervise(listeners, metrics, shutdown).await
     }
     .await;
+    store.write_tasks.close();
+    timeout(store::ADMISSION_TIMEOUT, store.write_tasks.wait())
+        .await
+        .map_err(|_| Error::Drain)?;
     let closing = Arc::try_unwrap(store)
         .map_err(|_| Error::Drain)?
         .close()
@@ -146,7 +150,7 @@ impl Service {
         shutdown: impl Future<Output = ()>,
     ) -> Result<(), Error> {
         let mut tasks = self.start_workers(listeners, metrics);
-        let result = Self::stop_on_exit(&mut tasks, shutdown).await;
+        let result = self.stop_on_exit(&mut tasks, shutdown).await;
         self.stop.cancel();
         let workers = self.drain(&mut tasks).await;
         let close = self
@@ -159,12 +163,18 @@ impl Service {
     }
 
     async fn stop_on_exit(
+        &self,
         tasks: &mut Tasks,
         shutdown: impl Future<Output = ()>,
     ) -> Result<(), Error> {
         tokio::select! {
             () = shutdown => Ok(()),
-            task = tasks.join_next() => Err(task.and_then(Result::ok).and_then(Result::err).unwrap_or(Error::Task)),
+            () = self.stop.cancelled() => Ok(()),
+            task = tasks.join_next() => match task {
+                Some(Ok(Err(error))) => Err(error),
+                Some(Ok(Ok(()))) if self.stop.is_cancelled() => Ok(()),
+                _ => Err(Error::Task),
+            },
         }
     }
 
@@ -181,9 +191,7 @@ impl Service {
         }
         tasks.spawn(Arc::clone(self).receive(server));
         tasks.spawn(Arc::clone(self).listen(probes, ingress::Plane::Main));
-        for _ in 0..self.workers.inbox.count.get() {
-            tasks.spawn(Arc::clone(self).inbox_worker());
-        }
+        tasks.spawn(Arc::clone(self).inbox_worker());
         tasks.spawn(Arc::clone(self).pending_worker());
         tasks.spawn(Arc::clone(self).reply_worker());
         tasks.spawn(Arc::clone(self).cleanup_worker());

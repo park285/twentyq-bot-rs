@@ -118,6 +118,7 @@ impl Budget {
 }
 
 pub struct Bot {
+    writer: store::GameWriter,
     store: Arc<Store>,
     prefix: String,
     access: Access,
@@ -139,6 +140,7 @@ impl Bot {
             return Err(Error::Settings);
         }
         Ok(Self {
+            writer: store::GameWriter::new(&store),
             store,
             prefix,
             access: Access::from_env(env)?,
@@ -170,7 +172,7 @@ impl Bot {
         self.vertex.write_metrics(text)
     }
 
-    async fn run(&self, job: Option<Claim>, budget: Budget) -> Result<Progress, Error> {
+    pub(crate) async fn run(&self, job: Option<Claim>, budget: Budget) -> Result<Progress, Error> {
         let Some(claim) = job else {
             return Ok(Progress::Idle);
         };
@@ -181,10 +183,9 @@ impl Bot {
         };
         let _attempt = meter.tracker.begin_attempt(std::time::Instant::now());
         let result = self.process(claim, budget).await;
-        let outcome = match result {
-            Ok(Progress::Quarantined) | Err(Error::State(store::Error::CommitUnknown(_))) => {
-                AttemptOutcome::OutcomeUnknown
-            }
+        let outcome = match &result {
+            Ok(Progress::Quarantined) => AttemptOutcome::OutcomeUnknown,
+            Err(Error::State(error)) if error.commit_unknown() => AttemptOutcome::OutcomeUnknown,
             Ok(_) => AttemptOutcome::Success,
             Err(Error::Timeout) => AttemptOutcome::Timeout,
             Err(Error::State(store::Error::Fenced)) => AttemptOutcome::Canceled,
@@ -248,7 +249,7 @@ impl Bot {
             }
         };
         let result = self
-            .store
+            .writer
             .commit(
                 GameCommit {
                     claim,
@@ -272,22 +273,10 @@ impl Bot {
         budget: Budget,
         seconds: u64,
     ) -> Result<Progress, Error> {
-        let failure = match budget.failed(claim.attempts()) {
-            Failure::RetryAfter(backoff) => Failure::RetryAfter(
-                backoff
-                    .max(Duration::from_secs(seconds))
-                    .min(budget.retry_max),
-            ),
-            terminal => terminal,
-        };
         self.store
-            .fail(claim, failure, budget.failure_policy())
+            .defer_cooldown(claim, Duration::from_secs(seconds), budget.settlement)
             .await?;
-        Ok(if matches!(failure, Failure::RetryAfter(_)) {
-            Progress::Deferred
-        } else {
-            Progress::Quarantined
-        })
+        Ok(Progress::Deferred)
     }
 
     async fn ignore(&self, claim: Claim, reason: Option<&'static str>) -> Result<Progress, Error> {
@@ -343,6 +332,11 @@ impl Bot {
                     _ => "error.generic_error",
                 };
                 return Ok((round, Plan::reply(fixed(key))));
+            }
+            Err(Error::State(store::Error::InvalidData))
+                if matches!(command, Command::UserStats(_)) =>
+            {
+                return Ok((round, Plan::reply(fixed("error.generic_error"))));
             }
             Err(Error::Generation(error)) => {
                 let key = match error {
@@ -524,10 +518,7 @@ impl Bot {
             render("model_info.answer", &[("model", decisions::MODEL)]),
             render("model_info.verify", &[("model", decisions::MODEL)]),
             render("model_info.max_retries", &[("value", "0")]),
-            render(
-                "model_info.transport",
-                &[("mode", "Gemini Decisions API / Vertex AI")],
-            ),
+            render("model_info.transport", &[("mode", self.vertex.transport())]),
         ]
         .join("\n")
     }

@@ -13,7 +13,7 @@ lint:
 	bash scripts/ci/verify-tools.sh scan
 
 formal:
-	bash scripts/ci/verify-tools.sh formal --require tla/PendingAdmission --require tla/PendingHead --require tla/DecisionRecovery --require tla/ReplyDelivery
+	bash scripts/ci/python-runner.sh -- -I scripts/ci/formal.py
 
 rust:
 	bash scripts/ci/rust-gate.sh

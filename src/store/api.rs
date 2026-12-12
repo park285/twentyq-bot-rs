@@ -148,7 +148,11 @@ impl Read {
                 .optional()?,
             Self::Game(id) => db.query_row(sql!("game"), [id], rows::game).optional()?,
             Self::User(id) => db.query_row(sql!("user"), [id], rows::user).optional()?,
-            Self::Summary => Some(db.query_one(sql!("stats"), [now], rows::summary)?),
+            Self::Summary => Some(db.query_one(
+                sql!("stats"),
+                [now, super::cleanup::year_ago(now)?],
+                rows::summary,
+            )?),
             Self::Sessions(page) => Some(page.sessions(db, now)?),
             Self::Games { page, room } => Some(page.games(db, room.as_deref())?),
             Self::Leaderboard(page) => Some(page.leaderboard(db)?),
@@ -188,7 +192,7 @@ fn clear(tx: &Transaction<'_>, key: &str, now: i64) -> Result<(), Error> {
     if busy {
         return Err(Error::Fenced);
     }
-    commit::clear(tx, key, None)
+    commit::clear(tx, key)
 }
 
 impl Write {

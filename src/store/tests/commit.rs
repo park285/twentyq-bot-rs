@@ -4,7 +4,8 @@ use crate::command::Participation;
 use crate::game::Topic;
 use crate::game::round::{Change, Guess};
 use crate::store::{
-    Claim, CommitOutcome, Error, GameCommit, Incoming, Lifetime, QueueLimits, Store, statistics,
+    Claim, CommitOutcome, Error, GameCommit, GameWriter, Incoming, Lifetime, QueueLimits, Store,
+    statistics,
 };
 use crate::turn::{Plan, Reply, Turn};
 use http::StatusCode;
@@ -26,8 +27,12 @@ fn limits() -> QueueLimits {
 }
 
 async fn claim(store: &Arc<Store>, id: &str, command: &str) -> (Claim, Turn) {
+    claim_thread(store, id, command, "100").await
+}
+
+async fn claim_thread(store: &Arc<Store>, id: &str, command: &str, thread: &str) -> (Claim, Turn) {
     let mut event = message(id, command);
-    event["threadId"] = "100".into();
+    event["threadId"] = thread.into();
     let inbox = handler(store);
     assert_eq!(inbox.handle(signed(&event, id)).await, StatusCode::OK);
     let job = store
@@ -68,7 +73,7 @@ async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
         })
         .await
         .unwrap();
-    let result = store
+    let result = GameWriter::new(&store)
         .commit(
             GameCommit {
                 claim: job,
@@ -92,11 +97,59 @@ async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
 }
 
 #[tokio::test]
+async fn a_failed_thread_rolls_back_only_its_own_work_in_a_group_commit() {
+    let (_temp, store) = setup().await;
+    let writer = GameWriter::new(&store);
+    let game = async |id, thread| {
+        let (claim, turn) = claim_thread(&store, id, "/스자 시작", thread).await;
+        GameCommit {
+            claim,
+            turn,
+            round: None,
+            plan: start(),
+        }
+    };
+    let bad = game("fail", "100").await;
+    let good = game("good", "200").await;
+    store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute_batch(
+                "CREATE TEMP TRIGGER stop_one BEFORE INSERT ON iris_reply_outbox
+            WHEN NEW.message_id = 'fail' BEGIN SELECT RAISE(ABORT, 'fixture'); END;",
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let (failed, applied) = tokio::join!(
+        writer.commit(bad, limits(), POLICY),
+        writer.commit(good, limits(), POLICY),
+    );
+    assert!(matches!(failed, Err(Error::Sql(_))));
+    assert_eq!(applied.unwrap(), CommitOutcome::Applied);
+    store.db.read(|db| -> Result<(), Error> {
+        let isolated: bool = db.query_one("SELECT
+            (SELECT count(*) FROM game_runtime_sessions) = 1
+            AND (SELECT total_games_started FROM user_stats) = 1
+            AND (SELECT count(*) FROM scope_leases) = 1
+            AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id='good' AND payload ->> 'threadId'='200')
+            AND NOT EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id='fail')
+            AND EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE status='processing' AND payload ->> 'messageId'='fail')",
+            [], |r| r.get(0))?;
+        assert!(isolated);
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
 async fn completed_game_joins_stats_at_room_and_keeps_identity_per_thread() {
     let (_temp, store, game) = winning().await;
     let scope = game.turn.scope.id();
     assert_eq!(
-        store.commit(game, limits(), POLICY).await.unwrap(),
+        GameWriter::new(&store)
+            .commit(game, limits(), POLICY)
+            .await
+            .unwrap(),
         CommitOutcome::Applied
     );
     assert!(
@@ -124,7 +177,7 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
         .store(NOW, std::sync::atomic::Ordering::Relaxed);
     let (job, turn) = claim(&store, "start", "/스자 시작").await;
     let scope = turn.scope.id();
-    store
+    GameWriter::new(&store)
         .commit(
             GameCommit {
                 claim: job,
@@ -214,7 +267,10 @@ async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
             .await
             .unwrap();
     assert_eq!(
-        store.commit(game, limits(), POLICY).await.unwrap(),
+        GameWriter::new(&store)
+            .commit(game, limits(), POLICY)
+            .await
+            .unwrap(),
         CommitOutcome::Applied
     );
     assert_win(&store, scope).await;
@@ -252,7 +308,10 @@ async fn conflicting_score_or_analytics_rolls_back_the_game_and_quarantines_only
             .await
             .unwrap();
         assert_eq!(
-            store.commit(game, limits(), POLICY).await.unwrap(),
+            GameWriter::new(&store)
+                .commit(game, limits(), POLICY)
+                .await
+                .unwrap(),
             CommitOutcome::Conflict
         );
         assert_rolled_back(&store).await;
@@ -292,11 +351,53 @@ async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
         if vote {
             game.plan = Plan::new(Change::Surrender, vec![Reply::Text(round.surrender())]);
         }
-        let result = store.commit(game, limits(), POLICY).await;
+        let result = GameWriter::new(&store).commit(game, limits(), POLICY).await;
         if vote {
             assert!(matches!(result, Err(Error::Stale)));
         } else {
             assert_eq!(result.unwrap(), CommitOutcome::Applied);
         }
+    }
+}
+
+#[tokio::test]
+async fn completing_a_game_cannot_overflow_imported_aliases_or_the_player_total() {
+    for (games, raw) in [
+        (0, r#"{"생물":{"gamesCompleted":4294967295}}"#),
+        (u32::MAX, "{}"),
+    ] {
+        let (_temp, store, game) = winning().await;
+        store.write(Priority::Normal, move |tx, _| {
+            tx.execute(
+                "UPDATE user_stats SET total_games_started = ?1, total_games_completed = ?1, category_stats_json = ?2",
+                sqlitedb::rusqlite::params![games, raw],
+            )?;
+            Ok(())
+        }).await.unwrap();
+        store.check().await.unwrap();
+        let result = GameWriter::new(&store)
+            .commit(game, limits(), POLICY)
+            .await
+            .unwrap();
+        assert_eq!(result, CommitOutcome::Conflict);
+        store.check().await.unwrap();
+        store
+            .db
+            .read(move |db| -> Result<(), Error> {
+                let stored: (u32, String) = db.query_one(
+                    "SELECT total_games_completed, category_stats_json FROM user_stats",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )?;
+                assert_eq!(stored, (games, raw.to_owned()));
+                assert_eq!(
+                    db.query_one("SELECT count(*) FROM game_sessions", [], |r| r
+                        .get::<_, u32>(0))?,
+                    0
+                );
+                Ok(())
+            })
+            .await
+            .unwrap();
     }
 }

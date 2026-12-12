@@ -47,6 +47,8 @@ cargo run --locked --example korean_decisions -- score \
 
 [API 키 관리 지침](https://aistudio.google.com/docs/api-key)에 맞춰 서버에서만 키를 읽고 `x-goog-api-key` 헤더에 넣습니다. 키는 URL에 넣지 않습니다. Google AI Studio에서 봇 전용 서비스 계정에 연결된 인증 키를 발급하고 Generative Language API로 제한하십시오. 제한이 없는 표준 키는 거부됩니다. Vertex의 ADC와 별도로 관리하고 노출 시에는 키를 교체하십시오. 인증 키의 사용 기록은 Cloud의 서비스 계정 사용 지표에 나타나지 않으므로 별도로 프로젝트 할당량과 사용량을 확인하십시오. 요청 전 SQLite에 호출 시작을 기록합니다. Decisions는 리디렉션과 자동 재시도를 끄고, 결과가 불확실한 중단 작업은 재호출하지 않습니다. 오류·유보 시 점수와 정답 대기 시간은 유지합니다.
 
-Vertex AI는 `global` 위치의 `gemini-3.8-flash`를 기본값으로 사용하며 `VERTEX_MODEL`로 변경할 수 있습니다. 생성된 힌트에 정답·별칭·금지 단서가 포함되는지 검사합니다. 로컬 후보가 없을 때만 주제를 생성합니다. 정상적으로 생성됐지만 금지 목록에 있거나 분류와 맞지 않는 후보에 한해 총 네 번까지 새 후보를 요청할 수 있습니다.
+힌트와 주제 생성은 기본적으로 Gemini Developer API의 `streamGenerateContent`를 사용합니다. Decisions와 같은 API 키와 HTTPS 연결 풀을 사용하며 `CHAT_MODEL`의 기본값은 `gemini-3.8-flash`, `GEMINI_THINKING_LEVEL`의 기본값은 `low`입니다. `LLM_PROVIDER=vertex`로 지정한 경우에만 생성 요청에 ADC를 사용합니다. 이때 위치는 `global`이고 `VERTEX_MODEL`의 기본값은 `gemini-3.8-flash`입니다. 두 경로 모두 리디렉션과 자동 재시도를 끄며 오류가 발생해도 제공자를 자동 전환하지 않습니다.
+
+생성된 힌트에 정답·별칭·금지 단서가 포함되는지 검사합니다. 로컬 후보가 없을 때만 주제를 생성합니다. 정상적으로 생성됐지만 금지 목록에 있거나 분류와 맞지 않는 후보에 한해 총 네 번까지 새 후보를 요청할 수 있습니다.
 
 [Google Search 그라운딩 지침](https://cloud.google.com/vertex-ai/generative-ai/docs/grounding/grounding-with-google-search)과 [서비스 약관](https://cloud.google.com/terms/service-terms)을 고려해 이 그룹 채팅 경로에서는 Google Search를 연결하지 않습니다. `research` 판정은 외부 확인이 필요하다는 답장으로 끝냅니다. 자동 검색이나 검색 결과의 재판정은 수행하지 않습니다.

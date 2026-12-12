@@ -4,6 +4,7 @@ use sqlitedb::rusqlite::params;
 
 use super::queue::{Pending, Settlement, Source};
 use super::{Claim, Error, Store};
+use crate::command::{Admin, Command};
 use crate::scope::{Scope, token};
 use crate::turn::{Lane, Turn};
 
@@ -74,6 +75,11 @@ impl Claim {
             }
             Source::Pending { scope_id, item } => Self::pending_turn(scope_id, item)?,
         };
+        if turn.lane == Lane::Queued
+            && matches!(turn.command(prefix), Some(Command::Admin(Admin::ClearAll)))
+        {
+            return Err(Error::Identity);
+        }
         Ok(Incoming::Command(turn))
     }
 }
@@ -107,11 +113,9 @@ impl Store {
         let exists: bool = self
             .db
             .read(move |db| -> Result<bool, Error> {
-                Ok(
-                    db.query_row(PENDING_EXISTS, params![scope_id, clock.now()?], |row| {
-                        row.get(0)
-                    })?,
-                )
+                Ok(db
+                    .prepare_cached(PENDING_EXISTS)?
+                    .query_row(params![scope_id, clock.now()?], |row| row.get(0))?)
             })
             .await?;
         if exists {

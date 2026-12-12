@@ -1,3 +1,6 @@
+use super::Clock;
+use super::batch::{Batch as WriteBatch, Operation};
+use std::sync::Arc;
 use std::time::Duration;
 
 use sqlitedb::rusqlite::fallible_iterator::FallibleIterator;
@@ -47,15 +50,11 @@ fn remove(tx: &Transaction<'_>, id: &str) -> Result<(), Error> {
     Ok(())
 }
 
-pub(super) fn clear(tx: &Transaction<'_>, id: &str, pending_id: Option<i64>) -> Result<(), Error> {
+pub(super) fn clear(tx: &Transaction<'_>, id: &str) -> Result<(), Error> {
     remove(tx, id)?;
     let mut statements = Batch::new(tx, RESET);
     while let Some(mut stmt) = statements.next()? {
-        if stmt.parameter_count() == 2 {
-            stmt.execute(params![id, pending_id])?;
-        } else {
-            stmt.execute([id])?;
-        }
+        stmt.execute([id])?;
     }
     Ok(())
 }
@@ -72,7 +71,8 @@ impl Apply<'_> {
     fn verify(&self, round: Option<&Round>, change: &Change) -> Result<(), Error> {
         let current: Option<i64> = self
             .tx
-            .query_row(CURRENT, params![self.id, self.now], |row| row.get(0))
+            .prepare_cached(CURRENT)?
+            .query_row(params![self.id, self.now], |row| row.get(0))
             .optional()?;
         if current != round.map(|r| r.created_at) || round.is_some_and(|r| r.expires_at <= self.now)
         {
@@ -264,13 +264,16 @@ impl Apply<'_> {
         round: Option<&Round>,
         pending_id: Option<i64>,
     ) -> Result<CommitOutcome, Error> {
+        if pending_id.is_some() && matches!(plan.change, Change::Clear) {
+            return Err(Error::Identity);
+        }
         if !plan.change.completed() {
-            self.change(plan, round, pending_id)?;
+            self.change(plan, round)?;
             return Ok(CommitOutcome::Applied);
         }
         self.tx.execute_batch(SAVE_COMPLETION)?;
-        match self.change(plan, round, pending_id) {
-            Err(Error::CompletionConflict) => {
+        match self.change(plan, round) {
+            Err(Error::CompletionConflict | Error::InvalidData) => {
                 self.tx.execute_batch(ROLLBACK_COMPLETION)?;
                 Ok(CommitOutcome::Conflict)
             }
@@ -282,12 +285,7 @@ impl Apply<'_> {
         }
     }
 
-    fn change(
-        &self,
-        plan: &Plan,
-        round: Option<&Round>,
-        pending_id: Option<i64>,
-    ) -> Result<(), Error> {
+    fn change(&self, plan: &Plan, round: Option<&Round>) -> Result<(), Error> {
         if let Change::Start(topic) = &plan.change {
             if round.is_some() {
                 return Err(Error::Stale);
@@ -300,7 +298,7 @@ impl Apply<'_> {
         }
         match &plan.change {
             Change::None | Change::Start(_) => (),
-            Change::Clear => clear(self.tx, &self.id, pending_id)?,
+            Change::Clear => clear(self.tx, &self.id)?,
             Change::Ballot(vote) => {
                 if !vote.valid() {
                     return Err(Error::InvalidData);
@@ -351,61 +349,112 @@ pub struct GameCommit {
     pub plan: Plan,
 }
 
-impl Store {
+type Admissions = Option<Vec<workercontract::AdmissionResult>>;
+
+struct Prepared {
+    game: GameCommit,
+    replies: Vec<outbox::Staged>,
+    limits: QueueLimits,
+    retention: Duration,
+}
+
+impl Operation for Prepared {
+    type Output = Result<Admissions, Error>;
+
+    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Self::Output, Error> {
+        tx.execute_batch(include_str!("queries/game_savepoint.sql"))?;
+        let result = self.settle(tx, clock);
+        tx.execute_batch(if result.is_ok() {
+            include_str!("queries/game_release.sql")
+        } else {
+            include_str!("queries/game_rollback.sql")
+        })?;
+        Ok(result)
+    }
+}
+
+impl Prepared {
+    fn settle(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Admissions, Error> {
+        let GameCommit {
+            claim,
+            turn,
+            round,
+            plan,
+        } = &self.game;
+        let now = clock.now()?;
+        claim.check(tx, now)?;
+        let id = turn.scope.id();
+        if claim.ordering_key() != crate::scope::token(&id) {
+            return Err(Error::Identity);
+        }
+        let apply = Apply {
+            tx,
+            id,
+            turn,
+            now,
+            expires: deadline(now, SESSION_TTL)?,
+        };
+        apply.verify(round.as_ref(), &plan.change)?;
+        if apply.try_change(plan, round.as_ref(), claim.pending_id())? == CommitOutcome::Conflict {
+            claim.conflict(tx, clock, self.retention)?;
+            return Ok(None);
+        }
+        apply.queue(plan.remaining.clone(), self.limits)?;
+        let admitted = outbox::stage(tx, turn, &self.replies, now)?;
+        let action = if plan.continue_chain {
+            Settlement::Continue(self.limits.ttl)
+        } else {
+            Settlement::Complete
+        };
+        claim.settle(tx, clock, action)?;
+        Ok(Some(admitted))
+    }
+}
+
+pub struct GameWriter {
+    store: Arc<Store>,
+    jobs: Arc<WriteBatch<Prepared>>,
+}
+
+impl GameWriter {
+    pub(crate) fn new(store: &Arc<Store>) -> Self {
+        Self {
+            store: Arc::clone(store),
+            jobs: WriteBatch::new(store, sqlitedb::Priority::High),
+        }
+    }
+
     pub(crate) async fn commit(
         &self,
         game: GameCommit,
         limits: QueueLimits,
         policy: FailurePolicy,
     ) -> Result<CommitOutcome, Error> {
-        let GameCommit {
-            claim,
-            turn,
-            round,
-            plan,
-        } = game;
-        let replies = outbox::prepare(&turn, plan.replies.as_slice())?;
-        let queued = !plan.remaining.is_empty() || plan.continue_chain;
+        let replies = outbox::prepare(&game.turn, &game.plan.replies)?;
+        let queued = !game.plan.remaining.is_empty() || game.plan.continue_chain;
+        let cutoff = tokio::time::Instant::now()
+            .checked_add(policy.timeout)
+            .ok_or(Error::Time)?;
+        let request = Prepared {
+            game,
+            replies,
+            limits,
+            retention: policy.dead_retention,
+        };
         let admitted = self
-            .write_with(super::settlement(policy.timeout)?, move |tx, clock| {
-                let now = clock.now()?;
-                claim.check(tx, now)?;
-                let id = turn.scope.id();
-                if claim.ordering_key() != crate::scope::token(&id) {
-                    return Err(Error::Identity);
-                }
-                let apply = Apply {
-                    tx,
-                    id,
-                    turn: &turn,
-                    now,
-                    expires: deadline(now, SESSION_TTL)?,
-                };
-                apply.verify(round.as_ref(), &plan.change)?;
-                if apply.try_change(&plan, round.as_ref(), claim.pending_id())?
-                    == CommitOutcome::Conflict
-                {
-                    claim.conflict(tx, clock, policy.dead_retention)?;
-                    return Ok(None);
-                }
-                apply.queue(plan.remaining, limits)?;
-                let admitted = outbox::stage(tx, &turn, &replies, now)?;
-                let action = if plan.continue_chain {
-                    Settlement::Continue(limits.ttl)
-                } else {
-                    Settlement::Complete
-                };
-                claim.settle(tx, clock, action)?;
-                Ok(Some(admitted))
-            })
-            .await?;
+            .jobs
+            .insert(request, cutoff)
+            .await
+            .map_err(|err| Arc::try_unwrap(err).unwrap_or_else(Error::Shared))??;
         let Some(admitted) = admitted else {
             return Ok(CommitOutcome::Conflict);
         };
-        self.record_admission(queued, admitted);
+        self.store.record_admission(queued, admitted);
         Ok(CommitOutcome::Applied)
     }
+}
 
+impl Store {
     fn record_admission(&self, queued: bool, admitted: Vec<workercontract::AdmissionResult>) {
         if queued {
             self.activity

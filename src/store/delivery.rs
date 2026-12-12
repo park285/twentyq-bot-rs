@@ -83,6 +83,7 @@ struct Attempt {
     payload: String,
     hash: String,
     uncertain: bool,
+    superseded: bool,
     number: u32,
     first: Option<i64>,
     expires: i64,
@@ -109,11 +110,46 @@ impl Attempt {
             first: row.get(10)?,
             expires: row.get(11)?,
             cursor: row.get(12)?,
+            superseded: row.get(13)?,
             token: Uuid::new_v4().to_string(),
             began,
             until,
         })
     }
+}
+
+#[derive(Clone)]
+pub struct Sweep {
+    pub remaining: u32,
+    pub end: tokio::time::Instant,
+    pub stop: tokio_util::sync::CancellationToken,
+}
+
+impl Sweep {
+    fn permits_claim(&self) -> bool {
+        self.remaining > 0 && !self.stop.is_cancelled() && tokio::time::Instant::now() < self.end
+    }
+}
+
+type Step = (Delivery, Result<Option<Attempt>, Error>);
+
+fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<Attempt>, Error> {
+    let until = deadline(now, lease)?;
+    let Some(attempt) = tx
+        .prepare_cached(DUE)?
+        .query_row([now], |row| Attempt::load(row, now, until))
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    if tx
+        .prepare_cached(BEGIN)?
+        .execute(params![attempt.id, attempt.token, until, now])?
+        != 1
+    {
+        return Err(Error::Fenced);
+    }
+    Ok(Some(attempt))
 }
 
 pub struct Publisher {
@@ -127,24 +163,44 @@ impl Publisher {
         Ok(Self { store, policy })
     }
 
-    async fn claim(&self) -> Result<Option<Attempt>, Error> {
+    async fn claim(&self, sweep: Option<Sweep>) -> Result<Option<Attempt>, Error> {
         let lease = self.policy.lease;
         self.store
             .write(Priority::Normal, move |tx, clock| {
-                let now = clock.now()?;
-                let until = deadline(now, lease)?;
-                let Some(attempt) = tx
-                    .query_row(DUE, [now], |row| Attempt::load(row, now, until))
-                    .optional()?
-                else {
+                if sweep.is_some_and(|limit| !limit.permits_claim()) {
                     return Ok(None);
-                };
-                if tx.execute(BEGIN, params![attempt.id, attempt.token, until, now])? != 1 {
-                    return Err(Error::Fenced);
                 }
-                Ok(Some(attempt))
+                claim_next(tx, clock.now()?, lease)
             })
             .await
+    }
+
+    pub(crate) async fn sweep(&self, client: &Client, limit: Sweep) -> Result<bool, Error> {
+        self.sweep_using(limit, async |message| {
+            client
+                .send_reply(&message.room, message.wire(), &message.meta)
+                .await
+        })
+        .await
+    }
+
+    async fn sweep_using(
+        &self,
+        mut limit: Sweep,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error> + Copy,
+    ) -> Result<bool, Error> {
+        if !limit.permits_claim() {
+            return Ok(false);
+        }
+        let mut item = self.claim(Some(limit.clone())).await?;
+        while let Some(attempt) = item {
+            limit.remaining -= 1;
+            let (_, next) = self
+                .deliver_claimed(attempt, send, Some(limit.clone()))
+                .await?;
+            item = next?;
+        }
+        Ok(limit.permits_claim())
     }
 
     pub async fn deliver_once(&self, client: &Client) -> Result<Delivery, Error> {
@@ -160,15 +216,25 @@ impl Publisher {
         &self,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
     ) -> Result<Delivery, Error> {
-        let Some(attempt) = self.claim().await? else {
+        let Some(attempt) = self.claim(None).await? else {
             return Ok(Delivery::Idle);
         };
+        let (outcome, _) = self.deliver_claimed(attempt, send, None).await?;
+        Ok(outcome)
+    }
+
+    async fn deliver_claimed(
+        &self,
+        attempt: Attempt,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
+        next: Option<Sweep>,
+    ) -> Result<Step, Error> {
         let meter = &self.store.activity.outbox;
         let _active = meter.tracker.begin_attempt(std::time::Instant::now());
-        let result = self.dispatch(attempt, send).await;
+        let result = self.dispatch(attempt, send, next).await;
         meter.totals.record_attempt(match result {
-            Ok(Delivery::Accepted | Delivery::Advanced) => AttemptOutcome::Success,
-            Ok(Delivery::Unknown | Delivery::ManualReview) | Err(Error::CommitUnknown(_)) => {
+            Ok((Delivery::Accepted | Delivery::Advanced, _)) => AttemptOutcome::Success,
+            Ok((Delivery::Unknown | Delivery::ManualReview, _)) | Err(Error::CommitUnknown(_)) => {
                 AttemptOutcome::OutcomeUnknown
             }
             Err(Error::Fenced) => AttemptOutcome::Canceled,
@@ -181,7 +247,8 @@ impl Publisher {
         &self,
         attempt: Attempt,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
-    ) -> Result<Delivery, Error> {
+        next: Option<Sweep>,
+    ) -> Result<Step, Error> {
         let Ok(Prepared {
             request,
             more,
@@ -189,7 +256,11 @@ impl Publisher {
         }) = attempt.prepare()
         else {
             return self
-                .settle(attempt, ResultKind::Review("invalid_stored_payload"), None)
+                .settle(
+                    attempt,
+                    (ResultKind::Review("invalid_stored_payload"), None),
+                    next,
+                )
                 .await;
         };
         let kind = request.wire().kind_str();
@@ -198,29 +269,27 @@ impl Publisher {
         } else {
             match tokio::time::timeout(self.policy.timeout, send(request)).await {
                 Ok(result) => attempt.classify(result, kind, more),
-                Err(_) => ResultKind::Unknown,
+                Err(_) => ResultKind::Unknown(None),
             }
         };
-        self.settle(attempt, outcome, fallback).await
+        self.settle(attempt, (outcome, fallback), next).await
     }
 
     async fn settle(
         &self,
         attempt: Attempt,
-        outcome: ResultKind,
-        fallback: Option<outbox::Staged>,
-    ) -> Result<Delivery, Error> {
+        (outcome, fallback): (ResultKind, Option<outbox::Staged>),
+        next: Option<Sweep>,
+    ) -> Result<Step, Error> {
         let policy = self.policy;
         let options = super::settlement(policy.finish_timeout)?;
-        let (delivery, admission) = self
+        let (delivery, admission, claimed) = self
             .store
             .write_with(options, move |tx, clock| {
                 let now = clock.now()?;
                 let result = attempt.finish(outcome, policy, now)?;
                 attempt.advance(tx, result.outcome, now)?;
-                let added = if let Some(reply) = fallback
-                    && matches!(result.outcome, Delivery::Dead | Delivery::Conflict)
-                {
+                let added = if let Some((reply, window)) = fallback.zip(result.fallback) {
                     Some(outbox::insert(
                         tx,
                         outbox::Source {
@@ -228,19 +297,26 @@ impl Publisher {
                             room: &attempt.room,
                         },
                         &reply,
-                        now,
+                        window,
                     )?)
                 } else {
                     None
                 };
                 attempt.save(tx, &result, clock.now()?)?;
-                Ok((result.outcome, added))
+                let claimed = if next.is_some_and(|limit| limit.permits_claim()) {
+                    clock
+                        .now()
+                        .and_then(|now| claim_next(tx, now, policy.lease))
+                } else {
+                    Ok(None)
+                };
+                Ok((result.outcome, added, claimed))
             })
             .await?;
         if let Some(state) = admission {
             self.store.activity.outbox.totals.record_admission(state);
         }
-        Ok(delivery)
+        Ok((delivery, claimed))
     }
 }
 
@@ -248,7 +324,11 @@ impl Attempt {
     fn advance(&self, tx: &Transaction<'_>, delivery: Delivery, now: i64) -> Result<(), Error> {
         if matches!(delivery, Delivery::Accepted | Delivery::Advanced) {
             let cursor = self.cursor.checked_add(1).ok_or(Error::InvalidData)?;
-            if tx.execute(CURSOR, params![self.id, cursor, now])? != 1 {
+            if tx
+                .prepare_cached(CURSOR)?
+                .execute(params![self.id, cursor, now])?
+                != 1
+            {
                 return Err(Error::Fenced);
             }
         }
@@ -261,20 +341,17 @@ impl Attempt {
         result: &outcome::Settlement,
         end: i64,
     ) -> Result<(), Error> {
-        if tx.execute(
-            SETTLE,
-            params![
-                self.id,
-                self.token,
-                end,
-                result.status(),
-                result.request_id,
-                result.available,
-                result.receipt,
-                result.reason,
-                deadline(end, REPLY_ADMISSION_RETENTION)?
-            ],
-        )? != 1
+        if tx.prepare_cached(SETTLE)?.execute(params![
+            self.id,
+            self.token,
+            end,
+            result.status(),
+            result.request_id,
+            result.available,
+            result.receipt,
+            result.reason,
+            deadline(end, REPLY_ADMISSION_RETENTION)?
+        ])? != 1
         {
             return Err(Error::Fenced);
         }

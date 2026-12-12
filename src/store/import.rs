@@ -193,6 +193,7 @@ impl<R: BufRead> Snapshot<R> {
             return Err(Error::Snapshot);
         }
         validate_runtime(tx, now)?;
+        super::statistics::validate(tx).map_err(|_| Error::Snapshot)?;
         tx.execute(RECORD_ORIGIN, params!["imported", source, now])?;
         Ok(ImportReport { tables })
     }

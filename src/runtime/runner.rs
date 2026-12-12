@@ -7,7 +7,7 @@ use tokio::time::{Instant, sleep};
 
 use super::{Error, Service};
 use crate::bot::{self, Progress};
-use crate::store::{self, Delivery};
+use crate::store;
 
 impl Service {
     async fn wait(&self, notify: &Notify, poll: Duration) {
@@ -18,7 +18,18 @@ impl Service {
         }
     }
 
-    fn completed(&self, result: Result<Progress, bot::Error>) -> Result<bool, Error> {
+    fn contended(&self, err: &store::Error) -> bool {
+        if !err.is_contention() {
+            return false;
+        }
+        self.store
+            .activity
+            .contention
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        true
+    }
+
+    pub(super) fn completed(&self, result: Result<Progress, bot::Error>) -> Result<bool, Error> {
         match result {
             Ok(Progress::Completed) => {
                 self.store.activity.reply_ready.notify_one();
@@ -34,19 +45,90 @@ impl Service {
             | Err(
                 bot::Error::Timeout | bot::Error::State(store::Error::Stale | store::Error::Fenced),
             ) => Ok(false),
+            Err(bot::Error::State(ref error)) if self.contended(error) => Ok(false),
             Err(error) => Err(error.into()),
         }
     }
 
-    pub(super) async fn inbox_worker(self: Arc<Self>) -> Result<(), Error> {
+    pub(super) async fn drain_games<T: 'static>(
+        &self,
+        mut pool: JoinSet<T>,
+        mut result: Result<(), Error>,
+        extract: impl Fn(T) -> Result<Progress, bot::Error>,
+    ) -> Result<(), Error> {
+        if result.is_err() {
+            self.stop.cancel();
+        }
+        while let Some(done) = pool.join_next().await {
+            let next = done
+                .map_err(|_| Error::Task)
+                .and_then(|job| self.completed(extract(job)))
+                .map(|_| ());
+            result = result.and(next);
+        }
+        result
+    }
+
+    async fn fill_inbox(
+        self: &Arc<Self>,
+        pool: &mut JoinSet<Result<Progress, bot::Error>>,
+    ) -> Result<(), Error> {
         let worker = self.workers.inbox;
-        let _running = self.store.activity.inbox.tracker.start_workers(1);
-        while !self.stop.is_cancelled() {
-            if !self.completed(self.bot.inbox_once(worker.budget).await)? {
-                self.wait(&self.inbox, worker.poll).await;
-            }
+        let available = worker.count.get() - pool.len();
+        if available == 0 {
+            return Ok(());
+        }
+        let claims = match self
+            .store
+            .claim_heads(worker.budget.lease, available, self.stop.clone())
+            .await
+        {
+            Err(ref err) if self.contended(err) => return Ok(()),
+            result => result?,
+        };
+        for claim in claims {
+            let service = Arc::clone(self);
+            pool.spawn(async move { service.bot.run(Some(claim), worker.budget).await });
         }
         Ok(())
+    }
+
+    async fn wait_inbox(
+        &self,
+        pool: &mut JoinSet<Result<Progress, bot::Error>>,
+    ) -> Result<(), Error> {
+        let worker = self.workers.inbox;
+        let has_space = pool.len() < worker.count.get();
+        tokio::select! {
+            Some(done)=pool.join_next()=>{self.completed(done.map_err(|_|Error::Task)?)?;},
+            ()=self.stop.cancelled()=>return Ok(()),
+            ()=self.inbox.notified(),if has_space=>(),
+            ()=sleep(worker.poll),if has_space=>(),
+        }
+        while let Some(done) = pool.try_join_next() {
+            self.completed(done.map_err(|_| Error::Task)?)?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn inbox_worker(self: Arc<Self>) -> Result<(), Error> {
+        let worker = self.workers.inbox;
+        let _running = self
+            .store
+            .activity
+            .inbox
+            .tracker
+            .start_workers(worker.count.get() as u64);
+        let mut pool = JoinSet::new();
+        let result = async {
+            while !self.stop.is_cancelled() {
+                self.fill_inbox(&mut pool).await?;
+                self.wait_inbox(&mut pool).await?;
+            }
+            Ok(())
+        }
+        .await;
+        self.drain_games(pool, result, std::convert::identity).await
     }
 
     pub(super) async fn pending_worker(self: Arc<Self>) -> Result<(), Error> {
@@ -58,22 +140,8 @@ impl Service {
             .tracker
             .start_workers(worker.count.get() as u64);
         let mut pool = ScopePool::default();
-        while !self.stop.is_cancelled() {
-            let capacity = worker.count.get();
-            if pool.running.len() < capacity {
-                pool.fill(&self, capacity).await?;
-            }
-            let interval = if pool.running.is_empty() {
-                worker.poll
-            } else {
-                self.workers.active
-            };
-            pool.wait(&self, capacity, interval).await?;
-        }
-        while let Some(completed) = pool.running.join_next().await {
-            pool.finish(&self, completed)?;
-        }
-        Ok(())
+        let result = pool.run(&self).await;
+        self.drain_games(pool.running, result, |(_, job)| job).await
     }
 
     pub(super) async fn reply_worker(self: Arc<Self>) -> Result<(), Error> {
@@ -92,34 +160,45 @@ impl Service {
 
     async fn reply_sweep(&self) -> Result<bool, Error> {
         let settings = self.workers.replies;
-        let end = Instant::now() + settings.sweep;
-        for _ in 0..settings.batch.get() {
-            if Instant::now() >= end || self.stop.is_cancelled() {
-                break;
-            }
-            match self.publisher.deliver_once(&self.iris).await {
-                Ok(Delivery::Idle) => {
-                    return Ok(true);
-                }
-                Ok(_) | Err(store::Error::Fenced) => (),
-                Err(error) => return Err(error.into()),
-            }
+        let limit = store::Sweep {
+            remaining: settings.batch.get(),
+            end: Instant::now() + settings.sweep,
+            stop: self.stop.clone(),
+        };
+        match self.publisher.sweep(&self.iris, limit).await {
+            Ok(idle) => Ok(idle),
+            Err(store::Error::Fenced) => Ok(false),
+            Err(ref err) if self.contended(err) => Ok(true),
+            Err(err) => Err(err.into()),
         }
-        Ok(false)
+    }
+
+    fn cleanup_complete(
+        &self,
+        result: Result<store::Cleanup, store::Error>,
+    ) -> Result<bool, Error> {
+        match result {
+            Ok(report) => Ok(report.backlogged == 0),
+            Err(ref error) if self.contended(error) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub(super) async fn cleanup_worker(self: Arc<Self>) -> Result<(), Error> {
         let mut stats = Instant::now();
         while !self.stop.is_cancelled() {
-            self.store.cleanup().await?;
-            if Instant::now() >= stats {
-                self.store.retain_statistics().await?;
+            let caught_up = self.cleanup_complete(self.store.cleanup().await)?;
+            if Instant::now() >= stats
+                && self.cleanup_complete(self.store.retain_statistics().await)?
+            {
                 stats = Instant::now() + Duration::from_hours(24);
             }
-            let _ = self
-                .stop
-                .run_until_cancelled(sleep(self.workers.cleanup))
-                .await;
+            let delay = if caught_up && Instant::now() < stats {
+                self.workers.cleanup
+            } else {
+                self.workers.active.min(self.workers.cleanup)
+            };
+            let _ = self.stop.run_until_cancelled(sleep(delay)).await;
         }
         Ok(())
     }
@@ -135,9 +214,29 @@ struct ScopePool {
 }
 
 impl ScopePool {
+    async fn run(&mut self, service: &Arc<Service>) -> Result<(), Error> {
+        let worker = service.workers.pending;
+        while !service.stop.is_cancelled() {
+            let capacity = worker.count.get();
+            if self.running.len() < capacity {
+                self.fill(service, capacity).await?;
+            }
+            let interval = if self.running.is_empty() {
+                worker.poll
+            } else {
+                service.workers.active
+            };
+            self.wait(service, capacity, interval).await?;
+        }
+        Ok(())
+    }
+
     async fn fill(&mut self, service: &Arc<Service>, capacity: usize) -> Result<(), Error> {
         let limit = service.workers.scope_limit.get();
-        let scopes = service.store.due_scopes(&self.after, limit).await?;
+        let scopes = match service.store.due_scopes(&self.after, limit).await {
+            Err(ref err) if service.contended(err) => return Ok(()),
+            result => result?,
+        };
         let full_page = scopes.len() == limit as usize;
         for scope in scopes {
             if service.stop.is_cancelled() {

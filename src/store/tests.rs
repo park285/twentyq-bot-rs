@@ -249,3 +249,103 @@ pub async fn queue_question(store: &Store, scope: &'static str, content: &'stati
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn upgrading_an_active_database_backfills_counts_and_rollbacks_leave_them_intact() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = dir.path().join("db/existing.sqlite");
+    seed_before_counts(&path).await;
+    let upgraded = Store::open(&path).await.unwrap();
+    let result: Result<(), Error> = upgraded
+        .write(Priority::Normal, |tx, _| {
+            tx.execute("DELETE FROM iris_webhook_inbox", [])?;
+            tx.execute("UPDATE iris_reply_outbox SET status='accepted'", [])?;
+            Err(Error::Stale)
+        })
+        .await;
+    assert!(matches!(result, Err(Error::Stale)));
+    upgraded
+        .write(Priority::Normal, |tx, _| {
+            let total = |status: &str| -> Result<i64, Error> {
+                Ok(tx.query_one(
+                    "SELECT coalesce(sum(total),0) FROM queue_counts WHERE status=?1",
+                    [status],
+                    |r| r.get(0),
+                )?)
+            };
+            assert_eq!(total("pending")?, 2);
+            assert_eq!(total("accepted")?, 0);
+            tx.execute("DELETE FROM iris_webhook_inbox", [])?;
+            tx.execute("UPDATE iris_reply_outbox SET status='accepted'", [])?;
+            assert_eq!(total("pending")?, 0);
+            assert_eq!(total("accepted")?, 1);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    upgraded.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn concurrent_webhooks_acknowledge_only_committed_unique_messages() {
+    let (_dir, store) = setup().await;
+    let inbox = handler(&store);
+    let mut requests = tokio::task::JoinSet::new();
+    let shared = Arc::new(inbox);
+    for n in 0..64 {
+        let client = Arc::clone(&shared);
+        let id = format!("burst-{}", n % 32);
+        requests.spawn(async move {
+            client
+                .handle(signed(&message(&id, "/스자 모델"), &id))
+                .await
+        });
+    }
+    while let Some(outcome) = requests.join_next().await {
+        assert_eq!(outcome.unwrap(), StatusCode::OK);
+    }
+    shared.close().await;
+    drop(shared);
+    store.write_tasks.close();
+    store.write_tasks.wait().await;
+    store.db.read(|db| -> Result<(), Error> {
+        let sql = "SELECT (SELECT count(*) FROM iris_nonce),
+                          (SELECT count(*) FROM iris_webhook_inbox),
+                          (SELECT total FROM queue_counts WHERE worker='webhook_inbox' AND status='pending')";
+        let counts:(i64,i64,i64)=db.query_one(sql,[],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?;
+        assert_eq!(counts,(64,32,32));
+        Ok(())
+    }).await.unwrap();
+}
+
+async fn seed_before_counts(path: &Path) {
+    let original = Store::connect(path).await.unwrap();
+    original.db.migrate(&MIGRATIONS[..6]).await.unwrap();
+    original
+        .write(Priority::Normal, |tx, _| {
+            tx.execute(RECORD_ORIGIN, params!["fresh", Option::<String>::None, 1])?;
+            tx.execute(
+                include_str!("queries/admit.sql"),
+                params![token("one"), token("room"), "{}", 1],
+            )?;
+            tx.execute(
+                include_str!("queries/admit_reply.sql"),
+                params![
+                    "one",
+                    "reply",
+                    0,
+                    "room",
+                    "twentyq:v1:one:reply:0",
+                    "{}",
+                    crate::scope::digest(b"{}"),
+                    1,
+                    100,
+                    1
+                ],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    original.close().await.unwrap();
+}

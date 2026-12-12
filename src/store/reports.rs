@@ -20,7 +20,7 @@ fn since(period: Period, now: i64) -> Result<i64, Error> {
     let utc = OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)
         .map_err(|_| Error::Time)?;
     let start = match period {
-        Period::All => return Ok(i64::MIN),
+        Period::All => return super::cleanup::year_ago(now),
         Period::Daily => {
             let kst = UtcOffset::from_hms(9, 0, 0).map_err(|_| Error::Time)?;
             utc.to_offset(kst).date().midnight().assume_offset(kst)
@@ -61,7 +61,7 @@ fn nickname(db: &Connection, scope: &Scope, name: &str, now: i64) -> Result<Opti
         .optional()?)
 }
 
-fn group_categories(
+pub(super) fn group_categories(
     stats: BTreeMap<String, CategoryStats>,
 ) -> Result<BTreeMap<String, CategoryStats>, Error> {
     let mut grouped = BTreeMap::<String, CategoryStats>::new();

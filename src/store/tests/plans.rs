@@ -19,7 +19,31 @@ fn explain(db: &Connection, sql: &str, args: impl Params) -> Result<String, Erro
     Ok(rows.join("\n"))
 }
 
+fn expiration(db: &Connection) -> Result<(), Error> {
+    for sql in [
+        include_str!("../queries/expire/inbox_review.sql"),
+        include_str!("../queries/expire/inbox_completed.sql"),
+    ] {
+        let plan = explain(db, sql, [2_000_000_000_000i64, 500])?;
+        assert!(
+            plan.contains("inbox_terminal") && !plan.contains("TEMP B-TREE"),
+            "{plan}"
+        );
+    }
+    let plan = explain(db, include_str!("../queries/backlog.sql"), [5000])?;
+    for scan in [
+        "SCAN iris_webhook_inbox",
+        "SCAN iris_reply_outbox",
+        "SCAN candidate",
+        "SCAN o ",
+    ] {
+        assert!(!plan.contains(scan), "{plan}");
+    }
+    Ok(())
+}
+
 fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
+    expiration(db)?;
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, [cutoff])?;
         let inbox = explain(db, CLAIM, params![cutoff, "lease", cutoff + 15])?;

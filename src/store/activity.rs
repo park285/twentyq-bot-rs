@@ -1,4 +1,5 @@
 use std::fmt::{self, Write};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -90,6 +91,7 @@ impl Meter {
 
 #[derive(Default)]
 pub struct Activity {
+    pub contention: AtomicU64,
     pub reply_ready: tokio::sync::Notify,
     pub inbox: Arc<Meter>,
     pub pending: Arc<Meter>,
@@ -138,6 +140,11 @@ impl Activity {
     }
 
     pub fn render(&self, text: &mut String) -> fmt::Result {
+        writeln!(
+            text,
+            "twentyq_storage_contention_total {}",
+            self.contention.load(Ordering::Relaxed)
+        )?;
         for queue in self.queues() {
             queue.meter.render(queue.id, text)?;
         }
