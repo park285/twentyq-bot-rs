@@ -233,7 +233,7 @@ async fn only_confirmed_pre_handoff_conflicts_allow_a_new_generation() {
         ),
         (
             sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_PAYLOAD_MISMATCH,
-            Delivery::Conflict,
+            Delivery::ManualReview,
         ),
     ] {
         let result = publisher
@@ -390,11 +390,21 @@ async fn imported_game_only_resends_the_uncertain_chunk_with_the_original_identi
 async fn retry_after_on_unknown_delivery_preserves_both_delay_and_request_identity() {
     let (_temp, publisher) = setup_reply(vec![help()]).await;
     let first = publisher
-        .deliver_using(async |_| Err(failure(503, "")))
+        .deliver_using(async |_| {
+            Err(sdk::Error::http(
+                HttpError::new(503, "https://example.org", "")
+                    .with_retry_after(Some(Duration::from_secs(120))),
+            ))
+        })
         .await
         .unwrap();
     assert_eq!(first, Delivery::Unknown);
-    advance(&publisher, 30_000);
+    advance(&publisher, 119_999);
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Idle
+    );
+    advance(&publisher, 1);
     let second = publisher
         .deliver_using(async |_| {
             Err(sdk::Error::http(
@@ -435,9 +445,282 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
         })
         .await
         .unwrap();
-    let lost = publisher.claim().await.unwrap().unwrap();
+    let lost = publisher.claim(None).await.unwrap().unwrap();
     assert_eq!(lost.first, None);
     advance(&publisher, 60_000);
     let result = publisher.deliver_using(async |_| panic!()).await.unwrap();
     assert_eq!(result, Delivery::ManualReview);
+}
+
+#[tokio::test]
+async fn uncertain_image_conflict_preserves_payload_without_a_new_dispatch() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    let unknown = publisher
+        .deliver_using(async |_| Err(failure(503, "")))
+        .await
+        .unwrap();
+    assert_eq!(unknown, Delivery::Unknown);
+    advance(&publisher, 30_000);
+    let outcome = publisher
+        .deliver_using(async |_| {
+            Err(failure(
+                409,
+                sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_PAYLOAD_MISMATCH,
+            ))
+        })
+        .await
+        .unwrap();
+    assert_eq!(outcome, Delivery::ManualReview);
+    assert_eq!(
+        inspect(&publisher).await,
+        ("manual_review".into(), BASE.into(), true, 0, 0)
+    );
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Idle
+    );
+}
+
+#[tokio::test]
+async fn exhausted_pre_handoff_generations_are_terminal() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    for (suffix, expected) in [
+        ("", Delivery::Retry),
+        (":r1", Delivery::Retry),
+        (":r2", Delivery::Dead),
+    ] {
+        let outcome = publisher
+            .deliver_using(async |msg| {
+                assert_eq!(msg.meta.client_request_id, Some(format!("{BASE}{suffix}")));
+                Err(failure(409, sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_FAILED))
+            })
+            .await
+            .unwrap();
+        assert_eq!(outcome, expected);
+    }
+    advance(&publisher, 240_000);
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Idle
+    );
+    assert_eq!(inspect(&publisher).await.4, 0);
+}
+
+#[tokio::test]
+async fn an_expired_image_cannot_refresh_its_lifetime_using_the_text_fallback() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    advance(&publisher, 604_800_000);
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Dead
+    );
+    assert_eq!(inspect(&publisher).await.4, 0);
+}
+
+#[tokio::test]
+async fn fallback_inherits_the_original_deadline() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    advance(&publisher, 604_740_000);
+    let result = publisher
+        .deliver_using(async |_| image_outcome(false))
+        .await
+        .unwrap();
+    assert_eq!(result, Delivery::Dead);
+    assert_eq!(inspect(&publisher).await.4, 1);
+    advance(&publisher, 15_000);
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Dead
+    );
+}
+
+#[tokio::test]
+async fn accepted_answer_supersedes_backed_off_waiting_notice() {
+    let (_temp, publisher) = setup_reply(vec![
+        Reply::Waiting("대기".into()),
+        Reply::Text("정답".into()),
+    ])
+    .await;
+    let first = publisher
+        .deliver_using(async |msg| {
+            assert_eq!(msg.wire(), ReplyPayload::text("대기", &[]));
+            Err(failure(429, ""))
+        })
+        .await
+        .unwrap();
+    assert_eq!(first, Delivery::Retry);
+    let answer = publisher
+        .deliver_using(async |msg| {
+            assert_eq!(msg.wire(), ReplyPayload::text("정답", &[]));
+            Ok(receipt("text"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(answer, Delivery::Accepted);
+    advance(&publisher, 30_000);
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Dead
+    );
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::Idle
+    );
+}
+
+fn sweep(remaining: u32) -> Sweep {
+    Sweep {
+        remaining,
+        end: tokio::time::Instant::now() + Duration::from_secs(10),
+        stop: tokio_util::sync::CancellationToken::new(),
+    }
+}
+
+#[tokio::test]
+async fn sweep_commits_each_thread_chunk_before_the_next_send_and_honors_its_limit() {
+    let (_dir, publisher) = setup_reply(vec![
+        Reply::Text("가".repeat(501)),
+        Reply::Text("끝".into()),
+    ])
+    .await;
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let send = async |request: Request| {
+        let index = calls.fetch_add(1, Ordering::Relaxed);
+        let expected = [BASE, "twentyq:v1:msg:reply:0:c1", "twentyq:v1:msg:reply:1"];
+        assert_eq!(
+            request.meta.client_request_id.as_deref(),
+            Some(expected[index])
+        );
+        assert_eq!(request.meta.thread_id.as_deref(), Some("100"));
+        Ok(receipt("text"))
+    };
+    assert!(!publisher.sweep_using(sweep(2), send).await.unwrap());
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    assert_eq!(inspect(&publisher).await.3, 2);
+    assert!(publisher.sweep_using(sweep(2), send).await.unwrap());
+    assert_eq!(calls.load(Ordering::Relaxed), 3);
+}
+
+#[tokio::test]
+async fn cancellation_at_ack_does_not_lease_an_unsent_reply() {
+    let (_dir, publisher) =
+        setup_reply(vec![Reply::Text("첫째".into()), Reply::Text("둘째".into())]).await;
+    let step = sweep(3);
+    let cancel = step.stop.clone();
+    let sent = publisher
+        .sweep_using(step, async |_| {
+            cancel.cancel();
+            Ok(receipt("text"))
+        })
+        .await
+        .unwrap();
+    assert!(!sent);
+    let next = publisher.claim(None).await.unwrap().unwrap();
+    assert_eq!(next.ordinal, 1);
+    assert_eq!(next.number, 1);
+    assert!(!next.uncertain);
+}
+
+#[tokio::test]
+async fn failure_to_claim_the_next_reply_keeps_the_previous_receipt() {
+    let (_dir, publisher) =
+        setup_reply(vec![Reply::Text("첫째".into()), Reply::Text("둘째".into())]).await;
+    publisher
+        .store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute_batch(
+                "CREATE TEMP TRIGGER block_second BEFORE UPDATE ON iris_reply_outbox
+            WHEN NEW.ordinal = 1 AND NEW.status = 'submitting'
+            BEGIN SELECT RAISE(ABORT, 'fixture'); END;",
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let result = publisher
+        .sweep_using(sweep(2), async |_| Ok(receipt("text")))
+        .await;
+    assert!(matches!(result, Err(Error::Sql(_))));
+    let (status, _, _, chunks, _) = inspect(&publisher).await;
+    assert_eq!(status, "accepted");
+    assert_eq!(chunks, 1);
+    publisher
+        .store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute_batch("DROP TRIGGER block_second")?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let next = publisher.claim(None).await.unwrap().unwrap();
+    assert_eq!(next.ordinal, 1);
+    assert_eq!(next.number, 1);
+    assert!(!next.uncertain);
+}
+
+#[tokio::test]
+async fn exhausted_retry_without_a_delay_settles_and_only_images_get_fallbacks() {
+    for (reply, delay, fallbacks) in [
+        (Reply::Text("내용".into()), None, 0),
+        (help(), None, 1),
+        (help(), Some(Duration::ZERO), 1),
+    ] {
+        let (_dir, mut publisher) = setup_reply(vec![reply]).await;
+        publisher.policy.max_attempts = 1u32.try_into().unwrap();
+        let outcome = publisher
+            .deliver_using(async |_| {
+                Err(sdk::Error::http(
+                    HttpError::new(429, "https://example.org", "").with_retry_after(delay),
+                ))
+            })
+            .await
+            .unwrap();
+        assert_eq!(outcome, Delivery::Dead);
+        assert_eq!(inspect(&publisher).await.4, fallbacks);
+        let next = publisher
+            .deliver_using(async |_| Ok(receipt("text")))
+            .await
+            .unwrap();
+        assert_eq!(
+            next,
+            if fallbacks == 1 {
+                Delivery::Accepted
+            } else {
+                Delivery::Idle
+            }
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
+    let (_dir, publisher) = setup_reply(vec![help()]).await;
+    let step = sweep(2);
+    let cancel = step.stop.clone();
+    let (ready, entered) = tokio::sync::oneshot::channel();
+    let (release, resume) = std::sync::mpsc::channel();
+    let blocker = publisher.store.write(Priority::High, move |_, _| {
+        ready.send(()).unwrap();
+        resume.recv_timeout(Duration::from_secs(3)).unwrap();
+        Ok(())
+    });
+    let test = async {
+        entered.await.unwrap();
+        let pending = publisher.sweep_using(step, async |_| panic!());
+        tokio::pin!(pending);
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(
+                pending.as_mut().poll(cx).is_pending()
+            ))
+            .await
+        );
+        cancel.cancel();
+        release.send(()).unwrap();
+        assert!(!pending.await.unwrap());
+    };
+    let (result, ()) = tokio::join!(blocker, test);
+    result.unwrap();
+    let first = publisher.claim(None).await.unwrap().unwrap();
+    assert_eq!(first.number, 1);
+    assert!(!first.uncertain);
 }

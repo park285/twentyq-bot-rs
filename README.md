@@ -1,6 +1,6 @@
 # TwentyQ
 
-Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답 판정에는 Gemini Decisions를, 힌트와 주제 후보 생성에는 Vertex AI를 사용합니다.
+Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 Gemini Decisions API로 판정합니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API를 사용합니다.
 
 [![CI](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml)
 
@@ -18,11 +18,11 @@ cargo run --locked --bin twentyq-state -- fresh "$PWD/state/game.db"
 cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 ```
 
-`fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 [PostgreSQL 이관 절차](RUST_MIGRATION.md)를 먼저 읽으십시오. `check`는 상태의 출처와 스키마를 확인하며 열 때 필요한 SQLite 마이그레이션을 적용합니다. 이미 실행 중인 프로세스가 소유한 파일은 열 수 없습니다.
+`fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 [PostgreSQL 이관 절차](RUST_MIGRATION.md)를 먼저 읽으십시오. `check`는 상태의 출처와 스키마, 사용자별 전적의 형식과 분류별 합산 범위를 확인하며 열 때 필요한 SQLite 마이그레이션을 적용합니다. 이미 실행 중인 프로세스가 소유한 파일은 열 수 없습니다.
 
 ## 게임 진행
 
-기본 명령 접두사는 `/20q`입니다. `TWENTYQ_COMMAND_PREFIX=/스자`를 지정하면 한국어 도움말 이미지도 사용할 수 있습니다. 일반 채팅에서 시작하면 Iris의 `chatLogId`로 스레드를 만듭니다. 참여자는 해당 스레드에서 계속 질문합니다.
+기본 명령 접두사는 `/20q`입니다. `TWENTYQ_COMMAND_PREFIX=/스자`를 지정하면 한국어 도움말 이미지도 사용할 수 있습니다. 일반 채팅에서 게임을 시작하면 시작 메시지의 `chatLogId`를 답장의 `threadId`로 지정합니다. 기존 스레드에서는 수신한 `threadId`를 유지합니다. 대기 안내, 이미지, 대체 텍스트와 긴 답장의 모든 조각도 같은 스레드로 보냅니다. 일반 채팅의 모델 조회는 해당 방에 바로 답합니다.
 
 | 입력 예 | 처리 |
 |---|---|
@@ -30,7 +30,7 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `/20q 시작 생물` | 새 게임을 시작하거나 기존 게임으로 복귀 |
 | `/20q 물에서 사나요?` | 예, 아마도 예, 아마도 아니오, 아니오 중 하나로 판정 |
 | `/20q if 살아 있나요, 날 수 있나요, 알을 낳나요` | 첫 답이 긍정이면 남은 질문을 순서대로 처리 |
-| `/20q 정답 고양이` | 정답 시도. 오답과 근접 판정에는 30초 대기 시간 적용 |
+| `/20q 정답 고양이` | 정답 시도. 정답 시도 후 같은 방·스레드에서 30초 대기 |
 | `/20q 힌트`, `/20q 현황` | 힌트 한 번 생성, 질문 기록과 현황 조회 |
 | `/20q 포기`, `/20q 동의` | 투표 개시 시점의 참가자 중 최대 세 명이 동의하면 종료 |
 | `/20q 전적`, `/20q 전적 룸 일간` | 개인 또는 방 전적 조회 |
@@ -50,9 +50,12 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_IRIS_BASE_URL` | HTTPS Iris 주소. 전송은 `h3`이며 사설 CA와 서버명은 `TWENTYQ_IRIS_H3_CA_FILE`, `TWENTYQ_IRIS_H3_SERVER_NAME`으로 지정 |
 | `TWENTYQ_IRIS_BOT_TOKEN`, `TWENTYQ_IRIS_WEBHOOK_TOKEN` | 발송용 토큰과 HMAC v3 수신 토큰 |
 | `TWENTYQ_API_KEY`, `ADMIN_API_KEY` | 조회 및 관리용 `X-API-Key`. 서로 다른 값을 사용 |
-| `TWENTYQ_GEMINI_API_KEY` | Gemini Developer API 전용 키 |
+| `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
+| `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 판정은 항상 Decisions API 사용 |
+| `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-3.8-flash`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
-| `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | Vertex AI 프로젝트와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
+| `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
+| `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성 모델은 기본 `gemini-3.8-flash`, 위치는 `global`만 지원 |
 | `LLM_TIMEOUT_SECONDS` | 기본 60초. 60초 이상이며 두 게임 워커의 시도 제한 시간 이내 |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
@@ -61,7 +64,15 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 
 `GET /api/twentyq/riddles`는 `X-Session-Id`를 사용합니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
 
-`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 루프백 주소에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`입니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
+`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 루프백 주소에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`입니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 판정 지표에는 `twentyq_decisions_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
+
+## 처리량과 장애 복구
+
+웹훅 검증 기록과 수신 기록은 각각 최대 128건까지 모아 별도 트랜잭션으로 저장합니다. 같은 메시지의 재전송에는 최초 본문을 유지합니다. 서명 검증 기록은 200ms, 수신 저장은 10초 안에 처리해야 합니다. 기록이 확정돼야 성공 응답을 반환합니다. 저장 기한을 넘긴 웹훅은 HTTP 503을 받을 수 있으므로 실제 디스크에서 수신 지연과 거절률을 함께 확인하십시오. 일시적인 쓰기 경합으로 워커가 작업을 마치지 못하면 기존 임대와 호출 표식에 따라 복구합니다. `twentyq_storage_contention_total`은 워커가 처리한 저장소 경합 횟수입니다.
+
+작업자는 같은 스레드의 요청을 순서대로 처리합니다. 서로 다른 스레드는 빈 작업자 수만큼 함께 가져옵니다. 게임 상태와 답장을 SQLite에 모아 저장할 때 각 게임에 저장점을 설정합니다. 한 게임을 되돌리더라도 다른 게임의 변경은 유지하며, 전체 커밋이 끝나야 성공을 알립니다. 발송 작업자는 직전 응답을 정산하면서 다음 답장 한 건을 가져올 수 있습니다. 다음 전송은 커밋이 끝난 뒤 시작합니다.
+
+미확정 Iris 전송은 같은 요청 ID로만 재시도합니다. 이전 결과가 불분명한 상태에서 본문 불일치가 확인되면 원본을 수동 검토 대상으로 남깁니다. 확정 거절에 따른 이미지 대체 텍스트에도 원본 기한을 적용합니다. 최종 답장이 이미 접수된 경우 늦은 대기 안내는 보내지 않습니다.
 
 ## 품질 검사
 
@@ -81,3 +92,22 @@ PR과 `main` 푸시에서 위 검사를 모두 실행합니다. `fast-gate`는 �
 `cargo audit`에서는 잠금 파일에만 남는 선택 의존성 `chrono`의 유지보수 중단 공지 `RUSTSEC-2026-0543` 한 건만 제외합니다. `cargo deny`에서는 지원하는 Linux x86_64·aarch64의 전체 기능 그래프에 `chrono`가 들어오면 차단합니다. 실제 빌드와 실행 테스트는 Linux x86_64 기준입니다.
 
 라이선스는 [Apache-2.0](LICENSE)입니다.
+
+## Linux ARM64 서비스 이미지
+
+서비스 릴리스는 `VERSION`으로 관리합니다. Rust 도구 모음에 `aarch64-unknown-linux-gnu` 타깃이 필요하며 빌드 호스트에서 Zig, cargo-zigbuild와 Podman을 사용합니다. 깨끗한 체크아웃에서 아래 명령을 실행합니다.
+
+```sh
+set -eu
+test -z "$(git status --porcelain)"
+revision="$(git rev-parse HEAD)"
+version="$(cat VERSION)"
+cargo zigbuild --release --locked --target aarch64-unknown-linux-gnu.2.39 --bins
+context="$(mktemp -d)"
+install -m 0755 target/aarch64-unknown-linux-gnu/release/twentyq target/aarch64-unknown-linux-gnu/release/twentyq-state "$context/"
+podman build --platform linux/arm64 --network none -f deploy/Containerfile \
+  --build-arg "VERSION=$version" --build-arg "REVISION=$revision" \
+  -t "localhost/twentyq-bot-rs:$version" "$context"
+```
+
+기본 진입점은 `/app/twentyq --serve`입니다. 상태 관리용 진입점은 `/app/twentyq-state`입니다. 먼저 빈 전용 디렉터리에 UID 1000의 쓰기 권한을 설정하고 `fresh` 또는 이관 절차를 한 번 실행합니다. 기존 DB를 여는 `check`도 마이그레이션을 적용하므로 전환 전에는 프로세스를 멈추고 복원 가능한 사본을 준비합니다. 컨테이너 파일 시스템은 읽기 전용으로 두고 DB 디렉터리만 쓰기 가능하게 마운트합니다. 인증 설정은 실행 시 별도로 주입합니다. 외부 연결을 막고 준비 상태만 검사할 때는 네트워크를 `none`으로 두고 컨테이너의 네트워크 네임스페이스 안에서 `/health`와 `/ready`를 확인합니다.

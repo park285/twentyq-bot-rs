@@ -126,28 +126,48 @@ mod tests {
             SAMPLE.replace(r#"{"kind":"end"}"#, ""),
             format!("{SAMPLE}trailing"),
         ] {
-            assert_ne!(sample, SAMPLE);
-            let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-            let path = dir.path().join("state/game.db");
-            assert!(matches!(
-                Store::import_postgres(&path, SOURCE, snapshot(&sample)).await,
-                Err(Error::Snapshot)
-            ));
-            assert!(matches!(
-                Store::open(&path).await,
-                Err(Error::MissingOrigin)
-            ));
-            let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-            let remaining: i64 = db
-                .query_one(
-                    "SELECT (SELECT count(*) FROM audit_logs) +
+            assert_rolled_back(&sample).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn invalid_category_maps_and_overflowing_aliases_cannot_be_imported() {
+        for invalid in [
+            serde_json::json!([]),
+            serde_json::json!({"FOOD":{"gamesCompleted":-1}}),
+            serde_json::json!({"FOOD":{"gamesCompleted":u32::MAX},"음식":{"gamesCompleted":1}}),
+        ] {
+            let sample = revise("user_stats", |row| row["category_stats_json"] = invalid);
+            assert_rolled_back(&sample).await;
+        }
+    }
+
+    async fn assert_rolled_back(sample: &str) {
+        assert_ne!(sample, SAMPLE);
+        let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+        let path = dir.path().join("state/game.db");
+        assert!(matches!(
+            Store::import_postgres(&path, SOURCE, snapshot(sample)).await,
+            Err(Error::Snapshot)
+        ));
+        assert!(matches!(
+            Store::open(&path).await,
+            Err(Error::MissingOrigin)
+        ));
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_empty(&db);
+    }
+
+    fn assert_empty(db: &Connection) {
+        let remaining: i64 = db
+            .query_one(
+                "SELECT (SELECT count(*) FROM audit_logs) +
             (SELECT count(*) FROM user_stats) + (SELECT count(*) FROM game_sessions) +
             (SELECT count(*) FROM twentyq_state_origin)",
-                    [],
-                    |r| r.get(0),
-                )
-                .unwrap();
-            assert_eq!(remaining, 0);
-        }
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, 0);
     }
 }

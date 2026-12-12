@@ -232,7 +232,7 @@ mod tests {
         }
         totals.record(stream.usage);
         let mut metrics = String::new();
-        totals.render(&mut metrics).unwrap();
+        totals.render(&mut metrics, "vertex").unwrap();
         for line in [
             "requests_total 2",
             "observed_usage_total 1",

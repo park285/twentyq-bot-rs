@@ -124,7 +124,7 @@ impl Store {
     }
 }
 
-fn year_ago(millis: i64) -> Result<i64, Error> {
+pub(super) fn year_ago(millis: i64) -> Result<i64, Error> {
     let zone = UtcOffset::from_hms(9, 0, 0).map_err(|_| Error::Time)?;
     let now = OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000)
         .map_err(|_| Error::Time)?
@@ -265,5 +265,38 @@ mod tests {
             }
         );
         assert_eq!(store.retain_statistics().await.unwrap(), Cleanup::default());
+    }
+
+    #[tokio::test]
+    async fn backlog_does_not_leave_participants_in_an_empty_summary() {
+        let (_dir, store) = setup().await;
+        store.clock.millis.store(NOW, Ordering::Relaxed);
+        store.write(Priority::Normal,|tx,_|{
+            tx.execute_batch("
+                WITH RECURSIVE series(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM series WHERE n<10001)
+                INSERT INTO game_sessions(session_id,chat_id,category,target,result,participant_count,question_count,hint_count,completed_at,created_at)
+                SELECT 'game'||n,'r','FOOD','사과','CORRECT',2,1,0,1,1 FROM series;
+                INSERT INTO game_logs(session_id,chat_id,user_id,sender,category,question_count,hint_count,wrong_guess_count,result,target,completed_at,created_at)
+                SELECT session_id,chat_id,user,user,category,1,0,0,result,target,1,1 FROM game_sessions
+                CROSS JOIN (SELECT 'a' user UNION ALL SELECT 'b');
+            ")?;
+            Ok(())
+        }).await.unwrap();
+        let initial = store.retain_statistics().await.unwrap();
+        assert_eq!(initial.backlogged, 1);
+        let summary = store
+            .view(crate::store::api::Read::Summary)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(summary["totalGamesPlayed"], 0);
+        assert_eq!(summary["totalParticipants"], 0);
+        assert_eq!(
+            store.retain_statistics().await.unwrap(),
+            Cleanup {
+                deleted: 2,
+                backlogged: 0
+            }
+        );
     }
 }

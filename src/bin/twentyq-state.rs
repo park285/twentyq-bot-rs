@@ -13,9 +13,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         [action, path] if action == "check" => {
             let store = Store::open(Path::new(path)).await?;
-            let origin = store.origin().await?;
+            let origin = store.check().await;
             store.close().await?;
-            println!("{origin:?}");
+            println!("{:?}", origin?);
         }
         [action, database, snapshot, path] if action == "import-postgres" => {
             let expected = database.to_str().ok_or("database name must be UTF-8")?;

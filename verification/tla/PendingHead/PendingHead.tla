@@ -8,7 +8,7 @@ vars == <<head, followup, generation, issued, claimsForQuestion, authorizedWrite
 Init ==
     /\ \E engine \in {"postgres", "sqlite"} :
         head = [engine |-> engine, owned |-> FALSE, status |-> "queued", token |-> 0, marker |-> 0, live |-> FALSE,
-                question |-> 1, attempts |-> 0]
+                question |-> 1, attempts |-> 0, cooling |-> FALSE]
     /\ followup = "absent"
     /\ generation = 0
     /\ issued = {}
@@ -19,7 +19,7 @@ Init ==
 Waiting == head.status = "queued" \/ (head.status = "claimed" /\ head.marker = head.token)
 Running == head.status = "claimed" /\ head.marker # head.token
 Active == Waiting \/ Running
-Due == Waiting \/ (Running /\ ~head.live)
+Due == Active /\ ~head.live
 TokenMatches(t) == head.status = "claimed" /\ head.token = t
 CurrentHandle(t) == claimsForQuestion > 0 /\ t = generation
 HasScope == head.engine = "postgres" \/ head.owned
@@ -33,7 +33,7 @@ EnqueueFollowup ==
 ClaimHead ==
     /\ command.locked = 0 /\ Active /\ Due /\ generation < MaxGeneration
     /\ generation' = generation + 1
-    /\ head' = [head EXCEPT !.owned = (head.engine = "sqlite"), !.status = "claimed", !.token = generation', !.marker = 0,
+    /\ head' = [head EXCEPT !.owned = (head.engine = "sqlite"), !.status = "claimed", !.token = generation', !.marker = 0, !.cooling = FALSE,
                     !.live = TRUE, !.attempts = IF Mutation # "CarryAttempts" /\ head.marker # 0 /\ head.marker = head.token
                                                THEN 1 ELSE @ + 1]
     /\ issued' = issued \cup {generation'}
@@ -55,6 +55,13 @@ ReleaseClaim(t) ==
     /\ head' = [head EXCEPT !.owned = FALSE, !.live = TRUE]
     /\ authorizedWrite' = (CurrentHandle(t) /\ (head.engine # "sqlite" \/ (head.live /\ head.owned)))
     /\ UNCHANGED <<followup, generation, issued, claimsForQuestion, command>>
+
+WaitForCooldown(t) ==
+    /\ command.locked = 0 /\ head.engine = "sqlite" /\ TokenMatches(t) /\ MayRelease
+    /\ head' = [head EXCEPT !.owned = FALSE, !.cooling = TRUE, !.marker = IF Mutation = "ChargeCooldown" THEN 0 ELSE t]
+    /\ claimsForQuestion' = 0
+    /\ authorizedWrite' = CurrentHandle(t)
+    /\ UNCHANGED <<followup, generation, issued, command>>
 
 DeadLetterClaim(t) ==
     /\ command.locked = 0 /\ (TokenMatches(t) \/ (Mutation = "StaleToken" /\ head.status = "claimed")) /\ MayRelease
@@ -92,6 +99,7 @@ SettleCommandPendingSource(t) ==
 
 Next == EnqueueFollowup \/ ClaimHead \/ ClaimFollowup \/ LeaseExpires \/ RollbackCommand
         \/ (\E t \in issued : ReleaseClaim(t))
+        \/ (\E t \in issued : WaitForCooldown(t))
         \/ (\E t \in issued : DeadLetterClaim(t))
         \/ (\E t \in issued : LockCommandPendingSource(t))
         \/ (\E t \in issued : ContinueCommandPendingSource(t))
@@ -103,5 +111,6 @@ LiveCommandSettlement == command.usedLiveLease
 QuestionAttemptBudget == Running => head.attempts = claimsForQuestion
 ContinuationReady ==
     head.question = 2 /\ claimsForQuestion = 0 =>
-        head.status = "claimed" /\ head.marker = head.token /\ head.token \notin issued /\ ~head.live
+        /\ head.status = "claimed" /\ head.marker = head.token
+        /\ IF head.cooling THEN head.token \in issued ELSE head.token \notin issued /\ ~head.live
 ====

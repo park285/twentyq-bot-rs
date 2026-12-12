@@ -134,9 +134,10 @@ pub(super) fn stage(
         id: &turn.message_id,
         room: turn.scope.room(),
     };
+    let window = Window::new(now)?;
     replies
         .iter()
-        .map(|reply| insert(tx, source, reply, now))
+        .map(|reply| insert(tx, source, reply, window))
         .collect()
 }
 
@@ -146,28 +147,47 @@ pub(super) struct Source<'a> {
     pub room: &'a str,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Window {
+    pub now: i64,
+    pub available: i64,
+    pub expires: i64,
+}
+
+impl Window {
+    pub(super) fn new(now: i64) -> Result<Self, Error> {
+        Ok(Self {
+            now,
+            available: now,
+            expires: deadline(now, iris_client::REPLY_ADMISSION_RETENTION)?,
+        })
+    }
+}
+
 pub(super) fn insert(
     tx: &Transaction<'_>,
     source: Source<'_>,
     reply: &Staged,
-    now: i64,
+    window: Window,
 ) -> Result<AdmissionResult, Error> {
     let Source { id, room } = source;
-    let expires = deadline(now, iris_client::REPLY_ADMISSION_RETENTION)?;
-    let inserted = tx.execute(
-        INSERT,
-        params![
-            id,
-            reply.phase,
-            reply.ordinal,
-            room,
-            reply.request_id,
-            reply.payload,
-            reply.hash,
-            now,
-            expires
-        ],
-    )?;
+    let Window {
+        now,
+        available,
+        expires,
+    } = window;
+    let inserted = tx.prepare_cached(INSERT)?.execute(params![
+        id,
+        reply.phase,
+        reply.ordinal,
+        room,
+        reply.request_id,
+        reply.payload,
+        reply.hash,
+        now,
+        expires,
+        available
+    ])?;
     if inserted == 0 {
         let (request, hash): (String, String) =
             tx.query_row(FIND, params![id, reply.phase, reply.ordinal], |r| {

@@ -196,17 +196,14 @@ impl Claim {
                     Settlement::Discard(reason) => Some(reason),
                     Settlement::Continue(_) => return Err(Error::InvalidData),
                 };
-                tx.execute(
-                    INBOX_COMPLETE,
-                    params![
-                        lease.id,
-                        lease.token,
-                        now,
-                        reason,
-                        message_token,
-                        lease.ordering_key
-                    ],
-                )?
+                tx.prepare_cached(INBOX_COMPLETE)?.execute(params![
+                    lease.id,
+                    lease.token,
+                    now,
+                    reason,
+                    message_token,
+                    lease.ordering_key
+                ])?
             }
             Source::Pending { .. } => self.settle_pending(tx, now, action)?,
         };
@@ -278,20 +275,28 @@ impl Lease {
     }
 
     fn check(&self, tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
-        let live: bool = tx.query_row(
-            SCOPE_OWNED,
-            params![self.ordering_key, self.token, now],
-            |row| row.get(0),
-        )?;
+        let live: bool = tx
+            .prepare_cached(SCOPE_OWNED)?
+            .query_row(params![self.ordering_key, self.token, now], |row| {
+                row.get(0)
+            })?;
         if live { Ok(()) } else { Err(Error::Fenced) }
     }
 
     fn lock(&self, tx: &Transaction<'_>, now: i64, until: i64) -> Result<(), Error> {
-        owned(tx.execute(ACQUIRE, params![self.ordering_key, self.token, until, now])?)
+        owned(tx.prepare_cached(ACQUIRE)?.execute(params![
+            self.ordering_key,
+            self.token,
+            until,
+            now
+        ])?)
     }
 
     fn unlock(&self, tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
-        owned(tx.execute(RELEASE, params![self.ordering_key, self.token, now])?)
+        owned(
+            tx.prepare_cached(RELEASE)?
+                .execute(params![self.ordering_key, self.token, now])?,
+        )
     }
 }
 
@@ -329,43 +334,71 @@ pub(super) fn enqueue(
     Ok(Admission::Queued(id))
 }
 
+fn claim_head(
+    tx: &Transaction<'_>,
+    clock: &Clock,
+    duration: Duration,
+) -> Result<Option<Claim>, Error> {
+    let now = clock.now()?;
+    let until = deadline(now, duration)?;
+    let token = Uuid::new_v4().to_string();
+    let row = tx
+        .prepare_cached(INBOX_CLAIM)?
+        .query_row(params![now, token, until], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        })
+        .optional()?;
+    let Some((id, ordering_key, message_token, body, attempts, model_started)) = row else {
+        return Ok(None);
+    };
+    let lease = Lease {
+        id,
+        token,
+        ordering_key,
+        attempts,
+        model_started,
+        lane: Lane::Inbox,
+    };
+    lease.lock(tx, now, until)?;
+    Ok(Some(Claim {
+        source: Source::Inbox {
+            message_token,
+            body,
+        },
+        lease,
+    }))
+}
+
 impl Store {
     pub async fn claim_inbox(&self, duration: Duration) -> Result<Option<Claim>, Error> {
         self.write(Priority::Normal, move |tx, clock| {
-            let now = clock.now()?;
-            let until = deadline(now, duration)?;
-            let token = Uuid::new_v4().to_string();
-            let row = tx
-                .query_row(INBOX_CLAIM, params![now, token, until], |r| {
-                    Ok((
-                        r.get(0)?,
-                        r.get(1)?,
-                        r.get(2)?,
-                        r.get(3)?,
-                        r.get(4)?,
-                        r.get(5)?,
-                    ))
-                })
-                .optional()?;
-            let Some((id, ordering_key, message_token, body, attempts, model_started)) = row else {
-                return Ok(None);
-            };
-            let lease = Lease {
-                id,
-                token,
-                ordering_key,
-                attempts,
-                model_started,
-                lane: Lane::Inbox,
-            };
-            lease.lock(tx, now, until)?;
-            Ok(Some(Claim {
-                source: Source::Inbox {
-                    message_token,
-                    body,
-                },
-                lease,
-            }))
+            claim_head(tx, clock, duration)
+        })
+        .await
+    }
+
+    pub(crate) async fn claim_heads(
+        &self,
+        duration: Duration,
+        limit: usize,
+        stop: tokio_util::sync::CancellationToken,
+    ) -> Result<Vec<Claim>, Error> {
+        self.write(Priority::Normal, move |tx, clock| {
+            let mut claims = Vec::new();
+            while claims.len() < limit
+                && !stop.is_cancelled()
+                && let Some(claim) = claim_head(tx, clock, duration)?
+            {
+                claims.push(claim);
+            }
+            Ok(claims)
         })
         .await
     }
@@ -453,7 +486,7 @@ impl Store {
                         room: &room,
                     },
                     &reply,
-                    now,
+                    outbox::Window::new(now)?,
                 )?;
                 lease.check(tx, clock.now()?)?;
                 Ok(state)
@@ -489,6 +522,28 @@ impl Store {
             };
             owned(tx.execute(sql, params![lease.id, lease.token, now, until])?)?;
             owned(tx.execute(RENEW, params![lease.ordering_key, lease.token, now, until])?)
+        })
+        .await
+    }
+
+    pub(crate) async fn defer_cooldown(
+        &self,
+        claim: Claim,
+        delay: Duration,
+        timeout: Duration,
+    ) -> Result<(), Error> {
+        if !matches!(&claim.source, Source::Pending { item,.. } if item.is_chain_batch) {
+            return Err(Error::Identity);
+        }
+        let lease = claim.lease;
+        self.write_with(super::settlement(timeout)?, move |tx, clock| {
+            let now = clock.now()?;
+            lease.check(tx, now)?;
+            owned(tx.execute(
+                include_str!("queries/pending_cooldown.sql"),
+                params![lease.id, lease.token, now, deadline(now, delay)?],
+            )?)?;
+            lease.unlock(tx, clock.now()?)
         })
         .await
     }

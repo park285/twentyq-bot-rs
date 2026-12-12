@@ -44,7 +44,7 @@ impl Totals {
         }
     }
 
-    pub fn render(&self, text: &mut String) -> fmt::Result {
+    pub fn render(&self, text: &mut String, provider: &str) -> fmt::Result {
         for (name, counter) in [
             ("requests", &self.requests),
             ("observed_usage", &self.observed),
@@ -56,7 +56,7 @@ impl Totals {
         ] {
             writeln!(
                 text,
-                "twentyq_vertex_{name}_total {}",
+                "twentyq_{provider}_{name}_total {}",
                 counter.load(Relaxed)
             )?;
         }

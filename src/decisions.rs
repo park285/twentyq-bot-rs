@@ -21,6 +21,7 @@ const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/decisio
 const MAX_REQUEST: usize = 240 * 1024;
 const MAX_RESPONSE: usize = 32 * 1024;
 const API_KEY: &str = "TWENTYQ_GEMINI_API_KEY";
+const GEMINI_KEY: &str = "GEMINI_API_KEY";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -220,9 +221,17 @@ pub struct Decisions {
 
 impl Decisions {
     pub fn from_env(env: &Env) -> Result<Self, Error> {
-        let key = env.secret(API_KEY)?.ok_or(Error::ApiKey)?;
+        let ((Some(key), None) | (None, Some(key))) =
+            (env.secret(API_KEY)?, env.secret(GEMINI_KEY)?)
+        else {
+            return Err(Error::ApiKey);
+        };
         let timeout = crate::workers::model_timeout(env).map_err(|_| Error::InvalidTimeout)?;
         Self::with_timeout(&key, Thresholds::from_env(env)?, timeout)
+    }
+
+    pub(crate) fn gemini_transport(&self) -> (Client, HeaderValue) {
+        (self.client.clone(), self.key.clone())
     }
 
     pub fn new(key: &SecretString, thresholds: Thresholds) -> Result<Self, Error> {

@@ -29,6 +29,19 @@ FailedBeforeHandoff ==
     /\ reissueSafe' = TRUE
     /\ UNCHANGED <<cursor, attempts, valid, ids, accepted, reviewSafe>>
 
+FailedAtLimit ==
+    /\ phase = "inflight" /\ generation = 2
+    /\ phase' = IF Mutation = "RetryFailedId" THEN "due" ELSE "dead"
+    /\ uncertain' = FALSE
+    /\ reissueSafe' = (phase' = "dead")
+    /\ UNCHANGED <<cursor, generation, attempts, valid, ids, accepted, reviewSafe>>
+
+Mismatch ==
+    /\ phase = "inflight"
+    /\ phase' = IF uncertain THEN IF Mutation = "FallbackOnMismatch" THEN "fallback" ELSE "review" ELSE "conflict"
+    /\ reviewSafe' = (phase' # "fallback")
+    /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
+
 Rejected ==
     /\ phase = "inflight"
     /\ phase' = IF uncertain /\ Mutation # "FallbackOnUnknown" THEN "due" ELSE "fallback"
@@ -58,10 +71,11 @@ Accepted ==
 
 Horizon ==
     /\ phase = "due"
-    /\ phase' = IF uncertain THEN "review" ELSE "dead"
-    /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe, reviewSafe>>
+    /\ phase' = IF uncertain THEN "review" ELSE IF Mutation = "RefreshExpired" THEN "fallback" ELSE "dead"
+    /\ reviewSafe' = (phase' # "fallback")
+    /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
 
-Next == Claim \/ LoseAck \/ FailedBeforeHandoff \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
+Next == Claim \/ LoseAck \/ FailedBeforeHandoff \/ FailedAtLimit \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
 StableRetryId == uncertain => <<cursor,generation>> \in ids
 NoUnprovenReissue == reissueSafe
 NoFallbackOnUnknown == reviewSafe

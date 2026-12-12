@@ -525,15 +525,21 @@ async fn a_chain_with_a_cooling_guess_is_released_with_all_remaining_steps() {
         })
         .await
         .unwrap();
+    let short = Budget {
+        max_attempts: std::num::NonZeroU32::MIN,
+        retry_max: Duration::from_secs(5),
+        ..budget()
+    };
     assert_eq!(
-        game.pending_once(SCOPE, budget()).await.unwrap(),
+        game.pending_once(SCOPE, short).await.unwrap(),
         Progress::Deferred
     );
+    store.clock.millis.fetch_add(14_999, Ordering::Relaxed);
     assert_eq!(
-        game.pending_once(SCOPE, budget()).await.unwrap(),
+        game.pending_once(SCOPE, short).await.unwrap(),
         Progress::Idle
     );
-    store.clock.millis.fetch_add(15_000, Ordering::Relaxed);
+    store.clock.millis.fetch_add(1, Ordering::Relaxed);
     let claim = store
         .claim_pending(SCOPE, budget().lease)
         .await
@@ -542,6 +548,141 @@ async fn a_chain_with_a_cooling_guess_is_released_with_all_remaining_steps() {
     let crate::store::Incoming::Command(turn) = claim.decode("/스자").unwrap() else {
         panic!()
     };
+    assert_eq!(claim.attempts(), 1);
     assert_eq!(turn.content, "정답 고양이");
     assert_eq!(turn.lane, crate::turn::Lane::Chain { more: true });
+}
+
+#[tokio::test]
+async fn imported_admin_clear_is_quarantined_without_discarding_following_turns() {
+    let (_dir, store) = super::imported().await;
+    let (game, _) = bot(&store, &[("ADMIN_USER_IDS", "a")]).await;
+    store.write(sqlitedb::Priority::Normal,|tx,_|{
+        tx.execute("UPDATE game_pending_messages SET payload=json_set(payload,'$.content','/스자 관리자 전체삭제')",[])?;
+        tx.execute("INSERT INTO game_pending_messages(game,chat_id,user_id,payload,enqueued_at,expires_at)
+         SELECT game,chat_id,'other',json_set(payload,'$.content','/스자 현황','$.messageId','next'),enqueued_at+1,expires_at FROM game_pending_messages",[])?;
+        Ok(())
+    }).await.unwrap();
+    assert_eq!(
+        game.pending_once("room", budget()).await.unwrap(),
+        Progress::Quarantined
+    );
+    assert_eq!(
+        game.pending_once("room", budget()).await.unwrap(),
+        Progress::Completed
+    );
+    assert!(reply(&store, "next", "queued_reply").await.contains("생물"));
+    assert!(
+        store
+            .round("room".into(), "u1".into())
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn ordinary_imported_guess_finishes_with_a_cooldown_notice() {
+    let (_dir, store) = super::imported().await;
+    store
+        .clock
+        .millis
+        .store(1_794_395_540_000, Ordering::Relaxed);
+    let (game, _) = bot(&store, &[]).await;
+    store.write(sqlitedb::Priority::Normal,|tx,_|{
+        tx.execute("UPDATE game_pending_messages SET user_id='u1',payload=json_set(payload,'$.content','/스자 정답 고양이')",[])?;
+        Ok(())
+    }).await.unwrap();
+    assert_eq!(
+        game.pending_once("room", budget()).await.unwrap(),
+        Progress::Completed
+    );
+    assert!(
+        reply(&store, "first", "queued_reply")
+            .await
+            .contains("23초")
+    );
+    store.clock.millis.fetch_add(30_000, Ordering::Relaxed);
+    assert_eq!(
+        game.pending_once("room", budget()).await.unwrap(),
+        Progress::Idle
+    );
+    assert!(
+        store
+            .round("room".into(), "u1".into())
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn old_malformed_stats_fail_inspection_but_do_not_kill_game_workers() {
+    let (_dir, store) = super::imported().await;
+    let (game, _) = bot(&store, &[]).await;
+    store
+        .write(sqlitedb::Priority::Normal, |tx, _| {
+            tx.execute("UPDATE user_stats SET category_stats_json='[]'", [])?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_eq!(
+        game.pending_once("room", budget()).await.unwrap(),
+        Progress::Completed
+    );
+    local(&store, &game, ("stats", "/스자 전적"), "u1").await;
+    assert!(reply(&store, "stats", "reply").await.contains("오류"));
+    local(&store, &game, ("unrelated", "/스자 모델"), "u2").await;
+    assert!(reply(&store, "unrelated", "reply").await.contains("gemini"));
+}
+
+#[tokio::test]
+async fn room_report_groups_accounts_and_uses_their_latest_display_name() {
+    let (_dir, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    for (index, name) in ["이전", "동명"].into_iter().enumerate() {
+        store.clock.millis.store(
+            if index == 0 { NOW } else { NOW + 30_000 },
+            Ordering::Relaxed,
+        );
+        local(
+            &store,
+            &game,
+            (&format!("s{index}"), "/스자 시작 생물"),
+            "u1",
+        )
+        .await;
+        let topic = store
+            .round(SCOPE.into(), "u1".into())
+            .await
+            .unwrap()
+            .unwrap()
+            .topic;
+        store
+            .write(sqlitedb::Priority::Normal, move |tx, _| {
+                tx.execute("UPDATE game_runtime_players SET sender=?1", [name])?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let id = format!("w{index}");
+        let mut body = message(&id, &format!("/스자 정답 {}", topic.name));
+        body["threadId"] = "100".into();
+        body["userId"] = "u2".into();
+        body["sender"] = "동명".into();
+        assert_eq!(
+            handler(&store).handle(signed(&body, &id)).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            game.inbox_once(budget()).await.unwrap(),
+            Progress::Completed
+        );
+    }
+    local(&store, &game, ("roster", "/스자 전적 룸"), "u1").await;
+    let report = reply(&store, "roster", "reply").await;
+    assert!(report.contains("참여자 2명"), "{report}");
+    assert_eq!(report.matches("동명: 2판").count(), 2, "{report}");
 }

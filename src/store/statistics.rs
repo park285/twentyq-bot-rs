@@ -18,7 +18,6 @@ const RECEIPT: &str = include_str!("queries/record_receipt.sql");
 const ANALYTICS: &str = include_str!("queries/record_analytics.sql");
 const STORED_RECEIPT: &str = include_str!("queries/completion_hash.sql");
 const STORED_ANALYTICS: &str = include_str!("queries/analytics_hash.sql");
-const CURRENT_CATEGORY: &str = include_str!("queries/read_category.sql");
 const NICKNAME: &str = include_str!("queries/save_nickname.sql");
 const STATS: &str = include_str!("queries/complete_stats.sql");
 const BEST: &str = include_str!("queries/save_best.sql");
@@ -50,11 +49,27 @@ pub(super) fn read(db: &Connection, room: &str, user: &str) -> Result<Option<Use
     let Some((games, raw)) = row else {
         return Ok(None);
     };
-    let categories = match raw {
-        Some(data) => jsonv::from_str(&data).map_err(|_| Error::InvalidData)?,
-        None => BTreeMap::new(),
-    };
+    let categories = decode_categories(raw.as_deref())?;
     Ok(Some(UserStats { games, categories }))
+}
+
+fn decode_categories(raw: Option<&str>) -> Result<BTreeMap<String, CategoryStats>, Error> {
+    raw.map(jsonv::from_str)
+        .transpose()
+        .map(Option::unwrap_or_default)
+        .map_err(|_| Error::InvalidData)
+}
+
+pub(super) fn validate(db: &Connection) -> Result<(), Error> {
+    let mut query = db.prepare(include_str!("queries/validate_statistics.sql"))?;
+    let mut rows = query.query([])?;
+    while let Some(row) = rows.next()? {
+        let _: u32 = row.get(0)?;
+        let raw: Option<String> = row.get(1)?;
+        let categories = decode_categories(raw.as_deref())?;
+        super::reports::group_categories(categories)?;
+    }
+    Ok(())
 }
 
 fn hash(data: &impl Serialize) -> Result<String, Error> {
@@ -199,16 +214,12 @@ impl Player<'_> {
         let path = format!("$.{}", self.category);
         let room = game.room;
         let user = self.user_id;
-        let raw = tx
-            .query_row(CURRENT_CATEGORY, params![room, user, path], |r| {
-                r.get::<_, Option<String>>(0)
-            })
-            .optional()?
-            .flatten();
-        let mut stats: CategoryStats = match raw {
-            Some(data) => jsonv::from_str(&data).map_err(|_| Error::InvalidData)?,
-            None => CategoryStats::default(),
+        let mut categories = match read(tx, room, user)? {
+            Some(row) if row.games == u32::MAX => return Err(Error::InvalidData),
+            Some(row) => row.categories,
+            None => BTreeMap::new(),
         };
+        let stats = categories.entry(self.category.to_owned()).or_default();
         let won = !self.target.is_empty();
         let surrendered = u32::from(self.result == "SURRENDER");
         increment(&mut stats.games_completed, 1)?;
@@ -223,7 +234,8 @@ impl Player<'_> {
             stats.best_question_count = Some(game.total);
             stats.best_target = Some(self.target.to_owned());
         }
-        let json = serde_json::to_string(&stats).map_err(|_| Error::InvalidData)?;
+        let json = serde_json::to_string(stats).map_err(|_| Error::InvalidData)?;
+        super::reports::group_categories(categories)?;
         tx.execute(
             STATS,
             params![

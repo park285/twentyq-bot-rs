@@ -1,0 +1,1 @@
+SELECT total_games_completed, category_stats_json FROM user_stats

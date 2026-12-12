@@ -6,11 +6,13 @@ use sqlitedb::{Db, DbPath, Migration, Options, Priority, WriteError, WriteOption
 
 mod activity;
 pub(crate) mod api;
+mod batch;
 mod cleanup;
 pub use cleanup::Cleanup;
 mod commit;
-pub(crate) use commit::{CommitOutcome, GameCommit};
+pub(crate) use commit::{CommitOutcome, GameCommit, GameWriter};
 mod delivery;
+pub(crate) use delivery::Sweep;
 pub use delivery::{Delivery, DeliveryPolicy, Publisher};
 mod import;
 mod inbox;
@@ -21,6 +23,7 @@ mod queue;
 mod reports;
 mod snapshot;
 mod statistics;
+pub(crate) const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
 pub use inbox::Inbox;
 pub(crate) use message::Incoming;
 pub use queue::{Claim, Failure, FailurePolicy, Lifetime, QueueLimits};
@@ -52,6 +55,10 @@ const MIGRATIONS: &[Migration] = &[
         "0006_api.sql",
         include_str!("store/migrations/0006_api.sql"),
     ),
+    Migration::from_static(
+        "0007_queue_counts.sql",
+        include_str!("store/migrations/0007_queue_counts.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -76,6 +83,8 @@ pub enum Error {
     Time,
     #[error("SQLite operation failed")]
     Database(#[from] sqlitedb::Error),
+    #[error("SQLite group commit failed")]
+    Shared(#[source] std::sync::Arc<Self>),
     #[error("SQLite statement failed")]
     Sql(#[from] rusqlite::Error),
     #[error("SQLite commit outcome unknown")]
@@ -92,6 +101,28 @@ pub enum Error {
     Fenced,
     #[error("game state changed during preparation")]
     Stale,
+}
+
+impl Error {
+    pub(crate) fn commit_unknown(&self) -> bool {
+        match self {
+            Self::Shared(err) => err.commit_unknown(),
+            Self::CommitUnknown(_) => true,
+            _ => false,
+        }
+    }
+
+    pub(crate) fn is_contention(&self) -> bool {
+        match self {
+            Self::Shared(err) => err.is_contention(),
+            Self::Expired | Self::Database(sqlitedb::Error::Deadline) => true,
+            Self::Sql(source) | Self::Database(sqlitedb::Error::Sqlite { source, .. }) => matches!(
+                source.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+            ),
+            _ => false,
+        }
+    }
 }
 
 impl From<WriteError<Self>> for Error {
@@ -115,6 +146,7 @@ pub struct Store {
     pub(crate) activity: activity::Activity,
     db: Db,
     clock: Clock,
+    pub(crate) write_tasks: tokio_util::task::TaskTracker,
 }
 
 #[derive(Clone)]
@@ -212,6 +244,7 @@ impl Store {
     async fn connect(path: &Path) -> Result<Self, Error> {
         Ok(Self {
             activity: activity::Activity::default(),
+            write_tasks: tokio_util::task::TaskTracker::new(),
             db: Db::open(DbPath::try_from(path)?, Options::default()).await?,
             clock: Clock {
                 read: SystemTime::now,
@@ -247,6 +280,12 @@ impl Store {
                 }
             })
             .await
+    }
+
+    pub async fn check(&self) -> Result<Origin, Error> {
+        let origin = self.origin().await?;
+        self.db.read(statistics::validate).await?;
+        Ok(origin)
     }
 
     pub async fn close(self) -> Result<(), Error> {

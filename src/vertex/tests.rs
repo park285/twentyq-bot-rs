@@ -183,3 +183,79 @@ fn no_implicit_adc_or_unknown_provider() {
         ));
     }
 }
+
+impl Vertex {
+    pub(crate) fn local_gemini(
+        env: &Env,
+        decisions: &crate::decisions::Decisions,
+        listener: &TcpListener,
+    ) -> Self {
+        let mut generator = Self::for_bot(env, decisions).unwrap();
+        assert_eq!(
+            generator.endpoint,
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse"
+        );
+        generator.endpoint = generator.endpoint.replace(
+            "https://generativelanguage.googleapis.com",
+            &format!("http://{}", listener.local_addr().unwrap()),
+        );
+        generator
+    }
+}
+
+#[tokio::test]
+async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() {
+    let (decisions, listener) = crate::decisions::tests::local_client().await;
+    let env = Env::from_pairs([("GOOGLE_APPLICATION_CREDENTIALS", "/unused")]);
+    let generator = Vertex::local_gemini(&env, &decisions, &listener);
+    let hints = json!({"hints":["밤에 눈이 밝습니다."],"thought_signature":""});
+    let value = json!({"candidates":[{"content":{"parts":[{"text":hints.to_string()}]},"finishReason":"STOP"}]});
+    let body = format!("data: {value}\n\n");
+    let cat = topic();
+    let (hint, (headers, request)) = tokio::join!(
+        generator.hint(&cat),
+        serve_json(&listener, 200, "text/event-stream", &body)
+    );
+    assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
+    assert!(headers.starts_with(
+        "post /v1beta/models/gemini-3.8-flash:streamgeneratecontent?alt=sse http/1.1"
+    ));
+    assert!(headers.contains("x-goog-api-key: test-only\r\n"));
+    assert!(!headers.contains("authorization:"));
+    assert_eq!(
+        request["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+        "LOW"
+    );
+    let mut metrics = String::new();
+    generator.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_gemini_requests_total 1"));
+    assert!(!metrics.contains("twentyq_vertex"));
+}
+
+#[tokio::test]
+async fn provider_model_and_reasoning_are_checked_before_any_request() {
+    let (decisions, _) = crate::decisions::tests::local_client().await;
+    for pair in [
+        ("CHAT_MODEL", "../wrong"),
+        ("CHAT_MODEL", crate::decisions::MODEL),
+        ("LLM_PROVIDER", "unknown"),
+        ("GEMINI_THINKING_LEVEL", "turbo"),
+    ] {
+        assert!(matches!(
+            Vertex::for_bot(&Env::from_pairs([pair]), &decisions),
+            Err(Error::Config)
+        ));
+    }
+    let direct = Env::from_pairs([
+        ("LLM_PROVIDER", "gemini"),
+        ("CHAT_MODEL", "gemini-3.8-flash"),
+        ("GEMINI_THINKING_LEVEL", "high"),
+    ]);
+    let generator = Vertex::for_bot(&direct, &decisions).unwrap();
+    assert_eq!(generator.backend.thinking(), "HIGH");
+    let vertex = Env::from_pairs([("LLM_PROVIDER", "vertex")]);
+    assert!(matches!(
+        Vertex::for_bot(&vertex, &decisions),
+        Err(Error::Auth)
+    ));
+}

@@ -220,6 +220,26 @@ fn duplicate_names_and_trailing_content_are_not_repaired() {
 }
 
 #[test]
+fn bot_and_shared_api_key_names_are_mutually_exclusive_and_sensitive() {
+    for name in [API_KEY, GEMINI_KEY] {
+        let env = Env::from_pairs([
+            (name, "dummy"),
+            ("TWENTYQ_DECISION_SCOPE_MIN", "0.8"),
+            ("TWENTYQ_DECISION_ANSWER_MIN", "0.7"),
+            ("TWENTYQ_DECISION_ACCEPT_MIN", "0.9"),
+            ("TWENTYQ_DECISION_VERDICT_MIN", "0.75"),
+        ]);
+        let (_, key) = Decisions::from_env(&env).unwrap().gemini_transport();
+        assert!(key.is_sensitive());
+        assert_eq!(key, "dummy");
+    }
+    let both = Env::from_pairs([(API_KEY, "first"), (GEMINI_KEY, "second")]);
+    for env in [both, Env::default()] {
+        assert!(matches!(Decisions::from_env(&env), Err(Error::ApiKey)));
+    }
+}
+
+#[test]
 fn key_sources_are_exclusive_and_no_threshold_is_assumed() {
     let env = Env::from_pairs([
         ("TWENTYQ_GEMINI_API_KEY", "dummy"),

@@ -235,3 +235,61 @@ async fn depth_counts_ready_heads_and_continuations_instead_of_blocked_followups
     store.sample(Duration::from_secs(3)).await;
     assert_eq!(store.activity.pending.depth(), Some(1));
 }
+
+#[tokio::test]
+async fn batch_admits_only_the_oldest_message_of_each_available_thread() {
+    let (_dir, store) = setup().await;
+    let inbox = handler(&store);
+    for (id, thread) in [
+        ("one", "201"),
+        ("two", "201"),
+        ("three", "302"),
+        ("four", "403"),
+    ] {
+        let mut body = message(id, "/스자 현황");
+        body["threadId"] = thread.into();
+        assert_eq!(inbox.handle(signed(&body, id)).await, StatusCode::OK);
+    }
+    let stop = tokio_util::sync::CancellationToken::new();
+    let cancelled = stop.child_token();
+    cancelled.cancel();
+    assert!(
+        store
+            .claim_heads(LEASE, 2, cancelled)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let heads = store.claim_heads(LEASE, 2, stop.clone()).await.unwrap();
+    assert_eq!(claim_ids(&heads), ["one", "three"]);
+    assert_eq!(
+        claim_ids(&store.claim_heads(LEASE, 2, stop.clone()).await.unwrap()),
+        ["four"]
+    );
+    assert!(
+        store
+            .claim_heads(LEASE, 2, stop.clone())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    for head in heads {
+        settle(&store, head, Settlement::Complete).await.unwrap();
+    }
+    assert_eq!(
+        claim_ids(&store.claim_heads(LEASE, 2, stop.clone()).await.unwrap()),
+        ["two"]
+    );
+}
+
+fn claim_ids(items: &[Claim]) -> Vec<String> {
+    items
+        .iter()
+        .map(|claim| {
+            let crate::store::Incoming::Command(turn) = claim.decode("/스자").unwrap() else {
+                panic!()
+            };
+            turn.message_id
+        })
+        .collect::<Vec<_>>()
+}

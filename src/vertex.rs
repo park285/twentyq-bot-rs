@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use envutil::Env;
 use google_cloud_auth::credentials::{CacheableResource, Credentials};
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -22,21 +22,21 @@ const DEFAULT_MODEL: &str = "gemini-3.8-flash";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("invalid Vertex configuration")]
+    #[error("invalid Google generation configuration")]
     Config,
     #[error("Vertex authentication failed")]
     Auth,
-    #[error("Vertex request failed")]
+    #[error("Google generation request failed")]
     Transport,
-    #[error("Vertex deadline elapsed")]
+    #[error("Google generation deadline elapsed")]
     Timeout,
-    #[error("Vertex returned HTTP {0}")]
+    #[error("Google generation returned HTTP {0}")]
     Http(reqwest::StatusCode),
-    #[error("incomplete or invalid Vertex stream")]
+    #[error("incomplete or invalid Google generation stream")]
     InvalidStream,
-    #[error("Vertex response exceeds the bound")]
+    #[error("Google generation response exceeds the bound")]
     TooLarge,
-    #[error("Vertex output did not meet the task contract")]
+    #[error("Google generation output did not meet the task contract")]
     InvalidOutput,
     #[error("topic selection exhausted")]
     Exhausted,
@@ -86,16 +86,116 @@ fn instructions(role: &TaskPrompt) -> String {
         .join("\n")
 }
 
+enum Backend {
+    Developer {
+        key: HeaderValue,
+        thinking: &'static str,
+    },
+    Vertex(Credentials),
+}
+
+impl Backend {
+    const fn thinking(&self) -> &'static str {
+        match self {
+            Self::Developer { thinking, .. } => thinking,
+            Self::Vertex(_) => "MEDIUM",
+        }
+    }
+
+    async fn authorize(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::RequestBuilder, Error> {
+        match self {
+            Self::Developer { key, .. } => Ok(request.header("x-goog-api-key", key.clone())),
+            Self::Vertex(credentials) => {
+                let CacheableResource::New {
+                    data: mut headers, ..
+                } = credentials
+                    .headers(http::Extensions::new())
+                    .await
+                    .map_err(|_| Error::Auth)?
+                else {
+                    return Err(Error::Auth);
+                };
+                headers
+                    .get_mut(AUTHORIZATION)
+                    .filter(|value| !value.is_empty())
+                    .ok_or(Error::Auth)?
+                    .set_sensitive(true);
+                Ok(request.headers(headers))
+            }
+        }
+    }
+}
+
+fn valid_component(value: &str) -> bool {
+    !value.is_empty()
+        && !matches!(value, "." | "..")
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+}
+
+fn model_name(env: &Env, field: &str) -> Result<String, Error> {
+    let model = env
+        .parse_or(field, DEFAULT_MODEL.to_owned())
+        .map_err(|_| Error::Config)?;
+    if !valid_component(&model) || !model.starts_with("gemini-") || model == crate::decisions::MODEL
+    {
+        return Err(Error::Config);
+    }
+    Ok(model)
+}
+
 pub struct Vertex {
     client: reqwest::Client,
     timeout: Duration,
-    credentials: Credentials,
+    backend: Backend,
     endpoint: String,
     model: String,
     totals: metrics::Totals,
 }
 
 impl Vertex {
+    pub(crate) fn for_bot(
+        env: &Env,
+        decisions: &crate::decisions::Decisions,
+    ) -> Result<Self, Error> {
+        match env.get("LLM_PROVIDER").map(str::trim) {
+            Some("vertex") => return Self::from_env(env),
+            Some("gemini") | None => (),
+            _ => return Err(Error::Config),
+        }
+        let model = model_name(env, "CHAT_MODEL")?;
+        let thinking = match env.get("GEMINI_THINKING_LEVEL").map(str::trim) {
+            None | Some("low") => "LOW",
+            Some("medium") => "MEDIUM",
+            Some("high") => "HIGH",
+            _ => return Err(Error::Config),
+        };
+        let timeout = crate::workers::model_timeout(env).map_err(|_| Error::Config)?;
+        let (client, key) = decisions.gemini_transport();
+        let endpoint = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+        );
+        Ok(Self {
+            client,
+            timeout,
+            backend: Backend::Developer { key, thinking },
+            endpoint,
+            model,
+            totals: metrics::Totals::default(),
+        })
+    }
+
+    pub(crate) const fn transport(&self) -> &'static str {
+        match self.backend {
+            Backend::Developer { .. } => "Gemini Decisions API / Gemini API",
+            Backend::Vertex(_) => "Gemini Decisions API / Vertex AI",
+        }
+    }
+
     pub fn from_env(env: &Env) -> Result<Self, Error> {
         let file = env
             .require("GOOGLE_APPLICATION_CREDENTIALS")
@@ -109,18 +209,10 @@ impl Vertex {
             .require("GOOGLE_CLOUD_PROJECT")
             .map_err(|_| Error::Config)?;
         let read = |key| env.parse::<String>(key).map_err(|_| Error::Config);
-        let model = read("VERTEX_MODEL")?.unwrap_or_else(|| DEFAULT_MODEL.to_owned());
-        let safe = |s: &str| {
-            s.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-        };
+        let model = model_name(env, "VERTEX_MODEL")?;
         if read("LLM_PROVIDER")?.is_some_and(|v| v != "vertex")
             || read("GOOGLE_CLOUD_LOCATION")?.is_some_and(|v| !v.eq_ignore_ascii_case("global"))
-            || !safe(project)
-            || matches!(project, "." | "..")
-            || !model.starts_with("gemini-")
-            || !safe(&model)
-            || model == crate::decisions::MODEL
+            || !valid_component(project)
         {
             return Err(Error::Config);
         }
@@ -137,7 +229,7 @@ impl Vertex {
         Ok(Self {
             client,
             timeout,
-            credentials,
+            backend: Backend::Vertex(credentials),
             endpoint,
             model,
             totals: metrics::Totals::default(),
@@ -145,7 +237,11 @@ impl Vertex {
     }
 
     pub(crate) fn write_metrics(&self, text: &mut String) -> std::fmt::Result {
-        self.totals.render(text)
+        let provider = match self.backend {
+            Backend::Developer { .. } => "gemini",
+            Backend::Vertex(_) => "vertex",
+        };
+        self.totals.render(text, provider)
     }
 
     pub fn model(&self) -> &str {
@@ -159,7 +255,7 @@ impl Vertex {
             "generationConfig": {
                 "responseMimeType": "application/json",
                 "responseJsonSchema": schema,
-                "thinkingConfig": {"thinkingLevel": "MEDIUM", "includeThoughts": false}
+                "thinkingConfig": {"thinkingLevel": self.backend.thinking(), "includeThoughts": false}
             }
         });
         let raw = tokio::time::timeout(self.timeout, self.send(request))
@@ -173,26 +269,12 @@ impl Vertex {
     }
 
     async fn send(&self, request: Value) -> Result<String, Error> {
-        let CacheableResource::New {
-            data: mut headers, ..
-        } = self
-            .credentials
-            .headers(http::Extensions::new())
-            .await
-            .map_err(|_| Error::Auth)?
-        else {
-            return Err(Error::Auth);
-        };
-        let auth = headers
-            .get_mut(AUTHORIZATION)
-            .filter(|value| !value.is_empty())
-            .ok_or(Error::Auth)?;
-        auth.set_sensitive(true);
+        let request_builder = self
+            .backend
+            .authorize(self.client.post(&self.endpoint))
+            .await?;
         self.totals.start();
-        let mut response = self
-            .client
-            .post(&self.endpoint)
-            .headers(headers)
+        let mut response = request_builder
             .header(CONTENT_TYPE, "application/json")
             .body(request.to_string())
             .send()
