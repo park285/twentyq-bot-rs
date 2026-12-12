@@ -1,5 +1,7 @@
 # Gemini Decisions 중단 복구
 
+동기화 커밋: 652985b8cfa8b340fb46c8c80d9fc8f947a8c47f
+
 한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 77개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
 
 | 불변식 | 깨뜨리는 설정과 결과 |

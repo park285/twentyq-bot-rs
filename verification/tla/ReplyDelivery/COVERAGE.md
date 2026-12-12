@@ -1,5 +1,7 @@
 # Iris 응답과 분할 전송
 
+동기화 커밋: 652985b8cfa8b340fb46c8c80d9fc8f947a8c47f
+
 두 조각, 최대 다섯 번의 점유, 원본 ID와 재발급 두 세대 안에서 고유 상태 429개를 탐색한다. `make formal`은 정상 설정과 고의로 규칙을 바꾼 다섯 설정을 실행한다.
 
 - `StableRetryId`와 `NoUnprovenReissue`는 결과를 모르는 요청을 같은 ID로 재시도하도록 제한한다. `NewIdOnTimeout`과 `ChangeIdOnRecovery`가 이 조건을 위반한다. `FailedBeforeHandoff`는 Iris가 전송 전 실패를 명시한 경우다.
