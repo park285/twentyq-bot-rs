@@ -1,0 +1,302 @@
+use super::{handler, message, setup, signed};
+use crate::category::Category;
+use crate::command::Participation;
+use crate::game::Topic;
+use crate::game::round::{Change, Guess};
+use crate::store::{
+    Claim, CommitOutcome, Error, GameCommit, Incoming, Lifetime, QueueLimits, Store, statistics,
+};
+use crate::turn::{Plan, Reply, Turn};
+use http::StatusCode;
+use sqlitedb::Priority;
+use std::sync::Arc;
+use std::time::Duration;
+
+const POLICY: crate::store::FailurePolicy = crate::store::FailurePolicy {
+    timeout: Duration::from_secs(5),
+    dead_retention: Duration::from_hours(192),
+};
+
+fn limits() -> QueueLimits {
+    QueueLimits {
+        capacity: 5_u32.try_into().unwrap(),
+        lifetime: Lifetime::Row,
+        ttl: Duration::from_secs(300),
+    }
+}
+
+async fn claim(store: &Arc<Store>, id: &str, command: &str) -> (Claim, Turn) {
+    let mut event = message(id, command);
+    event["threadId"] = "100".into();
+    let inbox = handler(store);
+    assert_eq!(inbox.handle(signed(&event, id)).await, StatusCode::OK);
+    let job = store
+        .claim_inbox(Duration::from_secs(30))
+        .await
+        .unwrap()
+        .unwrap();
+    let Incoming::Command(turn) = job.decode("/스자").unwrap() else {
+        panic!()
+    };
+    (job, turn)
+}
+
+fn start() -> Plan {
+    let mut plan = Plan::new(
+        Change::Start(Topic {
+            name: "고양이".to_owned(),
+            category: Category::Organism,
+            details: serde_json::Map::new(),
+        }),
+        vec![Reply::Text("준비 완료!".to_owned())],
+    );
+    plan.participation = Participation::Register;
+    plan
+}
+
+#[tokio::test]
+async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
+    let (_temp, store) = setup().await;
+    let (job, turn) = claim(&store, "start", "/스자 시작").await;
+    store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute_batch(
+                "CREATE TEMP TRIGGER stop_reply BEFORE INSERT ON iris_reply_outbox
+            BEGIN SELECT RAISE(ABORT, 'fixture'); END;",
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let result = store
+        .commit(
+            GameCommit {
+                claim: job,
+                turn,
+                round: None,
+                plan: start(),
+            },
+            limits(),
+            POLICY,
+        )
+        .await;
+    assert!(matches!(result, Err(Error::Sql(_))));
+    store.db.read(|db| -> Result<(), Error> {
+        let unchanged: bool = db.query_row("SELECT NOT EXISTS (SELECT 1 FROM game_runtime_sessions)
+            AND NOT EXISTS (SELECT 1 FROM game_runtime_players) AND NOT EXISTS (SELECT 1 FROM user_stats)
+            AND NOT EXISTS (SELECT 1 FROM iris_reply_outbox)
+            AND EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE status='processing' AND payload <> '{}')", [], |r| r.get(0))?;
+        assert!(unchanged);
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn completed_game_joins_stats_at_room_and_keeps_identity_per_thread() {
+    let (_temp, store, game) = winning().await;
+    let scope = game.turn.scope.id();
+    assert_eq!(
+        store.commit(game, limits(), POLICY).await.unwrap(),
+        CommitOutcome::Applied
+    );
+    assert!(
+        store
+            .round(scope.clone(), "user".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_win(&store, scope).await;
+}
+
+const NOW: i64 = 1_800_000_000_120;
+const SESSION_ID: &str =
+    "completion:msg:1d7ab464f1cf4f6f47ec6bcf42c9419cfa9abdf657fe47e211a8edb15afa2095";
+const RECEIPT: &str = "868a84162b1a75e83351d1210bcea4f45f173504f0896846e88b3bbc5224341a";
+const SESSION_HASH: &str = "41b1c47bcd019b89790d6dc841a47aeea99ef1b5c35af1feca2a167f439794ce";
+const LOGS_HASH: &str = "0f7bdf94e81867c3d9b71a3bdb1eacdec459763004817da9f99da03e5c1353af";
+
+async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
+    let (temp, store) = setup().await;
+    store
+        .clock
+        .millis
+        .store(NOW, std::sync::atomic::Ordering::Relaxed);
+    let (job, turn) = claim(&store, "start", "/스자 시작").await;
+    let scope = turn.scope.id();
+    store
+        .commit(
+            GameCommit {
+                claim: job,
+                turn,
+                round: None,
+                plan: start(),
+            },
+            limits(),
+            POLICY,
+        )
+        .await
+        .unwrap();
+    let round = store
+        .round(scope.clone(), "user".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let (job, turn) = claim(&store, "win", "/스자 정답 고양이").await;
+    let plan = win(round.success());
+    (
+        temp,
+        store,
+        GameCommit {
+            claim: job,
+            turn,
+            round: Some(round),
+            plan,
+        },
+    )
+}
+
+fn win(response: String) -> Plan {
+    let mut plan = Plan::new(
+        Change::Guess {
+            text: "고양이".to_owned(),
+            result: Guess::Exact,
+        },
+        vec![Reply::Text(response)],
+    );
+    plan.participation = Participation::Register;
+    plan
+}
+
+async fn assert_win(store: &Store, scope: String) {
+    store.db.read(move |conn| -> Result<(), Error> {
+        let (started, completed, best): (i64, i64, String) = conn.query_one(
+            "SELECT total_games_started, total_games_completed, best_score_target FROM user_stats WHERE chat_id = 'room'", [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        assert_eq!((started, completed, best.as_str()), (1, 1, "고양이"));
+        let raw: String = conn.query_one("SELECT payload FROM iris_reply_outbox WHERE client_request_id='twentyq:v1:win:reply:0'", [], |row| row.get(0))?;
+        let reply: serde_json::Value = jsonv::from_str(&raw).unwrap();
+        assert_eq!(reply["threadId"], "100");
+        assert_eq!(reply["chatId"], "room");
+        assert!(reply["text"].as_str().unwrap().contains("고양이"));
+        let receipts: i64 = conn.query_one("SELECT count(*) FROM game_sessions s
+          JOIN game_completion_analytics_events a USING(session_id)
+          JOIN game_completion_stats_events u USING(session_id)
+          JOIN game_logs l USING(session_id, user_id) WHERE s.chat_id='room' AND l.chat_id='room'", [], |r| r.get(0))?;
+        assert_eq!(receipts, 1);
+        let topics: i64 = conn.query_one("SELECT count(*) FROM game_runtime_topic_history WHERE chat_id=?1", [scope], |r| r.get(0))?;
+        assert_eq!(topics, 2);
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
+    let (_temp, store, game) = winning().await;
+    let scope = game.turn.scope.id();
+    let game =
+        store
+            .write(Priority::Normal, move |tx, _| {
+                tx.execute("UPDATE user_stats SET category_stats_json = ?1",
+            [r#"{"ORGANISM":{"unknown":true},"FOOD":{"precise":90071992547409931234.788}}"#])?;
+                let finish = || statistics::Finish {
+                    turn: &game.turn,
+                    round: game.round.as_ref().unwrap(),
+                    correct: true,
+                    now: NOW,
+                };
+                statistics::complete(tx, finish())?;
+                tx.execute("DELETE FROM game_sessions", [])?;
+                tx.execute("DELETE FROM game_logs", [])?;
+                statistics::complete(tx, finish())?;
+                Ok(game)
+            })
+            .await
+            .unwrap();
+    assert_eq!(
+        store.commit(game, limits(), POLICY).await.unwrap(),
+        CommitOutcome::Applied
+    );
+    assert_win(&store, scope).await;
+    store.db.read(|db|-> Result<(),Error>{
+        let matches:bool = db.query_one("SELECT EXISTS (
+            SELECT 1 FROM game_completion_analytics_events JOIN game_completion_stats_events USING(session_id)
+            WHERE session_id=?1 AND payload_hash=?2 AND session_payload_hash=?3 AND logs_payload_hash=?4
+        )",[SESSION_ID,RECEIPT,SESSION_HASH,LOGS_HASH],|r|r.get(0))?;
+        assert!(matches);
+        let preserved: bool = db.query_one("SELECT category_stats_json ->> '$.ORGANISM.gamesCompleted'=1
+            AND category_stats_json -> '$.ORGANISM.unknown'='true'
+            AND category_stats_json -> '$.FOOD.precise'='90071992547409931234.788'
+            FROM user_stats",[],|r|r.get(0))?;
+        assert!(preserved);
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn conflicting_score_or_analytics_rolls_back_the_game_and_quarantines_only_the_claim() {
+    for prior in [
+        "INSERT INTO game_completion_stats_events VALUES (?1,'user',lower(hex(zeroblob(32))),?2)",
+        "INSERT INTO game_completion_analytics_events VALUES (?1,lower(hex(zeroblob(32))),?3,?2)",
+        "INSERT INTO game_completion_analytics_events VALUES (?1,?4,lower(hex(zeroblob(32))),?2)",
+    ] {
+        let (_temp, store, game) = winning().await;
+        store
+            .write(Priority::Normal, move |tx, _| {
+                let mut stmt = tx.prepare(prior)?;
+                let values: &[&dyn sqlitedb::rusqlite::ToSql] =
+                    &[&SESSION_ID, &NOW, &LOGS_HASH, &SESSION_HASH];
+                stmt.execute(&values[..stmt.parameter_count()])?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            store.commit(game, limits(), POLICY).await.unwrap(),
+            CommitOutcome::Conflict
+        );
+        assert_rolled_back(&store).await;
+    }
+}
+
+async fn assert_rolled_back(store: &Store) {
+    store.db.read(|db|-> Result<(),Error>{
+        let intact:bool=db.query_one("SELECT
+            EXISTS (SELECT 1 FROM game_runtime_sessions)
+            AND EXISTS (SELECT 1 FROM user_stats WHERE total_games_completed=0)
+            AND NOT EXISTS (SELECT 1 FROM game_sessions)
+            AND NOT EXISTS (SELECT 1 FROM game_logs)
+            AND NOT EXISTS (SELECT 1 FROM user_nickname_map)
+            AND NOT EXISTS (SELECT 1 FROM game_rate_limits)
+            AND NOT EXISTS (SELECT 1 FROM game_runtime_topic_history)
+            AND NOT EXISTS (SELECT 1 FROM scope_leases)
+            AND NOT EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id='win')
+            AND EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE status='manual_review'
+                AND terminal_reason='completion_payload_conflict' AND payload ->> 'messageId'='win')",[],|r|r.get(0))?;
+        assert!(intact);
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
+    for vote in [false, true] {
+        let (_temp, store, mut game) = winning().await;
+        let round = game.round.as_mut().unwrap();
+        round.ballot = Some(crate::game::round::Ballot {
+            initiator: "user".into(),
+            eligible_players: vec!["user".into(), "other".into()],
+            approvals: vec!["user".into()],
+            created_at: NOW - 120_000,
+        });
+        if vote {
+            game.plan = Plan::new(Change::Surrender, vec![Reply::Text(round.surrender())]);
+        }
+        let result = store.commit(game, limits(), POLICY).await;
+        if vote {
+            assert!(matches!(result, Err(Error::Stale)));
+        } else {
+            assert_eq!(result.unwrap(), CommitOutcome::Applied);
+        }
+    }
+}

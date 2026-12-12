@@ -1,0 +1,2444 @@
+{
+  "food": [
+    {
+      "name": "밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쌀밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "현미밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잡곡밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비빔밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주먹밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볶음밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "죽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전복죽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호박죽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팥죽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "떡국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "만둣국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치찌개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "된장찌개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "순두부찌개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부대찌개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청국장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미역국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북엇국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩나물국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈비탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "설렁탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "곰탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "육개장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "삼계탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "추어탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해장국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냉면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비빔냉면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칼국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수제비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잔치국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비빔국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "짜장면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "짬뽕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우동",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "메밀국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쫄면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "떡볶이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "순대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "어묵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호떡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "붕어빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "핫도그",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "튀김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빈대떡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동그랑땡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잡채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "불고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제육볶음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "닭갈비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈비찜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "찜닭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보쌈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "족발",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "삼겹살",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "닭볶음탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고등어조림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈치조림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고등어구이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈치구이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생선구이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치볶음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계란말이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계란찜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장조림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멸치볶음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오징어볶음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낙지볶음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두부조림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두부김치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시금치나물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩나물무침",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오이무침",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깍두기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "총각김치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "백김치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "겉절이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장아찌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "젓갈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파스타",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스파게티",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라자냐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "리조또",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "햄버거",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샌드위치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스테이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샐러드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오믈렛",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팬케이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "와플",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "프렌치토스트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타코",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부리토",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "난",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쌀국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팟타이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볶음면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딤섬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "군만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "찐만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "춘권",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "초밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라멘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돈가스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "규동",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오코노미야키",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타코야키",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마파두부",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "탕수육",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깐풍기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마라탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "훠궈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볶음우동",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "월남쌈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쌀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밀가루",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바게트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "크루아상",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베이글",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모닝빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "햄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소시지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베이컨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치즈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "요구르트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우유",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두유",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "달걀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두부",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "땅콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아몬드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밤",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고구마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옥수수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "단호박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "당근",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쪽파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깻잎",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시금치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브로콜리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토마토",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피망",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파프리카",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "표고버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "느타리버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팽이버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연근",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우엉",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생강",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩나물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "숙주",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미나리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도라지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "더덕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "복숭아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "포도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딸기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참외",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멜론",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "귤",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오렌지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "레몬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라임",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바나나",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "키위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "망고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파인애플",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "블루베리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라즈베리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아보카도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "석류",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자몽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "살구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무화과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코코넛",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돼지고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "닭고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오리고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양고기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광어회",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연어회",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오징어숙회",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "새우튀김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "게장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "조개구이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "굴전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍합탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미역",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다시마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "과자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "초콜릿",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "젤리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아이스크림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쿠키",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도넛",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마카롱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "푸딩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팥빙수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "떡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "송편",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인절미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "한과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강정",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "찹쌀떡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "크래커",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자칩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팝콘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "견과류",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "꿀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카스텔라",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머핀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브라우니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타르트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "에클레어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "슈크림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커피",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "녹차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보리차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "탄산수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콜라",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사이다",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식혜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수정과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "레모네이드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스무디",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코코아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밀크셰이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "매실차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유자차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생강차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "간장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "된장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고추장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쌈장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소금",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "설탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "후추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식초",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참기름",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "들기름",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고춧가루",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케첩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마요네즈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머스터드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시럽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    }
+  ]
+}

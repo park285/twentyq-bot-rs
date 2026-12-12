@@ -1,0 +1,2348 @@
+{
+  "place": [
+    {
+      "name": "집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "욕실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화장실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "침실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베란다",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "현관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마당",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옥상",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지하실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다락방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "차고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "창고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "복도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계단",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "엘리베이터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "놀이터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학교",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "교실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "운동장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도서관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강당",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "실험실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보건실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "급식실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "교무실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유치원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "어린이집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대학교",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캠퍼스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "회사",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사무실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "회의실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연구소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "병원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "응급실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보건소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "은행",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우체국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경찰서",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소방서",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주민센터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시청",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "구청",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "법원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "검찰청",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공항",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기차역",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지하철역",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버스정류장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "터미널",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "항구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주차장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주유소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세차장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정비소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전통시장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야시장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "슈퍼마켓",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "편의점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "백화점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쇼핑몰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "서점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문구점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "꽃집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빵집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카페",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식당",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "분식집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "중국집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "일식집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치킨집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피자집",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미용실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이발소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세탁소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목욕탕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "찜질방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호텔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모텔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "펜션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캠핑장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야영장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동물원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식물원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수목원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "박물관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미술관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "영화관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공연장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "극장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경기장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체육관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수영장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헬스장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노래방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오락실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "놀이공원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "워터파크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해수욕장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스키장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "골프장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "테니스장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야구장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "축구장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "농구장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "숲",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바다",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연못",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계곡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "폭포",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "섬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사막",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "초원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "평야",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "늪",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "습지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동굴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "절벽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "언덕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "들판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "논",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "과수원",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "농장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "어촌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "항구도시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마을",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "골목",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "길",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "횡단보도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "터널",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고속도로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "산책로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "등산로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자전거도로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하천",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "둑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방파제",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "등대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해안",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해변",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "절",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사찰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성당",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "교회",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "궁궐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유적지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "묘지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기념관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전시장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "푸드코트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴게소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴양지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "온천",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전망대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "관측소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "천문대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "발전소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "댐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정수장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하수처리장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쓰레기매립장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "서울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인천",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광주",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "울산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세종",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제주도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "한강",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "남산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경복궁",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "창덕궁",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "덕수궁",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광화문",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청계천",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북촌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "명동",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강남",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "여의도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잠실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해운대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광안리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "태종대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감천문화마을",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수원화성",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전주한옥마을",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경주",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "불국사",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "석굴암",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "남이섬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "설악산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지리산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "한라산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북한산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "독도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "울릉도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강화도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "남해",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동해",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "서해",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제주공항",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대한민국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "일본",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "중국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캐나다",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "영국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "프랑스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "독일",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이탈리아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스페인",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호주",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브라질",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베트남",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "태국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인도네시아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "필리핀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "싱가포르",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멕시코",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이집트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "남아프리카공화국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "튀르키예",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "그리스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "러시아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도쿄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오사카",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "교토",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베이징",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상하이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타이베이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방콕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하노이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호찌민",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "뉴욕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로스앤젤레스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샌프란시스코",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "워싱턴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "런던",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베네치아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바르셀로나",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마드리드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베를린",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시드니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멜버른",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카이로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이스탄불",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "에펠탑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자유의여신상",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피사의사탑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콜로세움",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "만리장성",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타지마할",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피라미드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스핑크스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빅벤",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "루브르박물관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바티칸",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사그라다파밀리아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시드니오페라하우스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "그랜드캐니언",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나이아가라폭포",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사하라사막",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아마존강",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "에베레스트산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "알프스산맥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    }
+  ]
+}

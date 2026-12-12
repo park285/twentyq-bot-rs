@@ -1,0 +1,3901 @@
+{
+  "object": [
+    {
+      "name": "책상",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "의자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "침대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식탁",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "탁자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "협탁",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옷장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "책장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "서랍장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신발장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화장대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선반",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장식장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전신거울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "매트리스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "베개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이불",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "담요",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커튼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "블라인드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카펫",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "러그",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방석",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쿠션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옷걸이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빨래건조대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빨래집게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세탁바구니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바구니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쓰레기통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴지통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벽시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손목시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "알람시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "달력",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "액자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화분",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "꽃병",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양초",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "촛대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손전등",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "랜턴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "램프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스탠드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전등",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "형광등",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멀티탭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연장선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콘센트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스위치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "리모컨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "초인종",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도어록",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열쇠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자물쇠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문패",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우편함",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냄비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "프라이팬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주전자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밥솥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전자레인지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오븐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토스터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "믹서기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커피머신",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전기포트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가스레인지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인덕션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "식칼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "과도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주방가위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "뒤집개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "집게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주걱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거품기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "숟가락",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "젓가락",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "포크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나이프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "접시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밥그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "컵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머그컵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유리잔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종이컵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물병",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "텀블러",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보온병",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도시락통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밀폐용기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반찬통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쟁반",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수세미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "행주",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고무장갑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "앞치마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "채반",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "절구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "절구공이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계량컵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계량스푼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깔때기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "병따개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깡통따개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자칼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수저통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양념통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "후추통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소금통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주방저울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냅킨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냅킨꽂이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "티셔츠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "셔츠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "블라우스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청바지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반바지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "원피스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "재킷",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "점퍼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "패딩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스웨터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가디건",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "후드티",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "조끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "교복",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "운동복",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잠옷",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "속옷",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양말",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스타킹",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장갑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목도리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "넥타이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벨트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멜빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신발",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "운동화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "구두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샌들",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "슬리퍼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "등산화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양산",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "백팩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손가방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장바구니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지갑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동전지갑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안경",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선글라스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목걸이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "귀걸이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팔찌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브로치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머리핀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머리끈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "머리띠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손수건",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마스크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연필",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샤프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볼펜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "만년필",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지우개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "풀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "테이프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양면테이프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스테이플러",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스테이플러심",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "클립",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "압정",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고무줄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공책",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수첩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다이어리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파일",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "봉투",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "편지지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "색종이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도화지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스케치북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "붓",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물감",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팔레트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "크레파스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "색연필",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "형광펜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마커",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칠판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "분필",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화이트보드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보드마카",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계산기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잉크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "책갈피",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "책",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지구본",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돋보기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "현미경",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "망원경",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전화기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴대전화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "컴퓨터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노트북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "태블릿",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모니터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "키보드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마우스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "프린터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스캐너",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스피커",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이어폰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헤드폰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카메라",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캠코더",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라디오",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "텔레비전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "게임기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공유기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모뎀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "충전기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케이블",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보조배터리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "note": "세부 상품 수식어를 제거한 대표명"
+      }
+    },
+    {
+      "name": "배터리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "메모리카드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하드디스크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냉장고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세탁기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "건조기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "에어컨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선풍기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공기청정기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청소기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로봇청소기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다리미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헤어드라이어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전기면도기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체중계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "온도계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체온계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "혈압계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가습기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제습기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전기장판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전기담요",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "믹서",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "녹음기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손목밴드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "망치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "못",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나사",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "드라이버",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "렌치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "펜치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "톱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "삽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "곡괭이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈퀴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낫",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사다리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "줄자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수평계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "드릴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쇠톱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공구함",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "페인트붓",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "페인트통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "롤러",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양동이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빗자루",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "걸레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대걸레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청소솔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쓰레받기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "분무기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손수레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안전모",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안전화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "테이프커터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커터칼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "줄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사포",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "끌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "축구공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "농구공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배구공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야구공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "탁구공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "골프공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배드민턴라켓",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "테니스라켓",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "탁구채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "골프채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볼링공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자전거",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헬멧",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "줄넘기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "훌라후프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "요가매트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "덤벨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낚싯대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낚시바늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "뜰채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기타",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피아노",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바이올린",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "첼로",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "드럼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "플루트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "트럼펫",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "색소폰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하모니카",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "꽹과리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "리코더",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오카리나",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "악보대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자동차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "택시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "트럭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오토바이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "킥보드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지하철",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "요트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카누",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비행기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헬리콥터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열기구",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우주선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잠수함",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "구급차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소방차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경찰차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유모차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휠체어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "엘리베이터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "에스컬레이터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칫솔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치약",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비누",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샴푸",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "린스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수건",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목욕수건",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물티슈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "면도기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "면봉",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빗",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손톱깎이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "립스틱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "향수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선크림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화장솜",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "욕조",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샤워기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세면대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "변기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "샤워커튼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목욕의자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빨래판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "세제",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "섬유유연제",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "붕대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반창고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소독약",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약상자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주사기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청진기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목발",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "들것",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "구급상자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "알약통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보호대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "창문",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계단",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "난간",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벽돌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기와",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나사못",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "실",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "단추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지퍼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "끈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밧줄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체인",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "박스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "봉지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비닐봉지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쇼핑백",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "병뚜껑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빨대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이쑤시개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성냥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라이터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손거울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방패",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "활",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "화살",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "왕관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깃발",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호루라기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나침반",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "저금통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돼지저금통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우표",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지폐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주사위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "체스판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장기판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바둑판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바둑돌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "퍼즐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장난감",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인형",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로봇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "풍선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "팽이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "구슬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비눗방울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "블록",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "레고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모래시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자석",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자전거벨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "번호판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신호등",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "표지판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소화기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돗자리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "침낭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "텐트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돛",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "닻",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "그물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    }
+  ]
+}

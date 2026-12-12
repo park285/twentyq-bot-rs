@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "title": "스무고개 · 명령어",
+  "style": "chatbotgo-question-help-cards-v1",
+  "image": "commands.png",
+  "width": 1448,
+  "height": 1086,
+  "pngSha256": "320ab38a2964c1efa5b41abd6a6a57e6599932fa2184cd1444885788f5578067",
+  "palette": {
+    "outer": "#FFFAF3",
+    "border": "#398DCC",
+    "surface": "#FFFCF8"
+  },
+  "commands": [
+    {
+      "command": "/스자 시작 [카테고리]",
+      "description": "새 게임 시작 (카테고리: 생물/음식/사물/장소/개념/영화/사자성어/속담, 생략 시 자유)"
+    },
+    {
+      "command": "/스자 [질문]",
+      "description": "질문하기"
+    },
+    {
+      "command": "/스자 힌트",
+      "description": "힌트받기 (한 번 생성 후 점진 공개)"
+    },
+    {
+      "command": "/스자 정답 [답]",
+      "description": "정답 맞추기"
+    },
+    {
+      "command": "/스자 전적",
+      "description": "내 전적 보기"
+    },
+    {
+      "command": "/스자 전적 룸",
+      "description": "방 전적 보기"
+    },
+    {
+      "command": "/스자 하남자",
+      "description": "포기 투표 시작 (과반수 동의 필요)"
+    },
+    {
+      "command": "/스자 동의",
+      "description": "포기 투표에 동의"
+    }
+  ]
+}

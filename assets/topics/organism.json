@@ -1,0 +1,2084 @@
+{
+  "organism": [
+    {
+      "name": "사람",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고양이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "말",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돼지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "염소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쥐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "햄스터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다람쥐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "청설모",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호랑이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "표범",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치타",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "늑대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "여우",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "곰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북극곰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "판다",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코끼리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기린",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "얼룩말",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코뿔소",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캥거루",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코알라",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "원숭이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고릴라",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "침팬지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오랑우탄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낙타",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "알파카",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사슴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고라니",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멧돼지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수달",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해달",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "족제비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "너구리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라쿤",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스컹크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "박쥐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돌고래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바다사자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바다표범",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "듀공",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "매너티",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두더지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고슴도치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미어캣",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하이에나",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "재규어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "퓨마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오소리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비버",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "닭",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칠면조",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "비둘기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "까치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "까마귀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "독수리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "매",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "올빼미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부엉이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "펭귄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "타조",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "앵무새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공작",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "백조",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈매기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두루미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "황새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딱따구리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "꿩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기러기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참매",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물총새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벌새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "플라밍고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "펠리컨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종달새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소쩍새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "뱀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도마뱀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "악어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이구아나",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카멜레온",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "개구리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "두꺼비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도롱뇽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "맹꽁이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장수도롱뇽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고등어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "광어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "붕어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잉어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "금붕어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열대어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가오리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "복어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "멸치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정어리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "농어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "메기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미꾸라지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "송사리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오징어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낙지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "새우",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "랍스터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가재",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "조개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "굴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍합",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전복",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "불가사리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해파리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "산호",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "말미잘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "따개비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "개미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잠자리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "메뚜기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "귀뚜라미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사마귀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "매미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바퀴벌레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딱정벌레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무당벌레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "풍뎅이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장수풍뎅이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사슴벌레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전갈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지네",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "달팽이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지렁이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노래기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소금쟁이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하루살이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반딧불이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "진딧물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "흰개미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "은행나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "단풍나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벚나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버드나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "대나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야자나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선인장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "튤립",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해바라기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "민들레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "진달래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "개나리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무궁화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연꽃",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "백합",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "난초",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "라벤더",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코스모스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카네이션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아카시아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목련",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동백",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "철쭉",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제비꽃",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "봉선화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고사리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "곰팡이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미역",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다시마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잔디",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옥수수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고구마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토마토",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딸기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사과나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "포도나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "귤나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밤나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "당근",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브로콜리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깻잎",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시금치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미나리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "갈대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "억새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "클로버",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토끼풀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "민트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바질",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로즈마리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파슬리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "차나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커피나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카카오나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고무나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바나나나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "망고나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파인애플",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사탕수수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    }
+  ]
+}

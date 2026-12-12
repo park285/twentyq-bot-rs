@@ -1,0 +1,31 @@
+name: Python runtime
+description: >-
+  .python-version 이 고정한 CPython 을 actions/setup-python 으로 고르고, 고정 release archive의 SHA-256을 검증해
+  정확한 uv 를 설치한 뒤 scripts/ci/python-runner.sh 가 고른 해석기를 CI_PYTHON_BIN 으로 export 한다.
+  uv 설치 버전과 checksum은 install-uv.sh가, 지원 하한은 scripts/ci/python-runner.sh가 소유한다.
+
+inputs:
+  working-directory:
+    description: 저장소 checkout 디렉터리(GITHUB_WORKSPACE 기준). subdirectory checkout 에서만 지정한다.
+    required: false
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version-file: ${{ inputs.working-directory }}/.python-version
+
+    - name: Install pinned uv
+      shell: bash
+      run: bash "${{ github.action_path }}/install-uv.sh"
+
+    - name: Initialize Python runtime
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        interpreter="$(bash scripts/ci/python-runner.sh --print-interpreter)"
+        printf 'CI_PYTHON_BIN=%s\n' "$interpreter" >>"$GITHUB_ENV"
+        printf 'CI_PYTHON_RUNTIME_ROOT=%s\n' "$(pwd -P)" >>"$GITHUB_ENV"

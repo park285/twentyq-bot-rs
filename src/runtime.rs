@@ -1,0 +1,232 @@
+use envutil::Env;
+use iris_client::webhook::Handler;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::Notify;
+use tokio::task::JoinSet;
+use tokio::time::{Instant, timeout};
+use tokio_util::sync::CancellationToken;
+
+use crate::bot::{self, Bot, Models};
+use crate::decisions::{self, Decisions};
+use crate::store::{self, Inbox, Publisher, Store};
+use crate::vertex::{self, Vertex};
+use crate::workers::{self, Workers};
+use config::Config;
+
+mod api;
+mod config;
+mod ingress;
+mod monitor;
+mod runner;
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("invalid TwentyQ runtime settings")]
+    Config,
+    #[error("invalid environment setting")]
+    Env(#[from] envutil::Error),
+    #[error(transparent)]
+    Workers(#[from] workers::Error),
+    #[error(transparent)]
+    State(#[from] store::Error),
+    #[error(transparent)]
+    Bot(#[from] bot::Error),
+    #[error(transparent)]
+    Vertex(#[from] vertex::Error),
+    #[error(transparent)]
+    Decisions(#[from] decisions::Error),
+    #[error("listener or shutdown signal unavailable")]
+    Listener,
+    #[error("service task stopped unexpectedly")]
+    Task,
+    #[error("shutdown deadline elapsed")]
+    Drain,
+}
+
+struct Service {
+    monitor: monitor::Monitor,
+    api: api::Api,
+    bot: Bot,
+    store: Arc<Store>,
+    webhook: Handler<Inbox, Inbox>,
+    iris: iris_client::Client,
+    publisher: Publisher,
+    workers: Workers,
+    inbox: Notify,
+    pending: Notify,
+    stop: CancellationToken,
+}
+
+pub async fn serve(env: &Env) -> Result<(), Error> {
+    let config = Config::load(env)?;
+    let decisions = Decisions::from_env(env)?;
+    let vertex = Vertex::from_env(env)?;
+    let mut term = signal(SignalKind::terminate()).map_err(|_| Error::Listener)?;
+    let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| Error::Listener)?;
+    let shutdown = async move {
+        tokio::select! {
+            _=term.recv()=>(),
+            _=interrupt.recv()=>(),
+        }
+    };
+    let store = Arc::new(Store::open(&config.database).await?);
+    let result = async {
+        let listeners = Listeners::bind(&config).await?;
+        let service = Service::new(
+            env,
+            config,
+            Arc::clone(&store),
+            Models { decisions, vertex },
+        )?;
+        let metrics = service.monitor.bind().await?;
+        service.supervise(listeners, metrics, shutdown).await
+    }
+    .await;
+    let closing = Arc::try_unwrap(store)
+        .map_err(|_| Error::Drain)?
+        .close()
+        .await;
+    result?;
+    Ok(closing?)
+}
+
+struct Listeners {
+    server: iris_h3::Server,
+    probes: TcpListener,
+}
+
+impl Listeners {
+    async fn bind(config: &Config) -> Result<Self, Error> {
+        let server = iris_h3::Server::bind(&config.ingress).map_err(|_| Error::Listener)?;
+        let probes = TcpListener::bind(config.probes)
+            .await
+            .map_err(|_| Error::Listener)?;
+        Ok(Self { server, probes })
+    }
+}
+
+type Tasks = JoinSet<Result<(), Error>>;
+
+impl Service {
+    fn new(
+        env: &Env,
+        config: Config,
+        store: Arc<Store>,
+        models: Models,
+    ) -> Result<Arc<Self>, Error> {
+        let bot = Bot::new(Arc::clone(&store), env, models, config.workers.queue)?;
+        let webhook = store
+            .webhook(bot.prefix(), &config.webhook)
+            .map_err(|_| Error::Config)?;
+        let publisher = Publisher::new(Arc::clone(&store), config.workers.replies.delivery)?;
+        Ok(Arc::new(Self {
+            monitor: monitor::Monitor::new(env, &config.workers, &store)?,
+            api: config.api,
+            bot,
+            store,
+            webhook,
+            iris: config.iris,
+            publisher,
+            workers: config.workers,
+            inbox: Notify::new(),
+            pending: Notify::new(),
+            stop: CancellationToken::new(),
+        }))
+    }
+
+    async fn supervise(
+        self: &Arc<Self>,
+        listeners: Listeners,
+        metrics: Option<TcpListener>,
+        shutdown: impl Future<Output = ()>,
+    ) -> Result<(), Error> {
+        let mut tasks = self.start_workers(listeners, metrics);
+        let result = Self::stop_on_exit(&mut tasks, shutdown).await;
+        self.stop.cancel();
+        let workers = self.drain(&mut tasks).await;
+        let close = self
+            .webhook
+            .close_within(self.workers.grace)
+            .await
+            .map_err(|_| Error::Drain);
+        self.iris.close().await;
+        result.and(workers).and(close)
+    }
+
+    async fn stop_on_exit(
+        tasks: &mut Tasks,
+        shutdown: impl Future<Output = ()>,
+    ) -> Result<(), Error> {
+        tokio::select! {
+            () = shutdown => Ok(()),
+            task = tasks.join_next() => Err(task.and_then(Result::ok).and_then(Result::err).unwrap_or(Error::Task)),
+        }
+    }
+
+    fn start_workers(
+        self: &Arc<Self>,
+        listeners: Listeners,
+        metrics: Option<TcpListener>,
+    ) -> Tasks {
+        let Listeners { server, probes } = listeners;
+        let mut tasks = Tasks::new();
+        if let Some(metrics) = metrics {
+            tasks.spawn(Arc::clone(self).sample_queues());
+            tasks.spawn(Arc::clone(self).listen(metrics, ingress::Plane::Metrics));
+        }
+        tasks.spawn(Arc::clone(self).receive(server));
+        tasks.spawn(Arc::clone(self).listen(probes, ingress::Plane::Main));
+        for _ in 0..self.workers.inbox.count.get() {
+            tasks.spawn(Arc::clone(self).inbox_worker());
+        }
+        tasks.spawn(Arc::clone(self).pending_worker());
+        tasks.spawn(Arc::clone(self).reply_worker());
+        tasks.spawn(Arc::clone(self).cleanup_worker());
+        tasks
+    }
+
+    async fn drain(&self, tasks: &mut Tasks) -> Result<(), Error> {
+        let waiting = async {
+            let mut result = Ok(());
+            while let Some(task) = tasks.join_next().await {
+                result = result.and_then(|()| task.map_err(|_| Error::Task)?);
+            }
+            result
+        };
+        if let Ok(result) = timeout(self.drain_budget(), waiting).await {
+            return result;
+        }
+        tasks.shutdown().await;
+        Err(Error::Drain)
+    }
+
+    fn drain_budget(&self) -> Duration {
+        let delivery = self.workers.replies.delivery;
+        let max = self.workers.inbox.budget.attempt + self.workers.inbox.budget.settlement;
+        max.max(self.workers.pending.budget.attempt + self.workers.pending.budget.settlement)
+            .max(delivery.timeout + delivery.finish_timeout)
+            .max(Duration::from_secs(30))
+            + self.workers.grace
+    }
+
+    async fn receive(self: Arc<Self>, server: iris_h3::Server) -> Result<(), Error> {
+        let stop = self.stop.clone();
+        let handler = move |request| Arc::clone(&self).request(request);
+        let done = server
+            .serve(handler, async move {
+                stop.cancelled().await;
+                Instant::now() + Duration::from_secs(15)
+            })
+            .await;
+        if done == iris_h3::Drained::Complete {
+            Ok(())
+        } else {
+            Err(Error::Drain)
+        }
+    }
+}

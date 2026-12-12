@@ -1,0 +1,15 @@
+SELECT o.id, o.message_id, o.phase, o.ordinal, o.room_id, o.client_request_id, o.payload,
+       o.payload_hash, o.status, o.attempts, o.first_attempt_at, o.expires_at,
+       coalesce(cursor.chunks_sent, 0)
+FROM iris_reply_outbox AS o
+LEFT JOIN game_reply_chunk_cursor AS cursor ON cursor.reply_id = o.id
+WHERE o.status IN ('pending', 'submitting', 'retryable_pre_dispatch', 'outcome_unknown')
+  AND o.available_at <= ?1
+  AND (o.lease_until IS NULL OR o.lease_until <= ?1)
+  AND NOT EXISTS (
+      SELECT 1 FROM iris_reply_outbox AS prior
+      WHERE prior.scope = o.scope AND prior.message_id = o.message_id AND prior.phase = o.phase
+        AND prior.ordinal < o.ordinal
+        AND prior.status IN ('pending', 'submitting', 'retryable_pre_dispatch', 'outcome_unknown')
+  )
+ORDER BY o.available_at, o.created_at, o.id LIMIT 1

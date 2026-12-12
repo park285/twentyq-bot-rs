@@ -1,0 +1,324 @@
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use bytes::Bytes;
+use envutil::Env;
+use http::{HeaderMap, Method, Request, StatusCode, Uri};
+use http_body::Body;
+use http_body_util::Full;
+use percent_encoding::percent_decode_str;
+use serde_json::{Value, json};
+use tokio::time::timeout;
+
+use super::{
+    Error, Service,
+    ingress::{Reply, response},
+};
+use crate::store::{
+    self,
+    api::{Page, Read, Write},
+};
+use gate::Gate;
+
+mod gate;
+mod input;
+
+pub(super) struct Api {
+    public: Gate,
+    admin: Gate,
+}
+
+impl Api {
+    pub fn load(env: &Env, local: bool) -> Result<Self, Error> {
+        let enforce = env.bool("TWENTYQ_REQUIRE_STATIC_SECRETS")?.unwrap_or(false);
+        let public = env.secret("TWENTYQ_API_KEY")?;
+        let admin = env.secret("ADMIN_API_KEY")?;
+        let admin_enabled = env.bool("ADMIN_AUTH_ENABLED")?.unwrap_or(true);
+        if public.is_none()
+            && (!local
+                || enforce
+                || !env
+                    .bool("TWENTYQ_API_AUTH_DISABLED_FOR_LOCAL")?
+                    .unwrap_or(false))
+            || (admin_enabled && admin.is_none())
+            || (!admin_enabled
+                && (!local
+                    || enforce
+                    || !env.bool("ADMIN_AUTH_DISABLED_EXPLICITLY")?.unwrap_or(false)))
+        {
+            return Err(Error::Config);
+        }
+        Ok(Self {
+            public: Gate::new(env, public)?,
+            admin: Gate::new(env, admin.filter(|_| admin_enabled))?,
+        })
+    }
+}
+
+struct Fault {
+    status: StatusCode,
+    code: &'static str,
+    message: Option<&'static str>,
+}
+
+impl Fault {
+    const fn new(status: StatusCode, code: &'static str, message: &'static str) -> Self {
+        Self {
+            status,
+            code,
+            message: Some(message),
+        }
+    }
+    const fn plain(status: StatusCode, code: &'static str) -> Self {
+        Self {
+            status,
+            code,
+            message: None,
+        }
+    }
+    const fn invalid() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "INVALID_REQUEST",
+            "invalid request",
+        )
+    }
+    const fn missing() -> Self {
+        Self::plain(StatusCode::NOT_FOUND, "not_found")
+    }
+    const fn method() -> Self {
+        Self::plain(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed")
+    }
+    fn response(self) -> Reply {
+        let mut body = json!({"error":self.code});
+        if let Some(message) = self.message {
+            body["message"] = message.into();
+        }
+        json_response(self.status, &body)
+    }
+}
+
+impl From<store::Error> for Fault {
+    fn from(_: store::Error) -> Self {
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "INTERNAL_ERROR",
+            "operation failed",
+        )
+    }
+}
+
+fn json_response(status: StatusCode, body: &Value) -> Reply {
+    let mut result = response(status, "{}");
+    *result.body_mut() = Full::new(Bytes::from(body.to_string()));
+    result
+}
+
+fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let mut values = headers.get_all(name).iter();
+    let first = values.next()?.to_str().ok()?.trim();
+    (!first.is_empty() && values.next().is_none()).then_some(first)
+}
+
+fn identity<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    header(headers, name).filter(|s| {
+        s.len() <= 128
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
+            && !s.contains("..")
+            && !["javascript:", "data:"]
+                .iter()
+                .any(|word| s.to_ascii_lowercase().contains(word))
+    })
+}
+
+fn parameter(uri: &Uri, key: &str) -> Option<String> {
+    form_urlencoded::parse(uri.query()?.as_bytes()).find_map(|(name, value)| {
+        (name == key)
+            .then(|| value.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    })
+}
+
+fn page(uri: &Uri) -> Page {
+    let number = |name| {
+        parameter(uri, name)
+            .and_then(|n| n.parse::<i64>().ok())
+            .filter(|n| *n > 0)
+    };
+    Page {
+        limit: number("limit").unwrap_or(50).min(100),
+        offset: number("offset").unwrap_or_default(),
+    }
+}
+
+fn public_read(path: &[&str], headers: &HeaderMap) -> Result<Read, Fault> {
+    match path {
+        ["riddles"] => {
+            let scope = identity(headers, "x-session-id")
+                .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
+            Ok(Read::Status(scope.to_owned()))
+        }
+        ["stats", "rooms", room, "users", user] => {
+            if identity(headers, "x-user-id") != Some(user) {
+                return Err(Fault::plain(
+                    StatusCode::FORBIDDEN,
+                    "forbidden: caller may only read its own stats",
+                ));
+            }
+            Ok(Read::Personal {
+                room: crate::scope::Scope::room_id(room),
+                user: (*user).into(),
+            })
+        }
+        _ => Err(Fault::missing()),
+    }
+}
+
+fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
+    let page = page(uri);
+    Ok(match path {
+        ["stats"] => Read::Summary,
+        ["stats", "categories"] => Read::Categories,
+        ["sessions"] => Read::Sessions(page),
+        ["sessions", key] => Read::Session((*key).into()),
+        ["games"] => Read::Games {
+            page,
+            room: parameter(uri, "chatId").map(|id| crate::scope::Scope::room_id(&id)),
+        },
+        ["games", key] => Read::Game(key.trim().into()),
+        ["leaderboard"] => Read::Leaderboard(page),
+        ["synonyms"] => Read::Synonyms(parameter(uri, "q").unwrap_or_default()),
+        ["nicknames"] => Read::Nicknames(page),
+        ["users", "stats"] => Read::Users(page),
+        ["users", id, "stats"] => Read::User(id.trim().into()),
+        ["audits"] => Read::Audits(page),
+        ["refunds"] => Read::Refunds(page),
+        _ => return Err(Fault::missing()),
+    })
+}
+
+const fn missing(query: &Read) -> Fault {
+    match query {
+        Read::Session(_) => Fault::new(
+            StatusCode::NOT_FOUND,
+            "SESSION_NOT_FOUND",
+            "session not found",
+        ),
+        Read::User(_) => Fault::new(
+            StatusCode::NOT_FOUND,
+            "USER_STATS_NOT_FOUND",
+            "user stats not found",
+        ),
+        Read::Game(_) => Fault::new(StatusCode::NOT_FOUND, "GAME_NOT_FOUND", "game not found"),
+        Read::Status(_) => Fault::plain(StatusCode::NOT_FOUND, "session_not_found"),
+        Read::Personal { .. } => Fault::plain(StatusCode::NOT_FOUND, "user stats not found"),
+        _ => Fault::missing(),
+    }
+}
+
+async fn change<B: Body<Data = Bytes> + Send>(
+    path: &[&str],
+    method: &Method,
+    body: B,
+) -> Result<Write, Fault> {
+    match (method, path) {
+        (&Method::DELETE, ["sessions", name]) if !name.trim().is_empty() => {
+            Ok(Write::Clear(name.trim().into()))
+        }
+        (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete((*name).into())),
+        (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset(id.trim().into())),
+        (&Method::POST, ["sessions", "cleanup"]) => Ok(Write::Expired),
+        (&Method::POST, ["synonyms"]) => input::synonyms(body).await,
+        (&Method::POST, ["games", session, "audit"]) => input::audit(session, body).await,
+        (&Method::POST, ["games", session, "refund"]) => input::refund(session, body).await,
+        _ => Err(Fault::method()),
+    }
+}
+
+impl Service {
+    pub(super) async fn api<B: Body<Data = Bytes> + Send>(
+        self: Arc<Self>,
+        req: Request<B>,
+        remote: IpAddr,
+    ) -> Reply {
+        match self.route(req, remote).await {
+            Ok(reply) => reply,
+            Err(error) => error.response(),
+        }
+    }
+
+    async fn mutate<B: Body<Data = Bytes> + Send>(
+        &self,
+        path: &[&str],
+        method: &Method,
+        body: B,
+    ) -> Result<Reply, Fault> {
+        let action = timeout(Duration::from_secs(10), change(path, method, body))
+            .await
+            .map_err(|_| {
+                Fault::new(
+                    StatusCode::REQUEST_TIMEOUT,
+                    "INVALID_REQUEST",
+                    "request body timed out",
+                )
+            })??;
+        Ok(json_response(
+            StatusCode::OK,
+            &self.store.update(action).await?,
+        ))
+    }
+
+    async fn route<B: Body<Data = Bytes> + Send>(
+        &self,
+        req: Request<B>,
+        remote: IpAddr,
+    ) -> Result<Reply, Fault> {
+        let (parts, body) = req.into_parts();
+        let segments = parts
+            .uri
+            .path()
+            .split('/')
+            .skip(1)
+            .map(|p| {
+                percent_decode_str(p)
+                    .decode_utf8()
+                    .map_err(|_| Fault::invalid())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let path = segments.iter().map(AsRef::as_ref).collect::<Vec<&str>>();
+        if path
+            .iter()
+            .any(|s| s.is_empty() || s.chars().any(char::is_control))
+        {
+            return Err(Fault::missing());
+        }
+        let read = match path.as_slice() {
+            ["api", "twentyq", tail @ ..] => {
+                if !matches!(tail, ["riddles"] | ["stats", "rooms", _, "users", _]) {
+                    return Err(Fault::missing());
+                }
+                if parts.method != Method::GET {
+                    return Err(Fault::method());
+                }
+                self.api.public.authorize(&parts.headers, remote)?;
+                public_read(tail, &parts.headers)?
+            }
+            ["admin", tail @ ..] => {
+                self.api.admin.authorize(&parts.headers, remote)?;
+                if parts.method != Method::GET {
+                    return self.mutate(tail, &parts.method, body).await;
+                }
+                if tail == ["ready"] {
+                    return Ok(self.ready().await);
+                }
+                admin_read(tail, &parts.uri)?
+            }
+            _ => return Err(Fault::missing()),
+        };
+        let absent = missing(&read);
+        let answer = self.store.view(read).await?.ok_or(absent)?;
+        Ok(json_response(StatusCode::OK, &answer))
+    }
+}

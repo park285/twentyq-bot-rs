@@ -1,0 +1,108 @@
+name: ci
+run-name: ci · ${{ github.sha }}
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint-formal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify checkout
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - name: Python runtime
+        uses: ./.github/actions/python-runtime
+      - name: Install ShellCheck
+        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721
+        with:
+          tool: shellcheck@0.11.0
+      - name: Source and workflow checks
+        run: make lint
+      - name: Formal verification
+        run: make formal
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify checkout
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - name: Python runtime
+        uses: ./.github/actions/python-runtime
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - name: Rust and SQLite tests
+        run: make rust
+      - name: PostgreSQL 19 to SQLite rehearsal
+        run: make migration
+
+  release-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify checkout
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - name: Release binaries and worker profile
+        run: make release
+
+  dependencies:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+
+  fast-gate:
+    if: always()
+    needs: [lint-formal, rust, release-build, dependencies]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job
+        env:
+          LINT_FORMAL: ${{ needs.lint-formal.result }}
+          RUST: ${{ needs.rust.result }}
+          RELEASE_BUILD: ${{ needs.release-build.result }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+        run: |
+          test "$LINT_FORMAL" = success
+          test "$RUST" = success
+          test "$RELEASE_BUILD" = success
+          test "$DEPENDENCIES" = success

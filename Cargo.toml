@@ -1,0 +1,86 @@
+[package]
+name = "twentyq-bot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "twentyq"
+
+[dependencies]
+base64ct = { version = "1.8.3", features = ["alloc"] }
+bytes = "1.12.2"
+envutil = { package = "iris-shared-envutil", version = "0.2.1" }
+form_urlencoded = "1.2.3"
+hex = "0.4.3"
+http = "1.6.0"
+http-body = "1.1.0"
+http-body-util = "0.1.5"
+httputil = { package = "iris-shared-httputil", version = "0.2.1" }
+hyper = { version = "1.13.1", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+ipnet = "2.12.3"
+iris-h3 = { package = "iris-shared-h3", version = "0.3.1" }
+google-cloud-auth = { version = "1.19.0", default-features = false, features = ["default-rustls-provider"] }
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+iris-client = { package = "iris-client-rs", version = "0.3.2" }
+jsonv = { package = "iris-shared-jsonv", version = "0.2.0" }
+percent-encoding = "2.3.2"
+rand = "0.10.5"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+rustix = { version = "1.1.6", features = ["fs", "process"] }
+zeroize = "1.9.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+sha2 = "0.11.3"
+sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.0" }
+thiserror = "2.0.21"
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
+workercontract = { package = "iris-shared-workercontract", version = "0.2.1" }
+uuid = { version = "1.29.3", features = ["v4"] }
+yaml_serde = "0.10.7"
+
+[dev-dependencies]
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["io-util", "net", "test-util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+unused_qualifications = "warn"
+elided_lifetimes_in_paths = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+allow_attributes_without_reason = "deny"
+cognitive_complexity = "deny"
+excessive_nesting = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+type_complexity = "deny"
+fn_params_excessive_bools = "deny"
+format_push_string = "deny"
+large_stack_frames = "deny"
+needless_pass_by_value = "deny"
+tests_outside_test_module = "deny"
+mod_module_files = "deny"
+todo = "deny"
+unimplemented = "deny"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+option_if_let_else = "allow"
+significant_drop_tightening = "allow"

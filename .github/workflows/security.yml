@@ -1,0 +1,33 @@
+name: security
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 19 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify checkout
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - name: Install Rust audit tools
+        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721
+        with:
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3
+      - name: Cargo audit and deny
+        run: make audit

@@ -1,0 +1,425 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use sqlitedb::rusqlite::{Connection, OptionalExtension, Transaction, params};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+
+use crate::category::Category;
+use crate::game::round::Round;
+use crate::scope::digest;
+use crate::turn::Turn;
+
+use super::{Error, snapshot};
+
+const LOG: &str = include_str!("queries/record_log.sql");
+const SESSION: &str = include_str!("queries/record_session.sql");
+const RECEIPT: &str = include_str!("queries/record_receipt.sql");
+const ANALYTICS: &str = include_str!("queries/record_analytics.sql");
+const STORED_RECEIPT: &str = include_str!("queries/completion_hash.sql");
+const STORED_ANALYTICS: &str = include_str!("queries/analytics_hash.sql");
+const CURRENT_CATEGORY: &str = include_str!("queries/read_category.sql");
+const NICKNAME: &str = include_str!("queries/save_nickname.sql");
+const STATS: &str = include_str!("queries/complete_stats.sql");
+const BEST: &str = include_str!("queries/save_best.sql");
+const READ: &str = include_str!("queries/read_stats.sql");
+const WRONG_COUNTS: &str = include_str!("queries/wrong_counts.sql");
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CategoryStats {
+    pub games_completed: u32,
+    pub surrenders: u32,
+    pub questions_asked: u32,
+    pub hints_used: u32,
+    pub best_question_count: Option<u32>,
+    pub best_target: Option<String>,
+}
+
+pub struct UserStats {
+    pub games: u32,
+    pub categories: BTreeMap<String, CategoryStats>,
+}
+
+pub(super) fn read(db: &Connection, room: &str, user: &str) -> Result<Option<UserStats>, Error> {
+    let row = db
+        .query_row(READ, params![room, user], |row| {
+            Ok((row.get(0)?, row.get::<_, Option<String>>(1)?))
+        })
+        .optional()?;
+    let Some((games, raw)) = row else {
+        return Ok(None);
+    };
+    let categories = match raw {
+        Some(data) => jsonv::from_str(&data).map_err(|_| Error::InvalidData)?,
+        None => BTreeMap::new(),
+    };
+    Ok(Some(UserStats { games, categories }))
+}
+
+fn hash(data: &impl Serialize) -> Result<String, Error> {
+    let canonical = serde_json::to_string(data)
+        .map_err(|_| Error::InvalidData)?
+        .replace('&', "\\u0026")
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029");
+    Ok(digest(canonical.as_bytes()))
+}
+
+fn session_id(scope: &str, category: &str, message: &str) -> Result<String, Error> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Identity<'a> {
+        chat_id: &'a str,
+        category: &'a str,
+        message_id: &'a str,
+    }
+    let fingerprint = hash(&Identity {
+        chat_id: scope.trim(),
+        category: &category.trim().to_ascii_uppercase(),
+        message_id: message.trim(),
+    })?;
+    Ok(format!("completion:msg:{fingerprint}"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Completion<'a> {
+    session_id: &'a str,
+    chat_id: &'a str,
+    category: &'a str,
+    target: &'a str,
+    result: &'a str,
+    participant_count: u32,
+    question_count: u32,
+    hint_count: u32,
+    completed_at: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Player<'a> {
+    session_id: &'a str,
+    chat_id: &'a str,
+    user_id: &'a str,
+    sender: &'a str,
+    category: &'a str,
+    question_count: u32,
+    hint_count: u32,
+    wrong_guess_count: u32,
+    result: &'a str,
+    target: &'a str,
+    completed_at: &'a str,
+}
+
+impl Player<'_> {
+    fn receipt(&self, total: u32) -> Result<String, Error> {
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Receipt<'a> {
+            session_id: &'a str,
+            chat_id: &'a str,
+            user_id: &'a str,
+            category: &'a str,
+            result: &'a str,
+            question_count: u32,
+            hint_count: u32,
+            wrong_guess_count: u32,
+            target: &'a str,
+            total_game_question_count: u32,
+            completed_at: &'a str,
+        }
+        hash(&Receipt {
+            session_id: self.session_id,
+            chat_id: self.chat_id,
+            user_id: self.user_id,
+            category: self.category,
+            result: self.result,
+            question_count: self.question_count,
+            hint_count: self.hint_count,
+            wrong_guess_count: self.wrong_guess_count,
+            target: self.target,
+            total_game_question_count: total,
+            completed_at: self.completed_at,
+        })
+    }
+
+    fn claim(&self, tx: &Transaction<'_>, game: &Game<'_>) -> Result<bool, Error> {
+        let expected = self.receipt(game.total)?;
+        let inserted = tx.execute(
+            RECEIPT,
+            params![self.session_id, self.user_id, expected, game.now],
+        )?;
+        if inserted == 1 {
+            return Ok(true);
+        }
+        let stored: String = tx.query_one(
+            STORED_RECEIPT,
+            params![self.session_id, self.user_id],
+            |r| r.get(0),
+        )?;
+        if expected != stored {
+            return Err(Error::CompletionConflict);
+        }
+        Ok(false)
+    }
+
+    fn record(&self, tx: &Transaction<'_>, game: &Game<'_>) -> Result<(), Error> {
+        if self.claim(tx, game)? {
+            self.update(tx, game)?;
+        }
+        if !self.sender.is_empty() {
+            tx.execute(
+                NICKNAME,
+                params![game.room, self.user_id, self.sender, game.now],
+            )?;
+        }
+        tx.execute(
+            LOG,
+            params![
+                self.session_id,
+                game.room,
+                self.user_id,
+                self.sender,
+                game.category.key(),
+                self.question_count,
+                self.hint_count,
+                self.wrong_guess_count,
+                self.result,
+                (!self.target.is_empty()).then_some(self.target),
+                game.now
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn update(&self, tx: &Transaction<'_>, game: &Game<'_>) -> Result<(), Error> {
+        let path = format!("$.{}", self.category);
+        let room = game.room;
+        let user = self.user_id;
+        let raw = tx
+            .query_row(CURRENT_CATEGORY, params![room, user, path], |r| {
+                r.get::<_, Option<String>>(0)
+            })
+            .optional()?
+            .flatten();
+        let mut stats: CategoryStats = match raw {
+            Some(data) => jsonv::from_str(&data).map_err(|_| Error::InvalidData)?,
+            None => CategoryStats::default(),
+        };
+        let won = !self.target.is_empty();
+        let surrendered = u32::from(self.result == "SURRENDER");
+        increment(&mut stats.games_completed, 1)?;
+        increment(&mut stats.surrenders, surrendered)?;
+        increment(&mut stats.questions_asked, self.question_count)?;
+        increment(&mut stats.hints_used, self.hint_count)?;
+        if won
+            && stats
+                .best_question_count
+                .is_none_or(|score| game.total < score)
+        {
+            stats.best_question_count = Some(game.total);
+            stats.best_target = Some(self.target.to_owned());
+        }
+        let json = serde_json::to_string(&stats).map_err(|_| Error::InvalidData)?;
+        tx.execute(
+            STATS,
+            params![
+                format!("{room}:{user}"),
+                room,
+                user,
+                surrendered,
+                self.question_count,
+                self.hint_count,
+                self.wrong_guess_count,
+                json,
+                game.now,
+                path
+            ],
+        )?;
+        if won {
+            self.save_best(tx, game)?;
+        }
+        Ok(())
+    }
+
+    fn save_best(&self, tx: &Transaction<'_>, game: &Game<'_>) -> Result<(), Error> {
+        tx.execute(
+            BEST,
+            params![
+                game.room,
+                self.user_id,
+                game.total,
+                self.wrong_guess_count,
+                self.target,
+                game.category.key(),
+                game.now
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+fn increment(value: &mut u32, delta: u32) -> Result<(), Error> {
+    *value = value.checked_add(delta).ok_or(Error::InvalidData)?;
+    Ok(())
+}
+
+struct Game<'a> {
+    room: &'a str,
+    category: Category,
+    total: u32,
+    now: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Logs<'a> {
+    session_id: &'a str,
+    logs: Vec<Player<'a>>,
+}
+
+impl Completion<'_> {
+    fn record(&self, tx: &Transaction<'_>, game: &Game<'_>, logs: &Logs<'_>) -> Result<(), Error> {
+        let expected = (hash(self)?, hash(logs)?);
+        let inserted = tx.execute(
+            ANALYTICS,
+            params![self.session_id, expected.0, expected.1, game.now],
+        )?;
+        if inserted == 0 {
+            let stored: (String, String) =
+                tx.query_one(STORED_ANALYTICS, [self.session_id], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })?;
+            if expected != stored {
+                return Err(Error::CompletionConflict);
+            }
+        }
+        tx.execute(
+            SESSION,
+            params![
+                self.session_id,
+                game.room,
+                game.category.key(),
+                self.target,
+                self.result,
+                self.participant_count,
+                self.question_count,
+                self.hint_count,
+                game.now
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+struct Counts<'a> {
+    asked: BTreeMap<&'a str, u32>,
+    wrong: BTreeMap<String, u32>,
+}
+
+impl<'a> Counts<'a> {
+    fn load(tx: &Transaction<'_>, round: &'a Round, scope: &str, now: i64) -> Result<Self, Error> {
+        let wrong = tx
+            .prepare_cached(WRONG_COUNTS)?
+            .query_map(params![scope, now], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut asked = BTreeMap::new();
+        for user in round.questions.iter().filter_map(|q| q.user.as_deref()) {
+            increment(asked.entry(user.trim()).or_default(), 1)?;
+        }
+        Ok(Self { asked, wrong })
+    }
+
+    fn logs<'b>(
+        &self,
+        session: &Completion<'b>,
+        players: &'b BTreeMap<String, String>,
+        actor: &str,
+    ) -> Logs<'b> {
+        let logs = players
+            .iter()
+            .map(|(user, sender)| Player {
+                session_id: session.session_id,
+                chat_id: session.chat_id,
+                user_id: user,
+                sender: sender.trim(),
+                category: session.category,
+                question_count: self.asked.get(user.as_str()).copied().unwrap_or(0),
+                hint_count: session.hint_count,
+                wrong_guess_count: self.wrong.get(user).copied().unwrap_or(0),
+                result: session.result,
+                target: if user == actor { session.target } else { "" },
+                completed_at: session.completed_at,
+            })
+            .collect();
+        Logs {
+            session_id: session.session_id,
+            logs,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Finish<'a> {
+    pub turn: &'a Turn,
+    pub round: &'a Round,
+    pub correct: bool,
+    pub now: i64,
+}
+
+pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), Error> {
+    let Finish {
+        turn,
+        round,
+        correct,
+        now,
+    } = finish;
+    let scope = turn.scope.id();
+    let game = Game {
+        room: turn.scope.room(),
+        category: round.topic.category,
+        total: u32::try_from(round.questions.len()).map_err(|_| Error::InvalidData)?,
+        now,
+    };
+    let category = game.category.key().to_ascii_uppercase();
+    let session_id = session_id(&scope, &category, &turn.message_id)?;
+    let completed = OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)
+        .map_err(|_| Error::Time)?
+        .format(&Rfc3339)
+        .map_err(|_| Error::Time)?;
+    let players = snapshot::players(tx, &scope, now)?;
+    let session = Completion {
+        session_id: &session_id,
+        chat_id: &scope,
+        category: &category,
+        target: if correct { round.topic.name.trim() } else { "" },
+        result: if correct { "CORRECT" } else { "SURRENDER" },
+        participant_count: u32::try_from(players.len().max(1)).map_err(|_| Error::InvalidData)?,
+        question_count: game.total,
+        hint_count: u32::from(round.hint.is_some()),
+        completed_at: &completed,
+    };
+    let counts = Counts::load(tx, round, &scope, now)?;
+    let logs = counts.logs(&session, &players, &turn.user_id);
+    for player in &logs.logs {
+        player.record(tx, &game)?;
+    }
+    session.record(tx, &game, &logs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completion_id_matches_a_persisted_receipt_with_special_characters() {
+        let actual = session_id("room<1>", "FOOD&DRINK", "msg\u{2028}x").unwrap();
+        assert_eq!(
+            actual,
+            "completion:msg:58c60c3d916446b01fa18c87d48fa9b64cb1c5917bb7849cad045576f219d6b6"
+        );
+    }
+}
