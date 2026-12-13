@@ -97,6 +97,57 @@ async fn external_h3_cannot_read_admin_sessions_even_with_a_valid_key() {
 }
 
 #[tokio::test]
+async fn external_h3_admin_requires_explicit_opt_in_and_strong_key() {
+    let (_dir, mut service) = setup().await;
+    let strong = "synthetic-admin-key-with-at-least-32-bytes";
+    for invalid in [
+        Env::from_pairs([
+            ("TWENTYQ_API_KEY", API),
+            ("ADMIN_API_KEY", ADMIN),
+            ("TWENTYQ_ADMIN_H3_ENABLED", "true"),
+        ]),
+        Env::from_pairs([
+            ("TWENTYQ_API_KEY", API),
+            (
+                "ADMIN_API_KEY",
+                "synthetic admin key with spaces and 32 bytes",
+            ),
+            ("TWENTYQ_ADMIN_H3_ENABLED", "true"),
+        ]),
+        Env::from_pairs([
+            ("TWENTYQ_API_KEY", API),
+            ("ADMIN_AUTH_ENABLED", "false"),
+            ("ADMIN_AUTH_DISABLED_EXPLICITLY", "true"),
+            ("TWENTYQ_ADMIN_H3_ENABLED", "true"),
+        ]),
+    ] {
+        assert!(super::super::api::Api::load(&invalid, false).is_err());
+        assert!(super::super::api::Api::load(&invalid, true).is_err());
+    }
+    let valid = Env::from_pairs([
+        ("TWENTYQ_API_KEY", API),
+        ("ADMIN_API_KEY", strong),
+        ("TWENTYQ_ADMIN_H3_ENABLED", "true"),
+    ]);
+    Arc::get_mut(&mut service).unwrap().api = super::super::api::Api::load(&valid, false).unwrap();
+    for (path, key, expected) in [
+        ("/admin/ready", strong, StatusCode::OK),
+        ("/admin/sessions", strong, StatusCode::OK),
+        ("/admin/sessions", API, StatusCode::UNAUTHORIZED),
+    ] {
+        let request = Request::get(path)
+            .version(http::Version::HTTP_3)
+            .header("x-api-key", key)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+        let response = Arc::clone(&service)
+            .api(request, "198.51.100.10".parse().unwrap())
+            .await;
+        assert_eq!(response.status(), expected, "{path}");
+    }
+}
+
+#[tokio::test]
 async fn public_reads_are_scoped_to_the_principal_and_never_register_spectators() {
     let (_dir, service) = setup().await;
     let route = "/api/twentyq/riddles";

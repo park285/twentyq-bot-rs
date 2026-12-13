@@ -24,10 +24,12 @@ use gate::Gate;
 mod gate;
 mod input;
 
+const MIN_REMOTE_KEY_BYTES: usize = 32;
+
 pub(super) struct Api {
     public: Gate,
     admin: Gate,
-    local_h3: bool,
+    admin_h3: bool,
 }
 
 impl Api {
@@ -36,6 +38,11 @@ impl Api {
         let public = env.secret("TWENTYQ_API_KEY")?;
         let admin = env.secret("ADMIN_API_KEY")?;
         let admin_enabled = env.bool("ADMIN_AUTH_ENABLED")?.unwrap_or(true);
+        let allow_remote_admin_h3 = env.bool("TWENTYQ_ADMIN_H3_ENABLED")?.unwrap_or(false);
+        let strong_admin_key = admin.as_ref().is_some_and(|key| {
+            key.expose().len() >= MIN_REMOTE_KEY_BYTES
+                && !key.expose().chars().any(char::is_whitespace)
+        });
         if public.is_none()
             && (!local
                 || enforce
@@ -47,13 +54,14 @@ impl Api {
                 && (!local
                     || enforce
                     || !env.bool("ADMIN_AUTH_DISABLED_EXPLICITLY")?.unwrap_or(false)))
+            || (allow_remote_admin_h3 && (!admin_enabled || !strong_admin_key))
         {
             return Err(Error::Config);
         }
         Ok(Self {
             public: Gate::new(env, public)?,
             admin: Gate::new(env, admin.filter(|_| admin_enabled))?,
-            local_h3: local,
+            admin_h3: local || allow_remote_admin_h3,
         })
     }
 }
@@ -328,7 +336,7 @@ impl Service {
                 self.api.public.authorize(&parts.headers, remote)?;
                 public_read(tail, &parts.headers)?
             }
-            ["admin", tail @ ..] if self.api.local_h3 || parts.version != http::Version::HTTP_3 => {
+            ["admin", tail @ ..] if self.api.admin_h3 || parts.version != http::Version::HTTP_3 => {
                 self.api.admin.authorize(&parts.headers, remote)?;
                 if parts.method != Method::GET {
                     return self.mutate(tail, &parts.method, body).await;
