@@ -1,8 +1,8 @@
 # 대기열 선두와 연속 질문
 
-동기화 커밋: 5dce3835b5b242251007ad83b07a914777121efb
+동기화 커밋: 27e58c296a9b727730dcba524b5993b65be74bde (r0.1.3 병합 전 구현)
 
-같은 게임의 선두 한 행, 후속 한 행, 두 질문과 최대 다섯 번의 토큰 발급을 모델링한다. 보관된 PostgreSQL 규칙과 SQLite의 추가 게임 임대를 함께 탐색하며 정상 상태는 722개다. SQLite는 `scope_acquire.sql`의 토큰과 미만료 시각을 확인하고 마지막 정산과 같은 트랜잭션에서 `scope_release.sql`을 실행한다.
+같은 게임의 선두 한 행, 후속 한 행, 두 질문과 최대 다섯 번의 토큰 발급을 모델링한다. SQLite만 지원하므로 게임 임대 없이 행 토큰만 쓰는 구 서버 경로를 제외했다. 같은 상한에서 고유 상태는 403개에서 240개로 줄었다. `scope_acquire.sql`의 토큰과 미만료 시각을 확인하고 마지막 정산과 같은 트랜잭션에서 `scope_release.sql`을 실행한다.
 
 | 불변식 | 구현과 반례 |
 |---|---|
@@ -12,9 +12,9 @@
 | `QuestionAttemptBudget` | `CarryAttempts`는 새 질문이 앞 질문의 재시도 횟수를 물려받게 만든다. |
 | `ContinuationReady` | `MissingMarker`는 같은 행에 새 질문을 쓰면서 토큰 표식을 잃는다. |
 
-`src/store/tests/queue.rs`에서 실제 트랜잭션, 재점유와 만료를 검사한다. `src/store/tests/flow.rs`에서 권한 재검사와 정답 대기 시간 중 체인 보존을 검증한다. `scripts/sqlite/export.sql`은 밀리초 변환으로 FIFO가 바뀌거나 처리 중인 행이 남아 있으면 중단한다.
+`src/store/tests/queue.rs`에서 실제 트랜잭션, 재점유와 절대 만료를 검사한다. `src/store/tests/flow.rs`에서 기존 SQLite 대기열 재개, 권한 재검사, 손상 행 격리와 정답 대기 중 체인 종료를 검증한다.
 
-`WaitForCooldown`은 SQLite 선두의 다음 정답 시각이 아직 오지 않았을 때 사용한다. `pending_cooldown.sql`이 실행 중인 토큰을 대기 표식으로 바꾸고 게임 임대를 해제한다. 일반 대기 명령은 이 전이를 사용하지 않는다. `ChargeCooldown`은 대기 표식을 생략해 시도 횟수 불변식을 깨뜨린다. 이전부터 있던 `CarryAttempts`는 새 질문으로 넘어가는 경계를 검사한다.
+`EndOnCooldown`은 정답 시도까지 기다리지 않고 안내와 함께 선두를 종료한다. `ChargeCooldown`은 행을 다시 처리할 수 있게 남겨 `CooldownEndsChain`을 깨뜨린다. `CarryAttempts`는 다음 질문으로 넘어갈 때 시도 횟수를 초기화하는지 별도로 검사한다. 관리자 명령의 입장 순서와 실제 시간은 모델 범위 밖이다.
 
 `make formal`은 정상 설정과 각 반례의 종료 코드 12, `seal.sha256`을 확인한다. 이 모델은 임대 만료 순서를 다루며 타이머 정확도, 무한 재시도, 서비스 처리량은 검증하지 않는다.
 
