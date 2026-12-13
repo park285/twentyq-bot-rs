@@ -22,10 +22,10 @@ httputil = { package = "iris-shared-httputil", version = "0.2.1" }
 hyper = { version = "1.13.1", default-features = false, features = ["server", "http1"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 ipnet = "2.12.3"
-iris-h3 = { package = "iris-shared-h3", version = "0.3.1" }
+iris-h3 = { package = "iris-shared-h3", version = "0.3.2" }
 google-cloud-auth = { version = "1.19.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", version = "0.3.2" }
+iris-client = { package = "iris-client-rs", version = "0.3.4" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.0" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
@@ -35,7 +35,7 @@ zeroize = "1.9.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
-sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.0" }
+sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.1" }
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }

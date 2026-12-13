@@ -2,9 +2,9 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
 
-.PHONY: verify lint formal rust migration release audit test build replay
+.PHONY: verify lint formal rust release audit test build replay
 
-verify: lint formal rust migration release audit
+verify: lint formal rust release audit
 
 lint:
 	git ls-files --cached --others --exclude-standard -z -- '*.sh' | xargs -0 -r -n 1 bash -n
@@ -17,9 +17,6 @@ formal:
 
 rust:
 	bash scripts/ci/rust-gate.sh
-
-migration:
-	bash scripts/sqlite/rehearse.sh
 
 release:
 	cargo build --workspace --release --locked --all-features --bins

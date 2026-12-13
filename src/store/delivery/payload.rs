@@ -70,19 +70,25 @@ pub(super) struct Prepared {
     pub fallback: Option<Staged>,
 }
 
+fn matches_hash(serialized: &str, expected: &str) -> bool {
+    digest(serialized.as_bytes()) == expected
+        || (serialized.contains(['&', '<', '>', '\u{2028}', '\u{2029}'])
+            && crate::store::statistics::escaped_hash(serialized) == expected)
+}
+
 impl Attempt {
     pub(super) fn prepare(&self) -> Result<Prepared, Error> {
         let value: Value = jsonv::from_str(&self.payload).map_err(|_| Error::InvalidData)?;
         let payload: Payload =
             serde_json::from_value(value.clone()).map_err(|_| Error::InvalidData)?;
-        let bytes = serde_json::to_vec(&payload).map_err(|_| Error::InvalidData)?;
+        let serialized = serde_json::to_string(&payload).map_err(|_| Error::InvalidData)?;
         if payload.chat_id != self.room
             || payload.chat_id.trim().is_empty()
             || payload
                 .thread_id
                 .as_ref()
                 .is_some_and(|s| s.trim().is_empty() || s.trim() != s)
-            || digest(&bytes) != self.hash
+            || !matches_hash(&serialized, &self.hash)
             || serde_json::to_value(&payload).map_err(|_| Error::InvalidData)? != value
         {
             return Err(Error::InvalidData);
@@ -129,7 +135,7 @@ impl Attempt {
         let serialized = serde_json::to_string(&body).map_err(|_| Error::InvalidData)?;
         if value.phase != "fallback"
             || value.client_request_id != request_id(&self.message_id, "fallback", self.ordinal, 0)
-            || value.payload_hash != digest(serialized.as_bytes())
+            || !matches_hash(&serialized, &value.payload_hash)
             || body.chat_id != self.room
             || body.thread_id.as_deref() != thread
             || body.kind != "final"

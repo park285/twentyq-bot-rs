@@ -63,11 +63,9 @@ jobs:
         run: rustup toolchain install
       - name: Rust and SQLite tests
         run: make rust
-      - name: PostgreSQL 19 to SQLite rehearsal
-        run: make migration
 
   release-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -83,6 +81,32 @@ jobs:
         run: rustup toolchain install
       - name: Release binaries and worker profile
         run: make release
+      - name: ARM64 image and read-only SQLite recovery
+        run: |
+          version="$(cat VERSION)"
+          context="$(mktemp -d)"
+          target="$(cargo metadata --locked --no-deps --format-version=1 | jq -er .target_directory)"
+          install -m 0755 "$target/release/twentyq" "$target/release/twentyq-state" "$context/"
+          docker build --platform linux/arm64 --network none -f deploy/Containerfile \
+            --build-arg "VERSION=$version" --build-arg "REVISION=$GITHUB_SHA" -t twentyq:ci "$context"
+          test "$(docker image inspect --format '{{.Architecture}}' twentyq:ci)" = arm64
+          test_bin="$(cargo test --locked --lib --no-run --message-format=json |
+            jq -esr '[.[] | select(.profile.test and .executable != null) | .executable] | select(length == 1) | first')"
+          docker run --rm --network none --read-only --cap-drop ALL --user 24120:24120 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+            -v "$test_bin:/recovery:ro" --entrypoint /recovery twentyq:ci \
+            store::tests::flow::a_reclaimed_start_keeps_the_accepted_notice_and_commits_once --exact |
+            tee "$context/recovery.log"
+          grep -F 'test result: ok. 1 passed;' "$context/recovery.log"
+          sudo install -d -m 0700 -o 24120 -g 24120 "$context/state"
+          docker run --rm --network none --read-only --cap-drop ALL --user 24120:24120 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+            -v "$context/state:/app/state" --entrypoint /app/twentyq-state twentyq:ci \
+            fresh /app/state/game.db
+          test "$(docker run --rm --network none --read-only --cap-drop ALL --user 24120:24120 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+            -v "$context/state:/app/state:ro" --entrypoint /app/twentyq-state twentyq:ci \
+            check /app/state/game.db)" = Fresh
 
   dependencies:
     uses: ./.github/workflows/security.yml

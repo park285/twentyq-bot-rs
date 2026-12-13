@@ -30,7 +30,13 @@ impl Access {
         Ok(Self {
             bypass: env.bool("TWENTYQ_ACCESS_PASSTHROUGH")?.unwrap_or(false),
             allowed_rooms: if env.bool("TWENTYQ_ACCESS_ENABLED")?.unwrap_or(false) {
-                list("TWENTYQ_ALLOWED_CHAT_IDS")?
+                let rooms = list("TWENTYQ_ALLOWED_CHAT_IDS")?;
+                if rooms.is_empty() {
+                    return Err(envutil::Error::Missing {
+                        key: "TWENTYQ_ALLOWED_CHAT_IDS".into(),
+                    });
+                }
+                rooms
             } else {
                 HashSet::new()
             },
@@ -41,6 +47,12 @@ impl Access {
     }
 
     pub(crate) fn denial(&self, turn: &Turn, command: &Command<'_>) -> Option<Plan> {
+        if !self.bypass
+            && !self.allowed_rooms.is_empty()
+            && !self.allowed_rooms.contains(turn.scope.room())
+        {
+            return Some(Plan::new(Change::None, Vec::new()));
+        }
         if matches!(command, Command::Admin(_)) {
             return (!self.admins.contains(&turn.user_id))
                 .then(|| Plan::reply(fixed("error.no_permission")));
@@ -57,9 +69,24 @@ impl Access {
         if self.blocked_rooms.contains(turn.scope.room()) {
             return Some(Plan::reply(fixed("error.chat_blocked")));
         }
-        if !self.allowed_rooms.is_empty() && !self.allowed_rooms.contains(turn.scope.room()) {
-            return Some(Plan::new(Change::None, Vec::new()));
-        }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enabled_access_requires_an_actual_room() {
+        for rooms in ["", "  , "] {
+            assert!(
+                Access::from_env(&Env::from_pairs([
+                    ("TWENTYQ_ACCESS_ENABLED", "true"),
+                    ("TWENTYQ_ALLOWED_CHAT_IDS", rooms),
+                ]))
+                .is_err()
+            );
+        }
     }
 }

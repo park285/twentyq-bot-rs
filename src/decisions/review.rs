@@ -77,11 +77,37 @@ impl GuessEvidence {
         })
     }
 
+    pub(super) fn certain_verdict(&self) -> Option<Verdict> {
+        let lowest = self.reliable.map(|vote| vote.unwrap_or(Verdict::Reject));
+        let highest = self.reliable.map(|vote| vote.unwrap_or(Verdict::Accept));
+        let verdict = self.consensus.verdict(lowest);
+        (verdict == self.consensus.verdict(highest)).then_some(verdict)
+    }
+
     pub(super) fn certain_panel(&self) -> Option<Panel> {
-        if self.reliable.contains(&None) {
-            return None;
-        }
-        self.panel()
+        let panel = self.panel()?;
+        self.certain_verdict().map(|_| panel)
+    }
+
+    pub(super) fn review_possible(&self) -> bool {
+        use Verdict::{Accept, Close, Reject};
+        [
+            [Accept, Accept, Accept],
+            [Reject, Close, Close],
+            [Accept, Close, Close],
+            [Reject, Reject, Reject],
+            [Reject, Reject, Close],
+            [Reject, Close, Reject],
+        ]
+        .into_iter()
+        .any(|[identity, alias, boundary]| {
+            self.adjudicate(ReviewVotes {
+                identity,
+                alias,
+                boundary,
+            })
+            .is_some()
+        })
     }
 
     pub(crate) fn candidate(&self) -> Option<Verdict> {
@@ -92,15 +118,29 @@ impl GuessEvidence {
         let choices = [votes.identity, votes.alias, votes.boundary];
         let result = self.consensus.verdict(choices);
         let coherent = match result {
-            Verdict::Accept => [Verdict::Accept; 3],
-            Verdict::Close => [Verdict::Reject, Verdict::Close, Verdict::Close],
-            Verdict::Reject => [Verdict::Reject; 3],
+            Verdict::Accept => choices == [Verdict::Accept; 3],
+            Verdict::Close => matches!(
+                choices,
+                [
+                    Verdict::Reject | Verdict::Accept,
+                    Verdict::Close,
+                    Verdict::Close
+                ]
+            ),
+            Verdict::Reject => matches!(
+                choices,
+                [
+                    Verdict::Reject,
+                    Verdict::Reject | Verdict::Close,
+                    Verdict::Reject
+                ] | [Verdict::Reject, Verdict::Reject, Verdict::Close]
+            ),
         };
         let supported = self
             .reliable
             .iter()
             .zip(choices)
             .all(|(strong, choice)| strong.is_none_or(|known| known == choice));
-        (choices == coherent && supported).then_some(result)
+        (coherent && supported).then_some(result)
     }
 }

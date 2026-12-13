@@ -27,6 +27,7 @@ mod input;
 pub(super) struct Api {
     public: Gate,
     admin: Gate,
+    local_h3: bool,
 }
 
 impl Api {
@@ -52,6 +53,7 @@ impl Api {
         Ok(Self {
             public: Gate::new(env, public)?,
             admin: Gate::new(env, admin.filter(|_| admin_enabled))?,
+            local_h3: local,
         })
     }
 }
@@ -100,7 +102,10 @@ impl Fault {
 }
 
 impl From<store::Error> for Fault {
-    fn from(_: store::Error) -> Self {
+    fn from(error: store::Error) -> Self {
+        if matches!(error, store::Error::Fenced) {
+            return Self::plain(StatusCode::CONFLICT, "SESSION_BUSY");
+        }
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "INTERNAL_ERROR",
@@ -123,13 +128,14 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 
 fn identity<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     header(headers, name).filter(|s| {
-        s.len() <= 128
+        s.len() <= if name == "x-session-id" { 1024 } else { 128 }
             && s.bytes()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
             && !s.contains("..")
-            && !["javascript:", "data:"]
-                .iter()
-                .any(|word| s.to_ascii_lowercase().contains(word))
+            && !["javascript:", "data:"].iter().any(|word| {
+                s.get(..word.len())
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(word))
+            })
     })
 }
 
@@ -189,7 +195,14 @@ fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
         },
         ["games", key] => Read::Game(key.trim().into()),
         ["leaderboard"] => Read::Leaderboard(page),
-        ["synonyms"] => Read::Synonyms(parameter(uri, "q").unwrap_or_default()),
+        ["synonyms"] => Read::Synonyms {
+            query: parameter(uri, "q")
+                .as_deref()
+                .map(input::synonym_query)
+                .transpose()?
+                .unwrap_or_default(),
+            page,
+        },
         ["nicknames"] => Read::Nicknames(page),
         ["users", "stats"] => Read::Users(page),
         ["users", id, "stats"] => Read::User(id.trim().into()),
@@ -227,7 +240,7 @@ async fn change<B: Body<Data = Bytes> + Send>(
         (&Method::DELETE, ["sessions", name]) if !name.trim().is_empty() => {
             Ok(Write::Clear(name.trim().into()))
         }
-        (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete((*name).into())),
+        (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete(input::legacy_synonym(name)?)),
         (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset(id.trim().into())),
         (&Method::POST, ["sessions", "cleanup"]) => Ok(Write::Expired),
         (&Method::POST, ["synonyms"]) => input::synonyms(body).await,
@@ -255,7 +268,7 @@ impl Service {
         method: &Method,
         body: B,
     ) -> Result<Reply, Fault> {
-        let action = timeout(Duration::from_secs(10), change(path, method, body))
+        let mut action = timeout(Duration::from_secs(10), change(path, method, body))
             .await
             .map_err(|_| {
                 Fault::new(
@@ -264,10 +277,23 @@ impl Service {
                     "request body timed out",
                 )
             })??;
-        Ok(json_response(
-            StatusCode::OK,
-            &self.store.update(action).await?,
-        ))
+        let synonyms = matches!(action, Write::Upsert { .. });
+        if let Write::Upsert { canonical, aliases } = &mut action {
+            if aliases.iter().any(|alias| self.bot.has_topic(alias)) {
+                return Err(Fault::invalid());
+            }
+            if let Some(name) = self.bot.canonical_topic(canonical) {
+                *canonical = name.to_owned();
+            }
+        }
+        let result = self.store.update(action).await.map_err(|error| {
+            if synonyms && matches!(error, store::Error::InvalidData) {
+                Fault::invalid()
+            } else {
+                error.into()
+            }
+        })?;
+        Ok(json_response(StatusCode::OK, &result))
     }
 
     async fn route<B: Body<Data = Bytes> + Send>(
@@ -288,10 +314,7 @@ impl Service {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let path = segments.iter().map(AsRef::as_ref).collect::<Vec<&str>>();
-        if path
-            .iter()
-            .any(|s| s.is_empty() || s.chars().any(char::is_control))
-        {
+        if !valid_path(&parts.method, &path) {
             return Err(Fault::missing());
         }
         let read = match path.as_slice() {
@@ -305,7 +328,7 @@ impl Service {
                 self.api.public.authorize(&parts.headers, remote)?;
                 public_read(tail, &parts.headers)?
             }
-            ["admin", tail @ ..] => {
+            ["admin", tail @ ..] if self.api.local_h3 || parts.version != http::Version::HTTP_3 => {
                 self.api.admin.authorize(&parts.headers, remote)?;
                 if parts.method != Method::GET {
                     return self.mutate(tail, &parts.method, body).await;
@@ -321,4 +344,14 @@ impl Service {
         let answer = self.store.view(read).await?.ok_or(absent)?;
         Ok(json_response(StatusCode::OK, &answer))
     }
+}
+
+fn valid_path(method: &Method, path: &[&str]) -> bool {
+    if path.iter().any(|s| s.is_empty()) {
+        return false;
+    }
+    if *method == Method::DELETE && matches!(path, ["admin", "synonyms", _]) {
+        return true;
+    }
+    !path.iter().any(|s| s.chars().any(char::is_control))
 }

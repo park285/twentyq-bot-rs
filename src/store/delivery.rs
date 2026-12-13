@@ -152,6 +152,19 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
     Ok(Some(attempt))
 }
 
+pub(super) fn validate_pending(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+    let mut query = tx.prepare(include_str!("queries/check_replies.sql"))?;
+    let mut rows = query.query([])?;
+    while let Some(row) = rows.next()? {
+        let attempt = Attempt::load(row, now, now)?;
+        if attempt.generation().is_none() || (attempt.uncertain && attempt.first.is_none()) {
+            return Err(Error::InvalidData);
+        }
+        attempt.prepare()?;
+    }
+    Ok(())
+}
+
 pub struct Publisher {
     store: Arc<Store>,
     policy: DeliveryPolicy,

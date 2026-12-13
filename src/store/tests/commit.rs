@@ -60,6 +60,99 @@ fn start() -> Plan {
 }
 
 #[tokio::test]
+async fn stats_keep_legacy_rows_and_distinguish_colons() {
+    let (_temp, store) = setup().await;
+    store
+        .write(Priority::Normal, |tx, _| {
+            let sql = include_str!("../queries/start_stats.sql");
+            tx.execute(sql, ("a:b:c", "a:b", "c", NOW))?;
+            for (room, user) in [("a:b", "c"), ("a", "b:c")] {
+                tx.execute(sql, (statistics::player_id(room, user), room, user, NOW))?;
+            }
+            assert_eq!(
+                tx.query_one(
+                    "SELECT total_games_started FROM user_stats WHERE id='a:b:c'",
+                    [],
+                    |r| r.get::<_, i32>(0)
+                )?,
+                2
+            );
+            assert_eq!(
+                tx.query_one(
+                    "SELECT total_games_started FROM user_stats WHERE chat_id='a'",
+                    [],
+                    |r| r.get::<_, i32>(0)
+                )?,
+                1
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn contention_after_model_reservation_retries_only_the_prepared_settlement() {
+    let (_temp, store, game) = winning().await;
+    store.begin_model(&game.claim).await.unwrap();
+    let scope = game.turn.scope.id();
+    let (held, entered) = tokio::sync::oneshot::channel();
+    let (release, resume) = std::sync::mpsc::channel();
+    let holder = store.write(Priority::Normal, move |_, _| {
+        held.send(()).unwrap();
+        resume.recv_timeout(Duration::from_secs(5)).unwrap();
+        Ok(())
+    });
+    let settle = async {
+        entered.await.unwrap();
+        let writer = GameWriter::new(&store);
+        let policy = crate::store::FailurePolicy {
+            timeout: Duration::from_millis(200),
+            ..POLICY
+        };
+        let unlock = async {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            release.send(()).unwrap();
+        };
+        let (result, ()) = tokio::join!(writer.commit(game, limits(), policy), unlock);
+        std::assert_matches!(result, Ok(CommitOutcome::Applied));
+    };
+    let (result, ()) = tokio::join!(holder, settle);
+    result.unwrap();
+    assert_win(&store, scope).await;
+}
+
+#[tokio::test]
+async fn automatic_rollback_preserves_the_first_sqlite_failure() {
+    let (_temp, store) = setup().await;
+    let (claim, turn) = claim(&store, "rollback", "/스자 시작").await;
+    store.write(Priority::Normal, |tx,_| {
+        tx.execute_batch("CREATE TEMP TRIGGER abort_transaction BEFORE INSERT ON game_runtime_players BEGIN SELECT RAISE(ROLLBACK, 'fixture'); END;")?;
+        Ok(())
+    }).await.unwrap();
+    let result = GameWriter::new(&store)
+        .commit(
+            GameCommit {
+                claim,
+                turn,
+                round: None,
+                plan: start(),
+            },
+            limits(),
+            POLICY,
+        )
+        .await;
+    std::assert_matches!(result, Err(Error::Sql(error)) if error.sqlite_error().unwrap().extended_code.get() == sqlitedb::rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER);
+    assert!(
+        store
+            .round("roomthread:v1:cm9vbQ:MTAw".into(), "user".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
 async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
     let (_temp, store) = setup().await;
     let (job, turn) = claim(&store, "start", "/스자 시작").await;
@@ -400,4 +493,75 @@ async fn completing_a_game_cannot_overflow_imported_aliases_or_the_player_total(
             .await
             .unwrap();
     }
+}
+
+async fn seed_fenced_conflict(store: &Store) {
+    store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute(
+                "INSERT INTO user_stats(id,chat_id,user_id,total_games_started,total_games_completed,total_surrenders,total_questions_asked,total_hints_used,total_wrong_guesses,category_stats_json,created_at,updated_at)
+                 VALUES ('dup','room','other',1,0,0,0,0,0,'{}',1,1)",
+                [],
+            )?;
+            tx.execute(
+                "UPDATE iris_webhook_inbox SET lease_until = 1 WHERE status = 'processing' AND payload ->> 'messageId' = 'bad'",
+                [],
+            )?;
+            tx.execute_batch(
+                "CREATE TEMP TRIGGER clash_bad BEFORE INSERT ON game_runtime_players
+                 WHEN NEW.chat_id = 'roomthread:v1:cm9vbQ:MTAw'
+                 BEGIN
+                     INSERT INTO user_stats(id,chat_id,user_id,total_games_started,total_games_completed,total_surrenders,total_questions_asked,total_hints_used,total_wrong_guesses,category_stats_json,created_at,updated_at)
+                     VALUES ('dup','room','other',1,0,0,0,0,0,'{}',1,1);
+                 END;",
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_group_commit() {
+    let (_temp, store) = setup().await;
+    store
+        .clock
+        .millis
+        .store(NOW, std::sync::atomic::Ordering::Relaxed);
+    let writer = GameWriter::new(&store);
+    let (bad_claim, bad_turn) = claim_thread(&store, "bad", "/스자 시작", "100").await;
+    let (good_claim, good_turn) = claim_thread(&store, "good", "/스자 시작", "200").await;
+    seed_fenced_conflict(&store).await;
+    let bad = GameCommit {
+        claim: bad_claim,
+        turn: bad_turn,
+        round: None,
+        plan: start(),
+    };
+    let good = GameCommit {
+        claim: good_claim,
+        turn: good_turn,
+        round: None,
+        plan: start(),
+    };
+    let (left, right) = tokio::join!(
+        writer.commit(bad, limits(), POLICY),
+        writer.commit(good, limits(), POLICY),
+    );
+    assert!(matches!(left, Err(Error::Fenced)));
+    assert_eq!(right.unwrap(), CommitOutcome::Applied);
+    assert!(
+        store
+            .round("roomthread:v1:cm9vbQ:MjAw".into(), "user".into())
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        store
+            .round("roomthread:v1:cm9vbQ:MTAw".into(), "user".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
 }

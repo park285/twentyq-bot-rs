@@ -65,17 +65,18 @@ pub struct Exchange<'a> {
     pub answer: Scale,
 }
 
+pub(crate) fn literal_key(value: &str) -> String {
+    ComposingNormalizerBorrowed::new_nfkc()
+        .normalize(value)
+        .to_lowercase()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect()
+}
+
 fn exact_guess(guess: &str, target: &str) -> bool {
-    let literal = |value: &str| {
-        ComposingNormalizerBorrowed::new_nfkc()
-            .normalize(value)
-            .to_lowercase()
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<String>()
-    };
-    let target = literal(target);
-    let input = literal(guess);
+    let target = literal_key(target);
+    let input = literal_key(guess);
     let input = input.trim_end_matches(['?', '!']);
     !target.is_empty()
         && input.strip_prefix(&target).is_some_and(|ending| {
@@ -90,7 +91,7 @@ pub fn equality_key(text: &str) -> String {
     let normalized = ComposingNormalizerBorrowed::new_nfkc()
         .normalize(text)
         .to_lowercase();
-    let text = normalized.trim().trim_suffix('?').trim_end();
+    let text = normalized.trim().trim_end_matches('?').trim_end();
     let text = [
         "인가요",
         "입니까",
@@ -101,17 +102,11 @@ pub fn equality_key(text: &str) -> String {
         "거니",
         "거죠",
         "거지",
-        "야",
-        "니",
-        "죠",
-        "지",
     ]
     .into_iter()
     .find_map(|suffix| text.strip_suffix(suffix))
     .unwrap_or(text);
-    text.chars()
-        .filter(|c| !c.is_whitespace() && !c.is_ascii_punctuation())
-        .collect()
+    text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 #[cfg(test)]
@@ -120,16 +115,23 @@ mod tests {
 
     #[test]
     fn normalization_uses_compatibility_forms_and_one_ending() {
-        for text in [" 사과인가요? ", "사 과", "사.과", "사과거죠?", "사과예요？"]
-        {
+        for text in [" 사과인가요? ", "사 과", "사과거죠?", "사과예요？"] {
             assert_eq!(equality_key(text), "사과");
         }
         assert_eq!(equality_key("ＳＡＧＷＡ"), "sagwa");
+        for (left, right) in [("선택지", "선택"), ("C++", "C#"), ("1.5", "15")] {
+            assert_ne!(equality_key(left), equality_key(right));
+        }
         assert_eq!(equality_key("고양이야인가요"), "고양이야");
         assert_ne!(
             equality_key("먹을 수 있나요?"),
             equality_key("먹을 수 없나요?")
         );
+    }
+
+    #[test]
+    fn repeated_question_marks_collapse_to_the_same_key() {
+        assert_eq!(equality_key("동물인가요??"), equality_key("동물인가요?"));
     }
 
     #[test]

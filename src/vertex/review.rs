@@ -1,6 +1,5 @@
 use std::fmt::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::time::Duration;
 
 use crate::decisions::{GuessEvidence, PropertyEvidence, ReviewVotes, ReviewedGuess};
 use serde::Deserialize;
@@ -183,9 +182,14 @@ impl Vertex {
             return Err(Error::Config);
         }
         let mut request = self.request(system, input, schema);
-        request["generationConfig"]["maxOutputTokens"] = json!(1024);
+        let max_tokens = match self.backend.thinking() {
+            "HIGH" => 8192,
+            "MEDIUM" => 4096,
+            _ => 1024,
+        };
+        request["generationConfig"]["maxOutputTokens"] = json!(max_tokens);
         self.reviews.started.fetch_add(1, Relaxed);
-        let timeout = self.timeout.min(Duration::from_secs(12));
+        let timeout = self.timeout.min(super::REVIEW_TIMEOUT);
         let output = self.output(system, request, timeout).await?;
         if !output.is_object() {
             return Err(Error::InvalidOutput);

@@ -131,7 +131,10 @@ impl<'a> Driver<'a> {
 
     async fn reject(&mut self, name: &str, index: usize, target: &str) {
         let data = if self.checks.is_some() {
-            guess("REJECT", "other", "REJECT")
+            let mut value = guess("REJECT", "other", "REJECT");
+            value["answers"]["boundary"] =
+                answer("REJECT", 0.61, &["ACCEPT", "REJECT", "CLOSE", "other"]);
+            value
         } else {
             wrong_case(index)
         };
@@ -209,7 +212,8 @@ impl<'a> Driver<'a> {
             let text = self.receive(&id).await;
             assert!(text.contains("정답입니다!") && text.contains(target));
         } else {
-            self.surrender(game.players.len().min(3), target).await;
+            self.surrender((game.players.len() / 2 + 1).min(3), target)
+                .await;
         }
     }
 
@@ -350,6 +354,8 @@ fn wrong_case(index: usize) -> Value {
     let mut data = guess("REJECT", "REJECT", "REJECT");
     if index == 0 {
         data["answers"]["alias"] = answer("REJECT", 0.61, &["ACCEPT", "REJECT", "CLOSE", "other"]);
+        data["answers"]["boundary"] =
+            answer("REJECT", 0.62, &["ACCEPT", "REJECT", "CLOSE", "other"]);
     }
     data
 }
@@ -366,7 +372,7 @@ fn ambiguous_property(index: usize, selected: &str) -> Value {
             data
         }
         2 => property(if selected == "yes" { "no" } else { "yes" }, 0.48),
-        3 => property("other", 0.95),
+        3 => property("other", 0.55),
         _ => unreachable!(),
     }
 }
@@ -382,6 +388,7 @@ fn winning_case(adjudicate: bool) -> Value {
     } else {
         let mut data = guess("ACCEPT", "ACCEPT", "ACCEPT");
         data["answers"]["alias"] = answer("ACCEPT", 0.84, &options);
+        data["answers"]["boundary"] = answer("ACCEPT", 0.81, &options);
         data
     }
 }

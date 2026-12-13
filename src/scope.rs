@@ -99,6 +99,17 @@ impl Scope {
         } else {
             nonempty(id)?.to_owned()
         };
+        let decoded;
+        let thread = if thread.and_then(nonempty).is_none()
+            && let Some((_, encoded)) = id
+                .strip_prefix("roomthread:v1:")
+                .and_then(|s| s.split_once(':'))
+        {
+            decoded = String::from_utf8(Base64UrlUnpadded::decode_vec(encoded).ok()?).ok()?;
+            Some(decoded.as_str())
+        } else {
+            thread
+        };
         let scope = Self::new(&room, thread).ok()?;
         (scope.id() == id).then_some(scope)
     }

@@ -331,7 +331,15 @@ async fn play(game: &Game, checks: Option<&checks::Checks>) -> Calls {
     let probes = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let work = tokio::spawn(async move {
         service
-            .supervise(Listeners { server, probes }, None, cancel.cancelled())
+            .supervise(
+                Listeners {
+                    server,
+                    probes,
+                    health: None,
+                },
+                None,
+                cancel.cancelled(),
+            )
             .await
     });
     let client = WebhookClient {

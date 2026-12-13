@@ -64,7 +64,7 @@ pub(super) fn ballot(db: &Connection, id: &str, now: i64) -> Result<Option<Ballo
         .optional()?;
     raw.map(|data| {
         let vote: Ballot = jsonv::from_str(&data).map_err(|_| Error::InvalidData)?;
-        if !vote.valid() {
+        if !vote.valid_stored() {
             return Err(Error::InvalidData);
         }
         Ok(vote)
@@ -74,14 +74,14 @@ pub(super) fn ballot(db: &Connection, id: &str, now: i64) -> Result<Option<Ballo
 
 struct History {
     questions: Vec<QuestionRecord>,
-    hint: Option<Hint>,
+    hints: Vec<Hint>,
 }
 
 fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
     let mut stmt = db.prepare_cached(LOAD_HISTORY)?;
     let mut rows = stmt.query(params![id, now])?;
     let mut questions = Vec::new();
-    let mut hint = None;
+    let mut hints = Vec::new();
     while let Some(row) = rows.next()? {
         let raw: String = row.get(0)?;
         let item: HistoryItem = jsonv::from_str(&raw).map_err(|_| Error::InvalidData)?;
@@ -92,12 +92,10 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
                 chain: item.is_chain,
                 user: item.user_id,
             }),
-            -1 if hint.is_none() => {
-                hint = Some(Hint {
-                    text: item.answer,
-                    after: questions.len(),
-                });
-            }
+            -1 => hints.push(Hint {
+                text: item.answer,
+                after: questions.len(),
+            }),
             _ => return Err(Error::InvalidData),
         }
     }
@@ -105,10 +103,10 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
         .query_row(LOAD_HINT_COUNT, params![id, now], |row| row.get(0))
         .optional()?
         .unwrap_or(0);
-    if count != u32::from(hint.is_some()) {
+    if u32::try_from(hints.len()).map_err(|_| Error::InvalidData)? != count {
         return Err(Error::InvalidData);
     }
-    Ok(History { questions, hint })
+    Ok(History { questions, hints })
 }
 
 pub(super) fn players(
@@ -120,6 +118,38 @@ pub(super) fn players(
         .prepare_cached(LOAD_PLAYERS)?
         .query_map(params![id, now], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?)
+}
+
+fn attach_aliases(db: &Connection, topic: &mut Topic) -> Result<(), Error> {
+    let target_key = crate::game::literal_key(&topic.name);
+    let mut query = db.prepare_cached(include_str!("queries/load_aliases.sql"))?;
+    let rows = query.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (alias, canonical) = row?;
+        if crate::game::literal_key(&canonical) != target_key {
+            continue;
+        }
+        let alias_key = crate::game::literal_key(&alias);
+        let value = serde_json::Value::String(alias);
+        let Some(list) = topic
+            .details
+            .entry("aliases")
+            .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+            .as_array_mut()
+        else {
+            continue;
+        };
+        if !list
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .any(|existing| crate::game::literal_key(existing) == alias_key)
+        {
+            list.push(value);
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn load(
@@ -137,7 +167,9 @@ pub(super) fn load(
         return Ok(None);
     };
     let secret: Secret = jsonv::from_str(&raw).map_err(|_| Error::InvalidData)?;
-    let History { questions, hint } = history(db, id, now)?;
+    let mut topic = secret.topic()?;
+    attach_aliases(db, &mut topic)?;
+    let History { questions, hints } = history(db, id, now)?;
     let wrong = db
         .prepare_cached(LOAD_WRONG)?
         .query_map(params![id, now], |r| r.get(0))?
@@ -147,11 +179,11 @@ pub(super) fn load(
         .optional()?
         .unwrap_or(0);
     Ok(Some(Round {
-        topic: secret.topic()?,
+        topic,
         created_at,
         expires_at,
         questions,
-        hint,
+        hints,
         wrong,
         players: players(db, id, now)?,
         ballot: ballot(db, id, now)?,

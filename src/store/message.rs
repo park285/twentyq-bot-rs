@@ -20,14 +20,17 @@ impl Claim {
     fn pending_turn(scope_id: &str, item: &Pending) -> Result<Turn, Error> {
         let scope = Scope::from_pending(scope_id, &item.room_id, item.thread_id.as_deref())
             .ok_or(Error::Identity)?;
-        let (content, lane) = match item.batch_questions.split_first() {
+        let (content, lane, chain_rest) = match item.batch_questions.split_first() {
             Some((first, rest)) if item.is_chain_batch => (
                 first.clone(),
                 Lane::Chain {
                     more: !rest.is_empty(),
+                    condition: item.chain_condition,
+                    step: item.chain_step,
                 },
+                rest.to_vec(),
             ),
-            None if !item.is_chain_batch => (item.content.clone(), Lane::Queued),
+            None if !item.is_chain_batch => (item.content.clone(), Lane::Queued, Vec::new()),
             _ => return Err(Error::InvalidData),
         };
         Ok(Turn {
@@ -37,6 +40,7 @@ impl Claim {
             sender: item.sender.clone(),
             content,
             lane,
+            chain_rest,
         })
     }
     pub(crate) fn decode(&self, prefix: &str) -> Result<Incoming, Error> {
@@ -71,12 +75,17 @@ impl Claim {
                     sender: message.sender,
                     content: message.msg,
                     lane: Lane::Direct,
+                    chain_rest: Vec::new(),
                 }
             }
             Source::Pending { scope_id, item } => Self::pending_turn(scope_id, item)?,
+            Source::InvalidPending => return Err(Error::InvalidData),
         };
         if turn.lane == Lane::Queued
-            && matches!(turn.command(prefix), Some(Command::Admin(Admin::ClearAll)))
+            && matches!(
+                turn.command(prefix),
+                None | Some(Command::Admin(Admin::ClearAll | Admin::ForceEnd))
+            )
         {
             return Err(Error::Identity);
         }

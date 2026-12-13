@@ -73,13 +73,41 @@ impl Store {
             store: Arc::clone(self),
             prefix: prefix.trim().into(),
             nonces: Batch::new(self, Priority::High),
-            messages: Batch::new(self, Priority::Normal),
+            messages: Batch::new(self, Priority::High),
         };
         Ok(Handler::builder(inbox.clone(), inbox)
             .token(key.expose().to_owned())
-            .nonce_timeout(NONCE_TIMEOUT)
-            .admit_timeout(ADMISSION_TIMEOUT)
+            .without_nonce_timeout()
+            .without_admit_timeout()
             .build()?)
+    }
+}
+
+struct AdmissionGuard<'a> {
+    totals: &'a workercontract::Counters,
+    recorded: bool,
+}
+
+impl<'a> AdmissionGuard<'a> {
+    const fn new(totals: &'a workercontract::Counters) -> Self {
+        Self {
+            totals,
+            recorded: false,
+        }
+    }
+
+    fn record(&mut self, result: AdmissionResult) {
+        self.totals.record_admission(result);
+        self.recorded = true;
+    }
+}
+
+impl Drop for AdmissionGuard<'_> {
+    fn drop(&mut self) {
+        if !self.recorded {
+            self.totals
+                .record_admission(AdmissionResult::OutcomeUnknown);
+        }
     }
 }
 
@@ -98,6 +126,7 @@ impl MessageAdmitter for Inbox {
         let message_id = token(id);
         let ordering_key = token(&scope.id());
         let payload = std::str::from_utf8(body)?.to_owned();
+        let mut guard = AdmissionGuard::new(&self.store.activity.inbox.totals);
         let result = self
             .messages
             .insert(
@@ -116,18 +145,12 @@ impl MessageAdmitter for Inbox {
                     Admission::AlreadyAdmitted
                 }
             });
-        self.store
-            .activity
-            .inbox
-            .totals
-            .record_admission(match &result {
-                Ok(Admission::Accepted) => AdmissionResult::Accepted,
-                Ok(Admission::AlreadyAdmitted) => AdmissionResult::Duplicate,
-                Err(error) if matches!(error.as_ref(), Error::CommitUnknown(_)) => {
-                    AdmissionResult::OutcomeUnknown
-                }
-                _ => AdmissionResult::Failed,
-            });
+        guard.record(match &result {
+            Ok(Admission::Accepted) => AdmissionResult::Accepted,
+            Ok(Admission::AlreadyAdmitted) => AdmissionResult::Duplicate,
+            Err(error) if error.commit_unknown() => AdmissionResult::OutcomeUnknown,
+            _ => AdmissionResult::Failed,
+        });
         Ok(result?)
     }
 }

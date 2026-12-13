@@ -62,6 +62,21 @@ impl Catalog {
         Ok(Self(topics))
     }
 
+    pub(crate) fn canonical_name(&self, name: &str) -> Option<&str> {
+        let target = crate::game::literal_key(name);
+        if target.is_empty() {
+            return None;
+        }
+        self.0
+            .iter()
+            .find(|topic| crate::game::literal_key(&topic.name) == target)
+            .map(|topic| topic.name.as_str())
+    }
+
+    pub(crate) fn has_name(&self, name: &str) -> bool {
+        self.canonical_name(name).is_some()
+    }
+
     pub fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
         let banned = excluded
             .iter()

@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use super::{Exchange, Scale, Topic, Verdict, equality_key};
-use crate::decisions::{Panel, ReviewedGuess};
+use crate::decisions::{PrimaryGuess, ReviewedGuess};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,17 +16,24 @@ pub struct Ballot {
 
 impl Ballot {
     pub(crate) fn required(&self) -> usize {
-        self.eligible_players.len().clamp(1, 3)
+        (self.eligible_players.len() / 2 + 1).min(3)
     }
 
-    pub(crate) fn valid(&self) -> bool {
+    fn valid_members(&self) -> bool {
         let mut members = std::collections::HashSet::new();
         self.eligible_players
             .iter()
             .all(|u| !u.is_empty() && members.insert(u))
             && self.approvals.contains(&self.initiator)
             && self.approvals.iter().all(|u| members.remove(u))
-            && self.approvals.len() < self.required()
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        self.valid_members() && self.approvals.len() < self.required()
+    }
+
+    pub(crate) fn valid_stored(&self) -> bool {
+        self.valid_members() && self.approvals.len() < self.eligible_players.len().clamp(1, 3)
     }
 }
 
@@ -57,7 +64,7 @@ pub struct Round {
     pub created_at: i64,
     pub expires_at: i64,
     pub questions: Vec<QuestionRecord>,
-    pub hint: Option<Hint>,
+    pub hints: Vec<Hint>,
     pub wrong: Vec<String>,
     pub players: BTreeMap<String, String>,
     pub ballot: Option<Ballot>,
@@ -78,7 +85,19 @@ impl Round {
         match question {
             Question::Guess(_) if self.guess_wait > 0 => Next::RateLimited(self.guess_wait),
             Question::Guess(guess) => {
-                if super::exact_guess(guess, &self.topic.name) {
+                if super::exact_guess(guess, &self.topic.name)
+                    || self
+                        .topic
+                        .details
+                        .get("aliases")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|aliases| {
+                            aliases
+                                .iter()
+                                .filter_map(serde_json::Value::as_str)
+                                .any(|alias| super::exact_guess(guess, alias))
+                        })
+                {
                     Next::Exact(guess)
                 } else {
                     Next::Verify(guess)
@@ -109,20 +128,35 @@ impl Round {
             .collect()
     }
 
+    fn eligible(&self, ballot: &Ballot) -> Vec<String> {
+        ballot
+            .eligible_players
+            .iter()
+            .chain(self.players.keys())
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
     pub(crate) fn propose(&self, user: &str, now: i64) -> VoteResult {
-        let mut players: Vec<_> = self.players.keys().cloned().collect();
-        if !self.players.contains_key(user) {
-            players.push(user.to_owned());
-        }
-        if players.len() == 1 {
-            return VoteResult::Finish;
+        if !self.players.is_empty() && !self.players.contains_key(user) {
+            return VoteResult::Ineligible;
         }
         if let Some(ballot) = &self.ballot {
-            return VoteResult::Refresh(ballot.clone());
+            let mut current = ballot.clone();
+            current.eligible_players = self.eligible(ballot);
+            if current.approvals.len() >= current.required() {
+                return VoteResult::Finish;
+            }
+            return VoteResult::Refresh(current);
+        }
+        if self.players.len() <= 1 {
+            return VoteResult::Finish;
         }
         VoteResult::Open(Ballot {
             initiator: user.to_owned(),
-            eligible_players: players,
+            eligible_players: self.players.keys().cloned().collect(),
             approvals: vec![user.to_owned()],
             created_at: now,
         })
@@ -132,16 +166,18 @@ impl Round {
         let Some(vote) = &self.ballot else {
             return VoteResult::Missing;
         };
-        if !vote.eligible_players.iter().any(|v| v == user) {
+        let eligible_players = self.eligible(vote);
+        if !eligible_players.iter().any(|v| v == user) {
             return VoteResult::Ineligible;
         }
         if vote.approvals.iter().any(|v| v == user) {
             return VoteResult::AlreadyVoted;
         }
-        if vote.approvals.len() + 1 >= vote.required() {
+        let mut next = vote.clone();
+        next.eligible_players = eligible_players;
+        if next.approvals.len() + 1 >= next.required() {
             return VoteResult::Finish;
         }
-        let mut next = vote.clone();
         next.approvals.push(user.to_owned());
         VoteResult::Progress(next)
     }
@@ -149,7 +185,7 @@ impl Round {
 
 pub enum Guess {
     Exact,
-    Judged(Panel),
+    Judged(PrimaryGuess),
     Reviewed(ReviewedGuess),
 }
 
@@ -157,7 +193,7 @@ impl Guess {
     pub(crate) fn verdict(&self) -> Verdict {
         match self {
             Self::Exact => Verdict::Accept,
-            Self::Judged(panel) => panel.verdict(),
+            Self::Judged(primary) => primary.verdict(),
             Self::Reviewed(review) => review.result,
         }
     }
@@ -171,12 +207,13 @@ pub enum Change {
     Guess { text: String, result: Guess },
     Ballot(Ballot),
     Surrender,
+    ForceEnd,
     Clear,
 }
 
 impl Change {
     pub(crate) fn completed(&self) -> bool {
-        matches!(self, Self::Surrender | Self::Clear)
+        matches!(self, Self::Surrender | Self::ForceEnd | Self::Clear)
             || matches!(self, Self::Guess { result, .. } if result.verdict() == Verdict::Accept)
     }
 }

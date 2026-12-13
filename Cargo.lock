@@ -953,9 +953,9 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "iris-client-rs"
-version = "0.3.3"
+version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30ea9ef103e1c308e1719cba4a60ddce756ad1963ef928c481fe5b3b19ee8145"
+checksum = "328309d7b3dfdffc0cdccebd9e3d3688359f20ac4e90f611ca93fbe9c688567b"
 dependencies = [
  "aws-lc-rs",
  "base64ct",
@@ -989,9 +989,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-h3"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e6c1acf045bdb9305c68573a2dc16cc3e910b29b235208e53f94ca738e09eae"
+checksum = "612abd195e0f559b8d86dd406d5e3e42b10cc600e881438c7b6a1ad2ff7f5866"
 dependencies = [
  "bytes",
  "h3",
@@ -1007,6 +1007,7 @@ dependencies = [
  "tokio",
  "tracing",
  "x509-parser",
+ "zeroize",
 ]
 
 [[package]]
@@ -1034,9 +1035,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-sqlitedb"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b7877aff69a3c7d5e29259f97abb593b4dae785717622a49aeb5ef26758ee85"
+checksum = "4815e263caa07c0e0cef4f995fe7896c508ba037064052b2e8a049f68d3f3cb5"
 dependencies = [
  "aws-lc-rs",
  "rusqlite",

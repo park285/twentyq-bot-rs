@@ -97,27 +97,61 @@ fn question(index: usize, item: &QuestionRecord) -> String {
     )
 }
 
+const MAX_WRONG_SHOWN: usize = 10;
+const MAX_WRONG_CHARS: usize = 30;
+
+fn format_wrong_guesses(wrong: &[String]) -> String {
+    let start = wrong.len().saturating_sub(MAX_WRONG_SHOWN);
+    let mut rendered = wrong[start..]
+        .iter()
+        .map(|item| {
+            let mut chars = item.chars();
+            let prefix: String = chars.by_ref().take(MAX_WRONG_CHARS).collect();
+            if chars.next().is_some() {
+                format!("{prefix}…")
+            } else {
+                prefix
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    if start > 0 {
+        write!(rendered, " 외 {start}개").expect("String writes are infallible");
+    }
+    rendered
+}
+
 impl Round {
     fn wrong_line(&self) -> Option<String> {
         (!self.wrong.is_empty()).then(|| {
             render(
                 "status.wrong_guesses",
-                &[("guesses", &self.wrong.join(", "))],
+                &[("guesses", &format_wrong_guesses(&self.wrong))],
             )
         })
     }
 
-    fn hint_line(&self) -> Option<String> {
-        self.hint.as_ref().map(|hint| {
-            render(
-                "status.hint_line",
-                &[("number", "1"), ("content", &hint.text)],
-            )
+    fn hint_lines(&self) -> Option<String> {
+        (!self.hints.is_empty()).then(|| {
+            self.hints
+                .iter()
+                .enumerate()
+                .map(|(index, hint)| {
+                    render(
+                        "status.hint_line",
+                        &[
+                            ("number", &(index + 1).to_string()),
+                            ("content", &hint.text),
+                        ],
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
         })
     }
 
     pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Vec<Reply> {
-        let remaining = if self.hint.is_some() { "0" } else { "1" };
+        let remaining = if self.hints.is_empty() { "1" } else { "0" };
         let mut lines = vec![render(
             "status.header_with_category",
             &[
@@ -133,10 +167,10 @@ impl Round {
                 .map(|(index, item)| question(index, item)),
         );
         let mut replies = vec![Reply::Text(lines.join("\n"))];
-        if let Some(hint) = &self.hint {
+        if let Some(hint) = self.hints.last() {
             let count = self.questions.len() + usize::from(pending.is_some()) - hint.after;
             if (pending.is_none() || (count > 0 && count.is_multiple_of(5)))
-                && let Some(text) = self.hint_line()
+                && let Some(text) = self.hint_lines()
             {
                 replies.push(Reply::Text(text));
             }
@@ -153,7 +187,7 @@ impl Round {
             "start.resume_header",
             &[("categoryLine", &category)],
         )];
-        if let Some(hint) = self.hint_line() {
+        if let Some(hint) = self.hint_lines() {
             parts.push(format!("{}\n{hint}", fixed("start.resume_hint_header")));
         }
         parts.extend(self.wrong_line());
@@ -179,28 +213,39 @@ impl Round {
         } else {
             render(
                 "answer.wrong_guess_section",
-                &[("wrongGuesses", &self.wrong.join(", "))],
+                &[("wrongGuesses", &format_wrong_guesses(&self.wrong))],
             )
         };
-        let hints = self.hint.as_ref().map_or_else(
-            || fixed("answer.hint_section_none"),
-            |hint| {
-                let item = render(
-                    "answer.hint_item",
-                    &[("question", "힌트 #1"), ("answer", &hint.text)],
-                );
-                render(
-                    "answer.hint_section_used",
-                    &[("hintCount", "1"), ("hintList", &item)],
-                )
-            },
-        );
+        let hint_count = self.hints.len().to_string();
+        let hints = if self.hints.is_empty() {
+            fixed("answer.hint_section_none")
+        } else {
+            let list = self
+                .hints
+                .iter()
+                .enumerate()
+                .map(|(index, hint)| {
+                    render(
+                        "answer.hint_item",
+                        &[
+                            ("question", &format!("힌트 #{}", index + 1)),
+                            ("answer", &hint.text),
+                        ],
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            render(
+                "answer.hint_section_used",
+                &[("hintCount", &hint_count), ("hintList", &list)],
+            )
+        };
         render(
             "answer.success",
             &[
                 ("target", &self.topic.name),
                 ("questionCount", &self.questions.len().to_string()),
-                ("hintCount", if self.hint.is_some() { "1" } else { "0" }),
+                ("hintCount", &hint_count),
                 ("maxHints", "1"),
                 ("wrongGuessBlock", &wrong),
                 ("hintBlock", &hints),
@@ -209,14 +254,30 @@ impl Round {
     }
 
     pub(crate) fn surrender(&self) -> String {
-        let hints = self.hint.as_ref().map_or_else(String::new, |hint| {
-            let header = render("surrender.hint_block_header", &[("hintCount", "1")]);
-            let line = render(
-                "surrender.hint_item",
-                &[("hintNumber", "1"), ("content", &hint.text)],
+        let hints = if self.hints.is_empty() {
+            String::new()
+        } else {
+            let header = render(
+                "surrender.hint_block_header",
+                &[("hintCount", &self.hints.len().to_string())],
             );
-            format!("{header}{line}")
-        });
+            let lines = self
+                .hints
+                .iter()
+                .enumerate()
+                .map(|(index, hint)| {
+                    render(
+                        "surrender.hint_item",
+                        &[
+                            ("hintNumber", &(index + 1).to_string()),
+                            ("content", &hint.text),
+                        ],
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            format!("{header}{lines}")
+        };
         let category = render(
             "surrender.category_line",
             &[("category", self.topic.category.label())],
@@ -253,5 +314,47 @@ mod tests {
         };
         assert!(text.contains("/20q 시작"));
         assert!(!text.contains("/스자"));
+    }
+
+    #[test]
+    fn wrong_guesses_rendering_is_bounded_even_for_many_long_entries() {
+        let guesses: Vec<String> = (0..50)
+            .map(|i| format!("{i:02}{}", "가".repeat(248)))
+            .collect();
+        let rendered = format_wrong_guesses(&guesses);
+        assert!(rendered.ends_with(" 외 40개"));
+        assert!(rendered.contains("49"));
+        assert!(!rendered.contains("00가"));
+        assert!(rendered.chars().count() < 400);
+    }
+
+    #[test]
+    fn surrender_joins_multiple_hints_with_newlines() {
+        let round = Round {
+            topic: crate::game::Topic {
+                name: "고양이".into(),
+                category: crate::category::Category::Organism,
+                details: serde_json::Map::new(),
+            },
+            created_at: 0,
+            expires_at: 1,
+            questions: Vec::new(),
+            hints: vec![
+                crate::game::round::Hint {
+                    text: "첫째".into(),
+                    after: 0,
+                },
+                crate::game::round::Hint {
+                    text: "둘째".into(),
+                    after: 0,
+                },
+            ],
+            wrong: Vec::new(),
+            players: std::collections::BTreeMap::new(),
+            ballot: None,
+            guess_wait: 0,
+        };
+        let text = round.surrender();
+        assert!(text.contains("힌트 #1: 첫째\n  힌트 #2: 둘째"));
     }
 }

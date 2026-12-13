@@ -36,6 +36,8 @@ fn batch(user: &str, message_id: &str) -> Pending {
         sender: None,
         is_chain_batch: true,
         batch_questions: vec!["생물인가요".into(), "정답 고양이".into()],
+        chain_condition: crate::command::Condition::Always,
+        chain_step: 0,
     }
 }
 
@@ -111,7 +113,7 @@ async fn continuation_holds_fifo_and_resets_only_the_next_question_budget() {
         settle(&store, old, Settlement::Complete).await,
         Err(Error::Fenced)
     ));
-    settle(&store, reclaimed, Settlement::Continue(limits(2).ttl))
+    settle(&store, reclaimed, Settlement::Continue)
         .await
         .unwrap();
     assert_eq!(submit(&store, "b", "third", 2).await, Admission::Full);
@@ -139,11 +141,7 @@ async fn running_work_survives_ttl_but_an_expired_continuation_does_not() {
     at(&store, 300_000);
     let second = store.claim_pending("room", LEASE).await.unwrap().unwrap();
     assert_eq!(second.attempts(), 2);
-    settle(&store, second, Settlement::Continue(Duration::from_secs(1)))
-        .await
-        .unwrap();
-    assert_eq!(submit(&store, "a", "new", 5).await, Admission::Duplicate);
-    at(&store, 301_000);
+    settle(&store, second, Settlement::Continue).await.unwrap();
     assert_eq!(
         store.due_scopes("", 32).await.unwrap(),
         Vec::<String>::new()
@@ -229,9 +227,7 @@ async fn depth_counts_ready_heads_and_continuations_instead_of_blocked_followups
     submit(&store, "a", "second", 2).await;
     store.sample(Duration::from_secs(3)).await;
     assert_eq!(store.activity.pending.depth(), Some(0));
-    settle(&store, job, Settlement::Continue(limits(2).ttl))
-        .await
-        .unwrap();
+    settle(&store, job, Settlement::Continue).await.unwrap();
     store.sample(Duration::from_secs(3)).await;
     assert_eq!(store.activity.pending.depth(), Some(1));
 }

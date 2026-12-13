@@ -131,8 +131,28 @@ impl Workers {
     }
 
     pub fn validate_llm(&self, timeout: Duration) -> Result<(), Error> {
+        self.validate_model_budget(timeout, false)
+    }
+
+    pub(crate) fn validate_model_budget(
+        &self,
+        timeout: Duration,
+        review: bool,
+    ) -> Result<(), Error> {
+        let review_time = if review {
+            crate::vertex::REVIEW_TIMEOUT
+        } else {
+            Duration::ZERO
+        };
         if timeout < Duration::from_secs(60)
-            || timeout > self.inbox.budget.attempt.min(self.pending.budget.attempt)
+            || [self.inbox.budget, self.pending.budget]
+                .into_iter()
+                .any(|budget| {
+                    timeout
+                        .saturating_add(review_time)
+                        .saturating_add(budget.settlement.saturating_mul(2))
+                        > budget.attempt
+                })
         {
             return Err(Error::Settings);
         }
@@ -240,7 +260,11 @@ impl PendingSettings {
             retry_max: self.retry_max_ms.0,
             max_attempts: self.max_attempts,
         };
-        if budget.attempt.saturating_add(budget.settlement) > budget.lease {
+        if budget
+            .attempt
+            .saturating_add(budget.settlement.saturating_mul(2))
+            > budget.lease
+        {
             return Err(Error::Settings);
         }
         budget.validate().map_err(|_| Error::Settings)?;
@@ -302,7 +326,7 @@ mod tests {
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
         assert_eq!(workers.inbox.count.get(), 16);
-        assert_eq!(workers.inbox.budget.attempt, Duration::from_secs(75));
+        assert_eq!(workers.inbox.budget.attempt, Duration::from_secs(85));
         assert_eq!(workers.inbox.budget.lease, Duration::from_secs(30));
         assert_queue_lifetimes(&workers);
     }
@@ -327,6 +351,14 @@ mod tests {
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
         workers.validate_llm(Duration::from_secs(60)).unwrap();
+        workers
+            .validate_model_budget(Duration::from_secs(60), true)
+            .unwrap();
+        assert!(
+            workers
+                .validate_model_budget(Duration::from_secs(64), true)
+                .is_err()
+        );
         assert!(workers.validate_llm(Duration::from_secs(59)).is_err());
         assert!(workers.validate_llm(Duration::from_secs(76)).is_err());
     }
@@ -352,10 +384,6 @@ mod tests {
                 json!("unexpected"),
             ),
             (
-                "/workers/pending_queue/settings/claim_lease_ms",
-                json!(79_999),
-            ),
-            (
                 "/workers/pending_queue/settings/recovery_poll_ms",
                 json!(-1),
             ),
@@ -375,6 +403,25 @@ mod tests {
             (
                 "/workers/reply_outbox/settings/finish_timeout_ms",
                 json!(15_001),
+            ),
+        ] {
+            let mut value = source.clone();
+            *value.pointer_mut(path).unwrap() = wrong;
+            assert!(parse(&value).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn invalid_settlement_and_lease_headroom_are_rejected() {
+        let source: Value = serde_json::from_str(&std::fs::read_to_string(FILE).unwrap()).unwrap();
+        for (path, wrong) in [
+            (
+                "/workers/webhook_inbox/settings/settle_timeout_ms",
+                json!(10_000),
+            ),
+            (
+                "/workers/pending_queue/settings/claim_lease_ms",
+                json!(94_999),
             ),
         ] {
             let mut value = source.clone();

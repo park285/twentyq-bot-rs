@@ -76,10 +76,31 @@ async fn admin(service: &Arc<Service>, path: &str) -> Value {
 }
 
 #[tokio::test]
+async fn external_h3_cannot_read_admin_sessions_even_with_a_valid_key() {
+    let (_dir, mut service) = setup().await;
+    let env = Env::from_pairs([("TWENTYQ_API_KEY", API), ("ADMIN_API_KEY", ADMIN)]);
+    Arc::get_mut(&mut service).unwrap().api = super::super::api::Api::load(&env, false).unwrap();
+    for (version, expected) in [
+        (http::Version::HTTP_3, StatusCode::NOT_FOUND),
+        (http::Version::HTTP_11, StatusCode::OK),
+    ] {
+        let request = Request::get("/admin/sessions")
+            .version(version)
+            .header("x-api-key", ADMIN)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+        let response = Arc::clone(&service)
+            .api(request, "127.0.0.1".parse().unwrap())
+            .await;
+        assert_eq!(response.status(), expected);
+    }
+}
+
+#[tokio::test]
 async fn public_reads_are_scoped_to_the_principal_and_never_register_spectators() {
     let (_dir, service) = setup().await;
     let route = "/api/twentyq/riddles";
-    for value in ["", "data:unknown", "..", "x/y", "x;y", &"x".repeat(129)] {
+    for value in ["", "data:unknown", "..", "x/y", "x;y", &"x".repeat(1025)] {
         let response = request(&service, "GET", route, API)
             .send("", &[("x-session-id", value)], 400)
             .await;
@@ -220,6 +241,8 @@ async fn authenticated_changes_validate_the_whole_payload_before_any_write() {
     for (body, status) in [
         ("", 400),
         (r#"{"canonical":"고양이","aliases":["전부취소"," "]}"#, 400),
+        (r#"{"canonical":"고양이","aliases":["고양이"]}"#, 400),
+        (r#"{"canonical":"고양이","aliases":["가\n나"]}"#, 400),
         (
             r#"{"canonical":"고양이","canonical":"감","aliases":["전부취소"]}"#,
             400,
@@ -322,7 +345,7 @@ async fn active_scope_is_fenced_from_admin_cleanup_and_can_be_cleared_after_sett
     service.store.begin_model(&job).await.unwrap();
     let path = "/admin/sessions/room";
     request(&service, "DELETE", path, ADMIN)
-        .send("", &[], 500)
+        .send("", &[], 409)
         .await;
     assert_eq!(admin(&service, path).await["target"], "고양이");
     service
@@ -391,4 +414,119 @@ async fn scoped_api_identifiers_resolve_to_room_wide_statistics() {
     )
     .await;
     assert_eq!(response["games"][0]["sessionId"], "game-100");
+}
+
+#[tokio::test]
+async fn synonym_integrity_uses_literal_keys_and_allows_deleting_legacy_rows() {
+    let (_dir, service) = setup().await;
+    for body in [
+        r#"{"canonical":"배","aliases":["사 과"]}"#,
+        r#"{"canonical":"고양이","aliases":["고 양 이"]}"#,
+        r#"{"canonical":"고양이","aliases":["Cat","c a t"]}"#,
+        r#"{"canonical":"고양이","aliases":["냥 이"]}"#,
+        r#"{"canonical":"냥 이","aliases":["새별칭"]}"#,
+    ] {
+        request(&service, "POST", "/admin/synonyms", ADMIN)
+            .send(body, &[], 400)
+            .await;
+    }
+    request(&service, "POST", "/admin/synonyms", ADMIN)
+        .send(r#"{"canonical":"고 양 이","aliases":["야옹"]}"#, &[], 200)
+        .await;
+    let listed = admin(
+        &service,
+        "/admin/synonyms?q=%EA%B3%A0%EC%96%91%EC%9D%B4&limit=1&offset=0",
+    )
+    .await;
+    assert_eq!(listed["synonyms"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["synonyms"][0]["canonical"], "고양이");
+    let round = service
+        .store
+        .round("room".into(), "u1".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let aliases = round.topic.details["aliases"].as_array().unwrap();
+    assert!(aliases.iter().any(|v| v == "야옹"));
+}
+
+#[tokio::test]
+async fn synonym_delete_is_exact_and_idempotent_for_legacy_rows() {
+    let (_dir, service) = setup().await;
+    service
+        .store
+        .test_execute("INSERT INTO game_synonyms(game,alias,canonical,updated_at) VALUES ('twentyq',' 냥이 ','고양이',1)")
+        .await;
+    let deleted = request(
+        &service,
+        "DELETE",
+        "/admin/synonyms/%20%EB%83%A5%EC%9D%B4%20",
+        ADMIN,
+    )
+    .send("", &[], 200)
+    .await;
+    assert_eq!(deleted["deleted"], 1);
+    let retry = request(
+        &service,
+        "DELETE",
+        "/admin/synonyms/%20%EB%83%A5%EC%9D%B4%20",
+        ADMIN,
+    )
+    .send("", &[], 200)
+    .await;
+    assert_eq!(retry["deleted"], 0);
+    let kept = admin(&service, "/admin/synonyms?q=%EB%83%A5%EC%9D%B4").await;
+    assert!(
+        kept["synonyms"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["alias"] == "냥이")
+    );
+}
+
+#[tokio::test]
+async fn category_stats_merge_legacy_korean_and_english_keys() {
+    let (_dir, service) = setup().await;
+    service
+        .store
+        .test_execute(
+            "INSERT INTO game_sessions(session_id,chat_id,category,target,result,participant_count,question_count,hint_count,completed_at,created_at)
+             VALUES ('legacy-kr','room','음식','사과','CORRECT',1,2,0,1794399133012,1794399133012),
+                    ('legacy-obj','room','일상 사물','의자','CORRECT',1,2,0,1794399133013,1794399133013),
+                    ('legacy-idiom','room','속담·사자성어','일석이조','SURRENDER',1,2,0,1794399133014,1794399133014),
+                    ('legacy-idiom2','room','idiom/proverb','금상첨화','CORRECT',1,2,0,1794399133015,1794399133015)",
+        )
+        .await;
+    let categories = admin(&service, "/admin/stats/categories").await;
+    let list = categories["categories"].as_array().unwrap();
+    assert_eq!(list.len(), 3);
+    assert!(
+        list.iter()
+            .any(|c| c["category"] == "food" && c["totalGames"] == 2)
+    );
+    assert!(
+        list.iter()
+            .any(|c| c["category"] == "object" && c["totalGames"] == 1)
+    );
+    assert!(
+        list.iter()
+            .any(|c| c["category"] == "idiom_proverb" && c["totalGames"] == 2)
+    );
+    assert_eq!(
+        "일상 사물".parse::<crate::category::Category>().unwrap(),
+        crate::category::Category::Object
+    );
+    assert_eq!(
+        "속담·사자성어"
+            .parse::<crate::category::Category>()
+            .unwrap(),
+        crate::category::Category::IdiomProverb
+    );
+    assert_eq!(
+        "idiom/proverb"
+            .parse::<crate::category::Category>()
+            .unwrap(),
+        crate::category::Category::IdiomProverb
+    );
 }

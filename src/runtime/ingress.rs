@@ -18,6 +18,7 @@ use super::{Error, Service};
 pub(super) enum Plane {
     Main,
     Metrics,
+    Health,
 }
 
 pub(super) type Reply = Response<Full<Bytes>>;
@@ -35,7 +36,11 @@ pub(super) fn response(status: StatusCode, text: &'static str) -> Reply {
 }
 
 impl Service {
-    pub(super) async fn request(self: Arc<Self>, request: Request<iris_h3::RequestBody>) -> Reply {
+    pub(super) async fn request(
+        self: Arc<Self>,
+        mut request: Request<iris_h3::RequestBody>,
+    ) -> Reply {
+        *request.version_mut() = http::Version::HTTP_3;
         match request.uri().path() {
             "/webhook/iris" if request.method() == Method::POST => {
                 let status = self.webhook.handle(request).await;
@@ -99,7 +104,20 @@ impl Service {
                 }
             }
         }
-        serving.shutdown().await;
+        self.drain_connections(serving).await
+    }
+
+    async fn drain_connections(&self, mut serving: JoinSet<()>) -> Result<(), Error> {
+        let drain = async {
+            while let Some(done) = serving.join_next().await {
+                done.map_err(|_| Error::Task)?;
+            }
+            Ok::<(), Error>(())
+        };
+        match timeout(self.workers.grace, drain).await {
+            Ok(result) => result?,
+            Err(_) => serving.shutdown().await,
+        }
         Ok(())
     }
     async fn http_connection(
@@ -118,6 +136,7 @@ impl Service {
                         _ => state.api(request, remote).await,
                     },
                     Plane::Metrics => state.diagnostics(&request),
+                    Plane::Health => state.probe(&request).await,
                 };
                 Ok::<_, Infallible>(reply)
             }

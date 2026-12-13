@@ -1,6 +1,6 @@
 # Iris 응답과 분할 전송
 
-동기화 커밋: 5dce3835b5b242251007ad83b07a914777121efb
+동기화 커밋: 27e58c296a9b727730dcba524b5993b65be74bde (r0.1.3 병합 전 구현)
 
 두 조각, 최대 다섯 번의 점유, 원본 ID와 재발급 두 세대 안에서 고유 상태 474개를 탐색한다. `make formal`은 정상 설정과 고의로 규칙을 바꾼 여덟 설정을 실행한다.
 
@@ -13,6 +13,8 @@
 `src/store/delivery/outcome.rs`에서 SDK 응답을 분류하고 `src/store/delivery.rs`에서 커서·대체 메시지·원본 상태를 함께 커밋한다. `reply_settle.sql`이 소유자를 확인하지 못하면 전체 트랜잭션이 취소된다. `src/store/delivery/tests.rs`는 실제 SQLite에서 불확실한 결과, 대체 전송, 재발급, 기한, 재시도 지연과 이관된 커서를 대조한다.
 
 모델의 `Horizon`은 자동 재시도 중단을 추상화한다. 실제 시간, 모든 HTTP 코드와 Iris 서버 내부의 중복 제거는 모델링하지 않는다. Iris 승인 상태는 큐 접수까지를 뜻한다.
+
+본답 접수로 대체된 대기 안내는 이전 결과가 불확실해도 재발송하거나 성공으로 간주하지 않고 `dead`로 종료한다. 안내 간 순서는 모델 밖이다. `accepted_answer_supersedes_backed_off_waiting_notice`에서 429와 503을 대조한다. 기존 답장 바이트의 해시 검사는 `tests/sqlite_recovery.rs`에서 별도로 다룬다.
 
 같은 답장의 다음 조각을 가져오는 트랜잭션은 `Accepted` 다음에 `Claim`을 실행한 경우에 대응한다. 다음 전송은 트랜잭션이 끝난 뒤 시작한다. `src/store/delivery/tests.rs`에서 다음 작업의 점유가 실패해도 직전 승인과 커서가 남는지 확인한다. 취소 중인 쓰기 대기, 지연 정보가 없는 429와 분할 전송 한도는 SQLite 테스트에서 별도로 다룬다.
 

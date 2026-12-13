@@ -91,14 +91,14 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
 }
 
 pub(super) fn prepare(turn: &Turn, replies: &[Reply]) -> Result<Vec<Staged>, Error> {
-    let prefix = match turn.lane {
-        Lane::Direct => "",
-        Lane::Queued => "queued_",
-        Lane::Chain { .. } => "chain_",
+    let (prefix, base) = match turn.lane {
+        Lane::Direct => ("", 0),
+        Lane::Queued => ("queued_", 0),
+        Lane::Chain { step, .. } => ("chain_", step.saturating_mul(4)),
     };
-    let mut replies_sent = 0;
-    let mut notices_sent = 0;
-    let mut waiting_sent = 0;
+    let mut replies_sent = base;
+    let mut notices_sent = base;
+    let mut waiting_sent = base;
     let mut records = Vec::with_capacity(replies.len());
     for reply in replies {
         let (role, counter) = match reply {

@@ -1,8 +1,10 @@
 # Gemini Decisions 중단 복구
 
-동기화 커밋: 5dce3835b5b242251007ad83b07a914777121efb
+동기화 커밋: 27e58c296a9b727730dcba524b5993b65be74bde (r0.1.3 병합 전 구현)
 
-한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 243개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
+한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 357개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
+
+`13fc8f9`의 243개 상태에 전체 시도 제한 만료와 정산 롤백을 추가했다. `AttemptTimeout`은 모델 호출 표식이 있는 작업을 검토 대상으로 남긴다. `SettlementRollback` 뒤 `RetrySettlement`는 확정 취소된 저장만 같은 임대 안에서 다시 시도한다. 커밋 여부가 불분명한 경우는 재시도하지 않는다. 실제 시각, 대기 상한과 모델 응답의 확률 계산은 Rust에서 검사한다. 로컬 변경이므로 동기화 SHA는 갱신하지 않았다.
 
 | 불변식 | 깨뜨리는 설정과 결과 |
 |---|---|
@@ -16,7 +18,7 @@
 | `OnlyUnanimousReviewWin` | `RewardSplit`은 Gemini의 세 기준이 갈려도 승리로 정산한다. |
 | `NoEffectOnReview` | `ReplyOnReview`는 검토 행에 답장을 추가한다. 이전 호출이 불확실하면 게임 점수와 최종 답장을 추가하지 않는다. |
 
-`src/bot.rs`의 `ineligible`, `src/store/queue.rs`의 `begin_model` 및 `src/store/commit.rs`의 정산을 대조한다. `pending_continue.sql`에서 다음 질문을 기록할 때만 표식을 초기화한다. 이전 서버의 중단 상태는 `import_settled.sql`에서 거부한다. 표식 직후 호출 전에 중단돼도 중복 비용 방지를 위해 검토 상태로 둔다.
+`src/bot.rs`의 `ineligible`, `src/store/queue.rs`의 `begin_model` 및 `src/store/commit.rs`의 정산을 대조한다. `pending_continue.sql`에서 다음 질문을 기록할 때만 표식을 초기화한다. 표식 직후 호출 전에 중단돼도 중복 비용 방지를 위해 검토 상태로 둔다.
 
 `src/store/tests/flow.rs`의 중단 복구·정책 제한·판정 유보·재시작 테스트가 실행 증거다. 통신 횟수는 앱의 전송 시도를 뜻한다. Google 내부 처리, 정확도, 실제 청구 여부, Gemini API와 Vertex AI의 주제 후보 재선정과 대기 안내는 모델 범위 밖이다.
 
@@ -30,6 +32,6 @@
 
 `ReviewReturn`의 `unanimous`는 승인 세 표가 일치하고 기존의 강한 표와 충돌하지 않은 결과다. `other`는 정답 외의 정상 판정이다. `conflict`, `split`, `notPlayable`, `abstain`과 `error`는 유보한다. 이전의 일치 조건을 신뢰할 수 있는 표의 보존으로 변경해 저신뢰 후보는 정정할 수 있다. 임대가 끝났으면 마지막 정산이 불가능하다.
 
-`src/decisions/review.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`에서 후보 없는 연속 질문, 두 작업 임대, 중단 후 인수, 잘못된 응답, 정산과 유보를 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. 나머지 세 모델의 입장·선두 처리·전송 규칙은 그대로다.
+`src/decisions/review.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`에서 후보 없는 연속 질문, 두 작업 임대, 중단 후 인수, 잘못된 응답, 정산과 유보를 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. `src/store/tests/commit.rs`는 호출 표식이 있는 정산을 첫 쓰기 기한보다 오래 막았다가 풀어 결과가 한 번만 남는지 확인한다. 전체 대기는 정산 제한 시간의 두 배 이내이며 임대 만료 후에는 저장할 수 없다. 선두 처리의 변경은 `PendingHead`에서 따로 다룬다.
 
 네 모델과 25개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 동기화 커밋은 실제 검증된 커밋에만 갱신한다.

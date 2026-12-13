@@ -21,7 +21,7 @@ impl Attempt {
         request_id(&self.message_id, &self.phase, self.ordinal, cursor)
     }
 
-    fn generation(&self) -> Option<u32> {
+    pub(super) fn generation(&self) -> Option<u32> {
         let base = self.base(self.cursor);
         if base == self.request_id {
             return Some(0);
@@ -42,8 +42,10 @@ impl Attempt {
         if self.uncertain && self.first.is_none() {
             return Ok(Some(ResultKind::Review("missing_attempt_time")));
         }
-        if self.superseded
-            || self.number > policy.max_attempts.get()
+        if self.superseded {
+            return Ok(Some(ResultKind::Stop));
+        }
+        if self.number > policy.max_attempts.get()
             || deadline(now, policy.timeout)? >= self.cutoff(policy)?
         {
             return Ok(Some(if self.uncertain {

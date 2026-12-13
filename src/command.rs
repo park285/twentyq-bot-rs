@@ -1,5 +1,7 @@
 use std::num::NonZeroU64;
 
+use serde::{Deserialize, Serialize};
+
 use crate::category::Category;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,8 +38,10 @@ pub enum Participation {
     None,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Condition {
+    #[default]
     Always,
     IfYes,
 }
@@ -52,17 +56,36 @@ pub enum Question<'a> {
 impl<'a> Question<'a> {
     pub fn parse(text: &'a str) -> Self {
         let text = text.trim();
-        if let ("정답", Some(guess)) = split_word(text) {
-            let answer = ["인가요", "입니까", "이에요", "이야"]
+        if let ("정답", Some(guess)) = split_word(text)
+            && !is_meta_question(guess)
+        {
+            let trimmed = guess.trim_end_matches(|c: char| {
+                matches!(c, '?' | '？' | '!' | '！') || c.is_whitespace()
+            });
+            let answer = ["인가요", "입니까", "이에요", "예요", "이야"]
                 .into_iter()
-                .find_map(|suffix| guess.strip_suffix(suffix))
+                .find_map(|suffix| trimmed.strip_suffix(suffix))
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .unwrap_or(guess);
+                .unwrap_or(if trimmed.is_empty() { guess } else { trimmed });
             return Self::Guess(answer);
         }
         Self::Property(text)
     }
+}
+
+fn is_meta_question(guess: &str) -> bool {
+    [
+        "글자 수",
+        "글자수",
+        "첫 글자",
+        "첫글자",
+        "초성",
+        "몇 글자",
+        "몇글자",
+    ]
+    .into_iter()
+    .any(|prefix| guess.starts_with(prefix))
 }
 
 #[derive(PartialEq, Eq)]
@@ -85,6 +108,7 @@ pub enum Command<'a> {
     UserStats(Option<&'a str>),
     RoomStats(Period),
     Admin(Admin),
+    TooManyQuestions,
     Unknown,
 }
 
@@ -128,6 +152,7 @@ impl<'a> Command<'a> {
             return Self::Admin(admin);
         }
         if separated
+            && !matches!(word, "질문" | "ask" | "?" | "정답")
             && !body.contains('\n')
             && let Some(chain) = Self::chain(body, word, tail)
         {
@@ -137,6 +162,7 @@ impl<'a> Command<'a> {
             ("질문" | "ask" | "?", Some(text)) if !text.contains('\n') => {
                 Self::Ask(Question::parse(text))
             }
+            ("질문" | "ask" | "?" | "정답", None) => Self::Unknown,
             _ if separated && !body.contains('\n') => Self::Ask(Question::parse(body)),
             _ => Self::Unknown,
         }
@@ -163,25 +189,32 @@ impl<'a> Command<'a> {
             .filter(|v| !v.is_empty());
         let first = Question::parse(parts.next()?);
         let second = parts.next()?;
+        let rest: Vec<_> = std::iter::once(second).chain(parts).take(5).collect();
+        if rest.len() == 5 {
+            return Some(Self::TooManyQuestions);
+        }
         Some(Self::Chain {
             condition,
             first,
-            rest: std::iter::once(second).chain(parts).collect(),
+            rest,
         })
     }
 
     pub const fn participation(&self) -> Participation {
         match self {
-            Self::Start(_)
-            | Self::Hint(_)
-            | Self::Ask(_)
-            | Self::Chain { .. }
-            | Self::Surrender
-            | Self::Agree => Participation::Register,
-            Self::Status | Self::Help | Self::Model | Self::UserStats(_) | Self::RoomStats(_) => {
-                Participation::UpdateNickname
+            Self::Start(_) | Self::Hint(_) | Self::Ask(_) | Self::Chain { .. } => {
+                Participation::Register
             }
-            Self::Admin(_) | Self::Reject | Self::Unknown => Participation::None,
+            Self::Surrender
+            | Self::Agree
+            | Self::Status
+            | Self::Help
+            | Self::Model
+            | Self::UserStats(_)
+            | Self::RoomStats(_) => Participation::UpdateNickname,
+            Self::Admin(_) | Self::Reject | Self::Unknown | Self::TooManyQuestions => {
+                Participation::None
+            }
         }
     }
 
@@ -196,6 +229,7 @@ impl<'a> Command<'a> {
                 | Self::Reject
                 | Self::Status
                 | Self::Unknown
+                | Self::TooManyQuestions
         )
     }
 }
@@ -237,8 +271,7 @@ impl TopicRequest {
 
     pub fn allows(self, category: Category) -> bool {
         match self {
-            Self::Default => category != Category::Movie,
-            Self::Unknown => true,
+            Self::Default | Self::Unknown => category != Category::Movie,
             Self::Specific(selected) => selected == category,
         }
     }

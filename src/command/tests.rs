@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn parse(message: &str) -> Command<'_> {
     Command::parse("/스자", message).expect("matching prefix")
@@ -100,6 +101,46 @@ fn categories_prefer_recognized_labels() {
 }
 
 #[test]
+fn chain_limits_and_explicit_questions_preserve_the_input_boundary() {
+    assert_matches!(parse("/스자 하나,둘,셋,넷,다섯"), Command::Chain { rest, .. } if rest.len() == 4);
+    assert_eq!(
+        parse("/스자 if 하나,둘,셋,넷,다섯,여섯"),
+        Command::TooManyQuestions
+    );
+    assert_eq!(
+        parse("/스자 질문 하나, 둘"),
+        Command::Ask(Question::Property("하나, 둘"))
+    );
+    assert_matches!(
+        parse("/스자 정답 글자 수가 셋인가요?"),
+        Command::Ask(Question::Property(_))
+    );
+}
+
+#[test]
+fn bare_keywords_and_question_markless_meta_questions_stay_safe() {
+    assert_matches!(
+        parse("/스자 정답 글자 수가 3개인가요"),
+        Command::Ask(Question::Property(_))
+    );
+    assert_eq!(
+        parse("/스자 정답 고양이인가요?"),
+        Command::Ask(Question::Guess("고양이"))
+    );
+    assert_eq!(
+        parse("/스자 정답 고양이인가요？"),
+        Command::Ask(Question::Guess("고양이"))
+    );
+    assert_eq!(
+        parse("/스자 정답 사과예요"),
+        Command::Ask(Question::Guess("사과"))
+    );
+    assert_eq!(parse("/스자 정답"), Command::Unknown);
+    assert_eq!(parse("/스자 질문"), Command::Unknown);
+    assert!(Command::TooManyQuestions.requires_session());
+}
+
+#[test]
 fn conditional_only_applies_to_a_real_chain() {
     assert_eq!(
         parse("/스자 IF 동물인가요, , 척추동물인가요, 정답 고양이"),
@@ -115,11 +156,7 @@ fn conditional_only_applies_to_a_real_chain() {
     );
     assert_eq!(
         parse("/스자 정답 고양이, 식물인가요"),
-        Command::Chain {
-            condition: Condition::Always,
-            first: Question::Guess("고양이"),
-            rest: vec!["식물인가요"],
-        }
+        Command::Ask(Question::Guess("고양이, 식물"))
     );
     assert_eq!(
         parse("/스자 질문 사람 인가요"),
@@ -161,7 +198,10 @@ fn participation_and_active_session_requirements_are_independent() {
         parse("/스자 관리자 전체삭제").participation(),
         Participation::None
     );
-    assert_eq!(parse("/스자 동의").participation(), Participation::Register);
+    assert_eq!(
+        parse("/스자 동의").participation(),
+        Participation::UpdateNickname
+    );
     assert!(parse("/스자 현황").requires_session());
     assert!(!parse("/스자 시작").requires_session());
 }

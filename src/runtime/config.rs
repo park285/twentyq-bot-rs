@@ -16,12 +16,17 @@ pub(super) struct Config {
     pub database: PathBuf,
     pub ingress: ServerOptions,
     pub probes: SocketAddr,
+    pub health: Option<SocketAddr>,
 }
 
 impl Config {
     pub fn load(env: &Env) -> Result<Self, Error> {
         let workers = Workers::from_env(env)?;
-        workers.validate_llm(model_timeout(env)?)?;
+        workers.validate_model_budget(
+            model_timeout(env)?,
+            env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")?
+                .unwrap_or(false),
+        )?;
         let database = PathBuf::from(env.require("TWENTYQ_SQLITE_PATH")?);
         if !database.is_absolute() {
             return Err(Error::Config);
@@ -31,6 +36,11 @@ impl Config {
             env.parse_or("SERVER_PORT", 40258u16)?,
         );
         if !probes.ip().is_loopback() || probes.port() == 0 {
+            return Err(Error::Config);
+        }
+        let health = env.parse::<SocketAddr>("TWENTYQ_HEALTH_ADDR")?;
+        if health.is_some_and(|addr| !addr.ip().is_loopback() || addr.port() == 0 || addr == probes)
+        {
             return Err(Error::Config);
         }
         let ingress = ingress(env, probes)?;
@@ -47,6 +57,7 @@ impl Config {
             database,
             ingress,
             probes,
+            health,
         })
     }
 }

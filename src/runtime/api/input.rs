@@ -69,13 +69,37 @@ const fn check(valid: bool) -> Result<(), Fault> {
     }
 }
 
+pub(super) fn synonym(text: &str) -> Result<String, Fault> {
+    check(!text.chars().any(char::is_control))?;
+    let normalized = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(text.trim());
+    check(required(&normalized, 128) && !crate::game::literal_key(&normalized).is_empty())?;
+    Ok(normalized.into_owned())
+}
+
+pub(super) fn legacy_synonym(text: &str) -> Result<String, Fault> {
+    check(!text.is_empty() && text.chars().count() <= 512)?;
+    Ok(text.to_owned())
+}
+
+pub(super) fn synonym_query(text: &str) -> Result<String, Fault> {
+    check(text.chars().count() <= 128)?;
+    Ok(text.to_owned())
+}
+
 pub(super) async fn synonyms<B: Body<Data = Bytes>>(body: B) -> Result<Write, Fault> {
     let Synonyms { canonical, aliases } = decode(body).await?;
-    check(
-        required(&canonical, 128)
-            && (1..=50).contains(&aliases.len())
-            && aliases.iter().all(|v| required(v, 128)),
-    )?;
+    let canonical = synonym(&canonical)?;
+    check((1..=50).contains(&aliases.len()))?;
+    let aliases = aliases
+        .iter()
+        .map(|s| synonym(s))
+        .collect::<Result<Vec<_>, _>>()?;
+    let canonical_key = crate::game::literal_key(&canonical);
+    let mut seen = std::collections::HashSet::with_capacity(aliases.len());
+    for alias in &aliases {
+        let key = crate::game::literal_key(alias);
+        check(key != canonical_key && seen.insert(key))?;
+    }
     Ok(Write::Upsert { canonical, aliases })
 }
 
