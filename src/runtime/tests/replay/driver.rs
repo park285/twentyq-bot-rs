@@ -162,10 +162,11 @@ impl<'a> Driver<'a> {
 
     async fn review(&mut self, input: &Value, confirmation: &str) {
         let result = if input.get("guess").is_some() {
-            json!({"playable":true,"identity":confirmation,"alias":confirmation,"boundary":confirmation})
+            json!({"status":"play","identity":confirmation,"alias":confirmation,"boundary":confirmation})
         } else {
-            json!({"playable":true,"decision":confirmation})
-        }.to_string();
+            json!({"status":"play","decision":confirmation})
+        }
+        .to_string();
         let body =
             json!({"candidates":[{"content":{"parts":[{"text":result}]},"finishReason":"STOP"}]});
         let (headers, request) = serve_json(
@@ -176,8 +177,9 @@ impl<'a> Driver<'a> {
         )
         .await;
         assert!(
-            headers
-                .starts_with("post /v1beta/models/gemini-3.8-flash:streamgeneratecontent?alt=sse ")
+            headers.starts_with(
+                "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse "
+            )
         );
         let data: Value =
             jsonv::from_str(request["contents"][0]["parts"][0]["text"].as_str().unwrap()).unwrap();

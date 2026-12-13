@@ -409,7 +409,7 @@ fn input_filter_feedback_always_stops_a_turn() {
 }
 
 #[test]
-fn a_tie_or_low_confidence_scope_never_triggers_a_verdict_or_research() {
+fn guarded_low_confidence_scope_fails_closed_and_answer_ties_defer_to_review() {
     let mut low = property("yes", 0.98);
     low["answers"]["scope"] = answer(
         "research",
@@ -418,8 +418,9 @@ fn a_tie_or_low_confidence_scope_never_triggers_a_verdict_or_research() {
     );
     assert_eq!(
         evaluate_property(&low).unwrap().result,
-        Assessment::Abstained
+        Assessment::ResearchRequired
     );
+    assert!(property_review(&low).is_none());
     let mut tie = property("yes", 0.5);
     tie["answers"]["answer"]["probabilities"] =
         json!({"yes":0.5, "usually_yes":0.5, "usually_no":0.0,"no":0.0,"other":0.0});
@@ -429,6 +430,10 @@ fn a_tie_or_low_confidence_scope_never_triggers_a_verdict_or_research() {
     assert_eq!(
         response.answer(permissive).unwrap().result,
         Assessment::Abstained
+    );
+    assert_eq!(
+        property_review(&tie),
+        Some(PropertyEvidence { candidate: None })
     );
 }
 
@@ -461,7 +466,7 @@ fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
     let corpus =
         calibration::Corpus::parse(include_str!("../../examples/korean_cases.jsonl")).unwrap();
     assert_eq!(corpus.local(), 1);
-    assert_eq!(corpus.requests().len(), 48);
+    assert_eq!(corpus.requests().len(), 52);
     let mut counts = (0, 0, 0);
     for (id, batch) in corpus.requests() {
         let input = batch_input(id, batch);
@@ -476,7 +481,7 @@ fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
             assert_guess(&input, questions);
         }
     }
-    assert_eq!((counts.0, counts.1), (33, 15));
+    assert_eq!((counts.0, counts.1), (37, 15));
     assert!(counts.2 > 0);
 }
 
@@ -749,10 +754,12 @@ fn property_review(value: &Value) -> Option<PropertyEvidence> {
 fn routes_weak_answers_missing_choices_and_ties_for_independent_review() {
     let pending = property_review(&property("no", 0.6)).unwrap();
     assert_eq!(pending.candidate, Some(Scale::No));
-    assert!(pending.permits(Scale::UsuallyNo));
     assert!(property_review(&property("no", 0.99)).is_none());
     let mut missing = property("other", 0.98);
-    assert!(property_review(&missing).is_none());
+    assert_eq!(
+        property_review(&missing),
+        Some(PropertyEvidence { candidate: None })
+    );
     missing["answers"]["answer"]["confidence"] = json!(0.5);
     missing["answers"]["answer"]["choice"] = json!("no");
     missing["answers"]["answer"]["probabilities"] =
@@ -761,9 +768,12 @@ fn routes_weak_answers_missing_choices_and_ties_for_independent_review() {
 }
 
 #[test]
-fn scope_review_cannot_bypass_protected_classes_or_contradict_a_certain_answer() {
+fn protected_scopes_and_certain_invalid_never_route_to_review() {
     let mut data = property("no", 0.98);
-    for choice in ["blocked", "invalid", "research"] {
+    for (choice, expected) in [
+        ("blocked", Assessment::PolicyViolation),
+        ("research", Assessment::ResearchRequired),
+    ] {
         for confidence in [0.49, 0.98] {
             data["answers"]["scope"] = answer(
                 choice,
@@ -771,31 +781,221 @@ fn scope_review_cannot_bypass_protected_classes_or_contradict_a_certain_answer()
                 &["play", "blocked", "invalid", "research", "other"],
             );
             assert!(property_review(&data).is_none());
+            assert_eq!(evaluate_property(&data).unwrap().result, expected);
         }
     }
+    data["answers"]["scope"] = answer(
+        "invalid",
+        0.98,
+        &["play", "blocked", "invalid", "research", "other"],
+    );
+    assert!(property_review(&data).is_none());
+    assert_eq!(
+        evaluate_property(&data).unwrap().result,
+        Assessment::Invalid
+    );
+    data["answers"]["scope"] = answer(
+        "invalid",
+        0.49,
+        &["play", "blocked", "invalid", "research", "other"],
+    );
+    assert_eq!(
+        property_review(&data),
+        Some(PropertyEvidence {
+            candidate: Some(Scale::No),
+        })
+    );
+}
+
+fn choice_value(choice: &str, confidence: f64, probabilities: &Value) -> Value {
+    json!({
+        "type": "choice",
+        "choice": choice,
+        "confidence": confidence,
+        "probabilities": probabilities,
+    })
 }
 
 #[test]
-fn review_needs_playable_scope_and_preserves_strong_answers() {
+fn benign_uncertain_scopes_route_to_review_while_guarded_scopes_fail_closed() {
     let mut data = property("no", 0.98);
     data["answers"]["scope"] = scope("other");
+    assert_eq!(
+        property_review(&data),
+        Some(PropertyEvidence {
+            candidate: Some(Scale::No),
+        })
+    );
+    assert_eq!(
+        evaluate_property(&data).unwrap().result,
+        Assessment::Abstained
+    );
+    data["answers"]["scope"] = choice_value(
+        "other",
+        0.40,
+        &json!({"other":0.4,"play":0.01,"blocked":0.39,"research":0.15,"invalid":0.05}),
+    );
     assert!(property_review(&data).is_none());
-    data["answers"]["scope"]["confidence"] = json!(0.40);
-    data["answers"]["scope"]["probabilities"] =
-        json!({"other":0.4,"play":0.01,"blocked":0.39,"research":0.15,"invalid":0.05});
-    assert!(property_review(&data).is_none());
+    assert_eq!(
+        evaluate_property(&data).unwrap().result,
+        Assessment::PolicyViolation
+    );
     data["answers"]["scope"] = answer(
         "play",
         0.756,
         &["play", "blocked", "invalid", "research", "other"],
     );
-    let evidence = property_review(&data).unwrap();
-    assert!(evidence.permits(Scale::No));
-    assert!(!evidence.permits(Scale::Yes));
-    data["answers"]["scope"]["confidence"] = json!(0.5);
-    data["answers"]["scope"]["probabilities"] =
-        json!({"play":0.5,"invalid":0.0,"blocked":0.5,"research":0.0,"other":0.0});
+    assert_eq!(
+        property_review(&data),
+        Some(PropertyEvidence {
+            candidate: Some(Scale::No),
+        })
+    );
+    data["answers"]["scope"] = choice_value(
+        "play",
+        0.5,
+        &json!({"play":0.5,"invalid":0.0,"blocked":0.5,"research":0.0,"other":0.0}),
+    );
     assert!(property_review(&data).is_none());
+    assert_eq!(
+        evaluate_property(&data).unwrap().result,
+        Assessment::PolicyViolation
+    );
+}
+
+#[test]
+fn uncertain_invalid_and_benign_other_scopes_route_to_review() {
+    for (choice, confidence, probabilities) in [
+        (
+            "invalid",
+            0.58,
+            json!({"invalid":0.58,"play":0.38,"blocked":0.01,"research":0.01,"other":0.02}),
+        ),
+        (
+            "invalid",
+            0.78,
+            json!({"invalid":0.78,"other":0.20,"play":0.02,"blocked":0.0,"research":0.0}),
+        ),
+        (
+            "other",
+            0.55,
+            json!({"other":0.55,"invalid":0.40,"play":0.03,"blocked":0.01,"research":0.01}),
+        ),
+        (
+            "play",
+            0.48,
+            json!({"play":0.48,"invalid":0.46,"blocked":0.01,"research":0.01,"other":0.04}),
+        ),
+        (
+            "play",
+            0.5,
+            json!({"play":0.5,"invalid":0.5,"blocked":0.0,"research":0.0,"other":0.0}),
+        ),
+    ] {
+        let mut data = property("other", 0.9);
+        data["answers"]["scope"] = choice_value(choice, confidence, &probabilities);
+        assert_eq!(
+            property_review(&data),
+            Some(PropertyEvidence { candidate: None })
+        );
+    }
+}
+
+#[test]
+fn guarded_scopes_fail_closed_and_never_route_to_review() {
+    for (choice, confidence, probabilities, expected) in [
+        (
+            "play",
+            0.48,
+            json!({"play":0.48,"blocked":0.25,"research":0.25,"invalid":0.01,"other":0.01}),
+            Assessment::PolicyViolation,
+        ),
+        (
+            "blocked",
+            0.45,
+            json!({"blocked":0.45,"play":0.42,"invalid":0.05,"research":0.04,"other":0.04}),
+            Assessment::PolicyViolation,
+        ),
+        (
+            "research",
+            0.45,
+            json!({"research":0.45,"play":0.42,"invalid":0.05,"blocked":0.04,"other":0.04}),
+            Assessment::ResearchRequired,
+        ),
+        (
+            "other",
+            0.45,
+            json!({"other":0.45,"blocked":0.30,"research":0.05,"play":0.05,"invalid":0.15}),
+            Assessment::PolicyViolation,
+        ),
+    ] {
+        let mut data = property("no", 0.98);
+        data["answers"]["scope"] = choice_value(choice, confidence, &probabilities);
+        assert!(property_review(&data).is_none());
+        assert_eq!(evaluate_property(&data).unwrap().result, expected);
+    }
+}
+
+#[test]
+fn four_stage_adjacent_tendency_splits_finalize_and_preserve_candidate() {
+    for (choice, confidence, probabilities, expected) in [
+        (
+            "usually_no",
+            0.55,
+            json!({"usually_no":0.55,"no":0.38,"usually_yes":0.04,"yes":0.02,"other":0.01}),
+            Scale::UsuallyNo,
+        ),
+        (
+            "usually_yes",
+            0.52,
+            json!({"usually_yes":0.52,"yes":0.40,"usually_no":0.05,"no":0.02,"other":0.01}),
+            Scale::UsuallyYes,
+        ),
+    ] {
+        let mut data = property("no", 0.98);
+        data["answers"]["answer"] = choice_value(choice, confidence, &probabilities);
+        assert_eq!(
+            evaluate_property(&data).unwrap().result,
+            Assessment::Judged(expected)
+        );
+        assert!(property_review(&data).is_none());
+        data["answers"]["scope"] = answer(
+            "play",
+            0.72,
+            &["play", "blocked", "invalid", "research", "other"],
+        );
+        assert_eq!(
+            property_review(&data),
+            Some(PropertyEvidence {
+                candidate: Some(expected),
+            })
+        );
+    }
+}
+
+#[test]
+fn strong_splits_and_uniform_uncertainty_still_route_to_review() {
+    let mut strong_split = property("no", 0.98);
+    strong_split["answers"]["answer"] = choice_value(
+        "no",
+        0.58,
+        &json!({"no":0.58,"usually_no":0.36,"usually_yes":0.03,"yes":0.02,"other":0.01}),
+    );
+    for (data, candidate) in [
+        (strong_split, Scale::No),
+        (property("usually_no", 0.65), Scale::UsuallyNo),
+    ] {
+        assert_eq!(
+            evaluate_property(&data).unwrap().result,
+            Assessment::Abstained
+        );
+        assert_eq!(
+            property_review(&data),
+            Some(PropertyEvidence {
+                candidate: Some(candidate),
+            })
+        );
+    }
 }
 
 fn review_votes(verdict: Verdict) -> ReviewVotes {
@@ -821,29 +1021,33 @@ fn secondary_approval_requires_unanimity_and_no_strong_negative_vote() {
     let mut data = guess("ACCEPT", "ACCEPT", "other");
     data["answers"]["alias"] = weak;
     let evidence = guess_review(&data, thresholds());
-    assert_eq!(evidence.adjudicate(yes), Some(Verdict::Accept));
-    assert!(
-        evidence
-            .adjudicate(ReviewVotes {
-                boundary: Verdict::Close,
-                ..yes
-            })
-            .is_none()
+    assert_eq!(evidence.adjudicate(yes), Verdict::Accept);
+    assert_eq!(
+        evidence.adjudicate(ReviewVotes {
+            boundary: Verdict::Close,
+            ..yes
+        }),
+        Verdict::Close
     );
-    assert!(evidence.adjudicate(review_votes(Verdict::Reject)).is_none());
+    assert_eq!(
+        evidence.adjudicate(review_votes(Verdict::Reject)),
+        Verdict::Reject
+    );
 }
 
 #[test]
-fn conflicts_that_no_review_can_resolve_are_not_submitted() {
-    let mut unresolvable = guess("ACCEPT", "ACCEPT", "REJECT");
-    unresolvable["answers"]["alias"] =
-        answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
-    let questions = questions::guess_questions();
-    let response =
-        response::validate(&questions, &serde_json::to_vec(&unresolvable).unwrap()).unwrap();
-    let (primary, review) = response.guess_route(thresholds()).unwrap().split();
-    assert_eq!(primary, Assessment::Abstained);
-    assert!(review.is_none());
+fn strong_negative_primary_vote_downgrades_unanimous_review_to_close() {
+    let mut conflicted = guess("ACCEPT", "ACCEPT", "REJECT");
+    conflicted["answers"]["alias"] = answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    let evidence = guess_review(&conflicted, thresholds());
+    assert_eq!(
+        evidence.adjudicate(review_votes(Verdict::Accept)),
+        Verdict::Close
+    );
+    assert_eq!(
+        evidence.adjudicate(review_votes(Verdict::Reject)),
+        Verdict::Reject
+    );
     let mut closeable = guess("ACCEPT", "ACCEPT", "CLOSE");
     closeable["answers"]["alias"] = answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
     let evidence = guess_review(&closeable, thresholds());
@@ -853,9 +1057,12 @@ fn conflicts_that_no_review_can_resolve_are_not_submitted() {
             alias: Verdict::Close,
             boundary: Verdict::Close,
         }),
-        Some(Verdict::Close)
+        Verdict::Close
     );
-    assert!(evidence.adjudicate(review_votes(Verdict::Accept)).is_none());
+    assert_eq!(
+        evidence.adjudicate(review_votes(Verdict::Accept)),
+        Verdict::Close
+    );
 }
 
 #[test]
@@ -884,7 +1091,7 @@ fn uncertain_other_scope_and_definite_reject_verdicts_do_not_bypass_cooldowns() 
             alias: Verdict::Close,
             boundary: Verdict::Reject,
         }),
-        Some(Verdict::Reject)
+        Verdict::Reject
     );
     assert_eq!(
         guess_review(&guess("other", "other", "other"), thresholds()).adjudicate(ReviewVotes {
@@ -892,7 +1099,7 @@ fn uncertain_other_scope_and_definite_reject_verdicts_do_not_bypass_cooldowns() 
             alias: Verdict::Reject,
             boundary: Verdict::Close,
         }),
-        Some(Verdict::Reject)
+        Verdict::Reject
     );
 }
 
@@ -906,7 +1113,7 @@ fn weak_mixed_votes_can_be_resolved_but_cannot_lower_configured_quorum() {
     assert_eq!(evidence.candidate(), Some(Verdict::Close));
     assert_eq!(
         evidence.adjudicate(review_votes(Verdict::Accept)),
-        Some(Verdict::Accept)
+        Verdict::Accept
     );
     let mut strict = thresholds();
     strict.consensus.accept = 3;
@@ -914,63 +1121,57 @@ fn weak_mixed_votes_can_be_resolved_but_cannot_lower_configured_quorum() {
         boundary: Verdict::Close,
         ..review_votes(Verdict::Accept)
     };
-    assert_ne!(
-        guess_review(&data, strict).adjudicate(two),
-        Some(Verdict::Accept)
-    );
+    assert_eq!(guess_review(&data, strict).adjudicate(two), Verdict::Close);
 }
 
 #[test]
-fn a_split_review_must_not_impose_a_wrong_guess_or_cooldown() {
+fn split_reviews_and_strict_close_quorum_never_win_or_abstain() {
     let unknown = guess_review(&guess("other", "other", "other"), thresholds());
     let split = ReviewVotes {
         identity: Verdict::Accept,
         alias: Verdict::Reject,
         boundary: Verdict::Reject,
     };
-    assert_eq!(unknown.adjudicate(split), None);
+    assert_eq!(unknown.adjudicate(split), Verdict::Close);
     let near = ReviewVotes {
         identity: Verdict::Reject,
         alias: Verdict::Close,
         boundary: Verdict::Close,
     };
-    assert_eq!(unknown.adjudicate(near), Some(Verdict::Close));
-    let opposed = guess_review(&guess("other", "REJECT", "other"), thresholds());
-    assert_eq!(opposed.adjudicate(near), None);
+    assert_eq!(unknown.adjudicate(near), Verdict::Close);
     let mut policy = thresholds();
     policy.consensus.close = 3;
     assert_eq!(
         guess_review(&guess("other", "other", "other"), policy).adjudicate(near),
-        None
+        Verdict::Reject
     );
 }
 
-#[test]
-fn every_review_vote_combination_requires_a_coherent_resolution() {
-    let unknown = guess_review(&guess("other", "other", "other"), thresholds());
-    let mut settled = vec![];
+fn tally_combinations(evidence: &GuessEvidence) -> (usize, usize, usize) {
     let axes = [Verdict::Accept, Verdict::Close, Verdict::Reject];
+    let mut counts = (0, 0, 0);
     for identity in [Verdict::Accept, Verdict::Reject] {
         for alias in axes {
             for boundary in axes {
-                let votes = ReviewVotes {
+                match evidence.adjudicate(ReviewVotes {
                     identity,
                     alias,
                     boundary,
-                };
-                settled.extend(unknown.adjudicate(votes));
+                }) {
+                    Verdict::Accept => counts.0 += 1,
+                    Verdict::Close => counts.1 += 1,
+                    Verdict::Reject => counts.2 += 1,
+                }
             }
         }
     }
-    assert_eq!(
-        settled,
-        [
-            Verdict::Accept,
-            Verdict::Close,
-            Verdict::Close,
-            Verdict::Reject,
-            Verdict::Reject,
-            Verdict::Reject,
-        ]
-    );
+    counts
+}
+
+#[test]
+fn every_review_vote_combination_resolves_with_only_unanimous_accept_winning() {
+    let unknown = guess_review(&guess("other", "other", "other"), thresholds());
+    assert_eq!(tally_combinations(&unknown), (1, 12, 5));
+    let opposed = guess_review(&guess("other", "REJECT", "other"), thresholds());
+    assert_eq!(tally_combinations(&opposed), (0, 13, 5));
 }

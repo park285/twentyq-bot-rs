@@ -21,12 +21,11 @@ pub(super) struct Config {
 
 impl Config {
     pub fn load(env: &Env) -> Result<Self, Error> {
+        if env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")? == Some(false) {
+            return Err(Error::Config);
+        }
         let workers = Workers::from_env(env)?;
-        workers.validate_model_budget(
-            model_timeout(env)?,
-            env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")?
-                .unwrap_or(false),
-        )?;
+        workers.validate_llm(model_timeout(env)?)?;
         let database = PathBuf::from(env.require("TWENTYQ_SQLITE_PATH")?);
         if !database.is_absolute() {
             return Err(Error::Config);

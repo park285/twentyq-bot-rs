@@ -26,7 +26,6 @@ toon:
     generic_error: "오류가 발생했습니다. 잠시 후 다시 시도해주세요."
     ai_timeout: "AI 응답 시간이 초과되었습니다. 잠시 후 다시 시도해주세요."
     decision_needs_research: "외부 확인이 필요한 내용이라 판정을 보류했습니다. 다른 질문을 해 주세요."
-    decision_uncertain: "판정하기 어렵습니다. 조금 더 구체적으로 질문해 주세요."
     ai_safety_block: "정책으로 차단되었습니다. 다른 질문을 시도해주세요."
     guess_rate_limit: "⏱️ 정답 시도는 {totalSeconds}초에 한 번만 가능합니다. ({remainingSeconds}초 후 다시 시도 가능)"
 

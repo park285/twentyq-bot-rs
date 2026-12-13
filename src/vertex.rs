@@ -20,7 +20,7 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-const DEFAULT_MODEL: &str = "gemini-3.8-flash";
+const DEFAULT_MODEL: &str = "gemini-4-hydrogen";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

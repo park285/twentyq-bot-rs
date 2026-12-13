@@ -1,6 +1,6 @@
 use super::{Action, Bot, Error};
 use crate::command::{Condition, Question};
-use crate::decisions::Assessment;
+use crate::decisions::{Outcome as Screened, Resolved};
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
 use crate::game::{Outcome, Verdict};
 use crate::messages::{fixed, render};
@@ -42,18 +42,20 @@ impl Bot {
         claim: &crate::store::Claim,
         round: &Round,
         text: &str,
-    ) -> Result<Assessment<Guess>, Error> {
+    ) -> Result<Resolved<Guess>, Error> {
         self.store.begin_model(claim).await?;
         let screened = self.decisions.screen_guess(&round.topic, text).await?;
-        if self.review_enabled
-            && let Some((evidence, input)) = screened.review
-        {
-            self.store.check_review_lease(claim).await?;
-            if let Some(judgment) = self.vertex.review_guess(evidence, &input).await {
-                return Ok(Assessment::Judged(Guess::Reviewed(judgment)));
+        match screened.outcome {
+            Screened::Final(result) => Ok(result.map(Guess::Judged)),
+            Screened::Review(evidence, input) => {
+                self.store.check_review_lease(claim).await?;
+                Ok(self
+                    .vertex
+                    .review_guess(evidence, &input)
+                    .await?
+                    .map(Guess::Reviewed))
             }
         }
-        Ok(screened.evaluation.result.map(Guess::Judged))
     }
 
     async fn resolve_property(
@@ -61,21 +63,19 @@ impl Bot {
         claim: &crate::store::Claim,
         round: &Round,
         text: &str,
-    ) -> Result<Assessment<crate::game::Scale>, Error> {
+    ) -> Result<Resolved<crate::game::Scale>, Error> {
         self.store.begin_model(claim).await?;
         let screened = self
             .decisions
             .screen_property(&round.topic, text, &round.recent())
             .await?;
-        if self.review_enabled
-            && let Some((evidence, input)) = screened.review
-        {
-            self.store.check_review_lease(claim).await?;
-            if let Some(answer) = self.vertex.review_property(evidence, &input).await {
-                return Ok(Assessment::Judged(answer));
+        match screened.outcome {
+            Screened::Final(result) => Ok(result),
+            Screened::Review(evidence, input) => {
+                self.store.check_review_lease(claim).await?;
+                Ok(self.vertex.review_property(evidence, &input).await?)
             }
         }
-        Ok(screened.evaluation.result)
     }
 
     pub(super) async fn answer(
@@ -107,14 +107,14 @@ impl Bot {
             Next::Exact(text) => guess(turn, round, text, Guess::Exact),
             Next::Verify(text) => {
                 let result = self.verify_guess(claim, round, text).await?;
-                let Assessment::Judged(decision) = result else {
+                let Resolved::Judged(decision) = result else {
                     return Ok(decline(&result));
                 };
                 guess(turn, round, text, decision)
             }
             Next::Answer(text) => {
                 let result = self.resolve_property(claim, round, text).await?;
-                let Assessment::Judged(scale) = result else {
+                let Resolved::Judged(scale) = result else {
                     return Ok(decline(&result));
                 };
                 property(turn, round, text, scale)
@@ -167,13 +167,12 @@ fn rate_limited(seconds: u64) -> Plan {
     ))
 }
 
-fn decline<T>(assessment: &Assessment<T>) -> Plan {
-    let key = match assessment {
-        Assessment::Invalid => "error.invalid_question.default",
-        Assessment::PolicyViolation => "error.ai_safety_block",
-        Assessment::ResearchRequired => "error.decision_needs_research",
-        Assessment::Abstained => "error.decision_uncertain",
-        Assessment::Judged(_) => unreachable!("judged turns have an outcome"),
+fn decline<T>(resolved: &Resolved<T>) -> Plan {
+    let key = match resolved {
+        Resolved::Invalid => "error.invalid_question.default",
+        Resolved::PolicyViolation => "error.ai_safety_block",
+        Resolved::ResearchRequired => "error.decision_needs_research",
+        Resolved::Judged(_) => unreachable!("judged turns have an outcome"),
     };
     Plan::reply(fixed(key))
 }

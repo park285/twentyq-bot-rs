@@ -5,13 +5,6 @@ use super::{Consensus, Panel, Scale, Thresholds, Verdict, Vote};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PropertyEvidence {
     pub candidate: Option<Scale>,
-    pub certain: bool,
-}
-
-impl PropertyEvidence {
-    pub(crate) fn permits(self, answer: Scale) -> bool {
-        !self.certain || self.candidate.is_none_or(|known| known == answer)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -89,58 +82,27 @@ impl GuessEvidence {
         self.certain_verdict().map(|_| panel)
     }
 
-    pub(super) fn review_possible(&self) -> bool {
-        use Verdict::{Accept, Close, Reject};
-        [
-            [Accept, Accept, Accept],
-            [Reject, Close, Close],
-            [Accept, Close, Close],
-            [Reject, Reject, Reject],
-            [Reject, Reject, Close],
-            [Reject, Close, Reject],
-        ]
-        .into_iter()
-        .any(|[identity, alias, boundary]| {
-            self.adjudicate(ReviewVotes {
-                identity,
-                alias,
-                boundary,
-            })
-            .is_some()
-        })
-    }
-
     pub(crate) fn candidate(&self) -> Option<Verdict> {
         self.panel().map(|panel| panel.verdict())
     }
 
-    pub(crate) fn adjudicate(&self, votes: ReviewVotes) -> Option<Verdict> {
+    pub(crate) fn adjudicate(&self, votes: ReviewVotes) -> Verdict {
         let choices = [votes.identity, votes.alias, votes.boundary];
-        let result = self.consensus.verdict(choices);
-        let coherent = match result {
-            Verdict::Accept => choices == [Verdict::Accept; 3],
-            Verdict::Close => matches!(
-                choices,
-                [
-                    Verdict::Reject | Verdict::Accept,
-                    Verdict::Close,
-                    Verdict::Close
-                ]
-            ),
-            Verdict::Reject => matches!(
-                choices,
-                [
-                    Verdict::Reject,
-                    Verdict::Reject | Verdict::Close,
-                    Verdict::Reject
-                ] | [Verdict::Reject, Verdict::Reject, Verdict::Close]
-            ),
-        };
-        let supported = self
-            .reliable
-            .iter()
-            .zip(choices)
-            .all(|(strong, choice)| strong.is_none_or(|known| known == choice));
-        (coherent && supported).then_some(result)
+        if choices == [Verdict::Accept; 3] {
+            let agrees = self
+                .reliable
+                .iter()
+                .all(|strong| strong.is_none_or(|known| known == Verdict::Accept));
+            return if agrees {
+                Verdict::Accept
+            } else {
+                Verdict::Close
+            };
+        }
+        match self.consensus.verdict(choices) {
+            Verdict::Accept => Verdict::Close,
+            Verdict::Reject if votes.identity == Verdict::Accept => Verdict::Close,
+            verdict => verdict,
+        }
     }
 }

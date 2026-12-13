@@ -72,7 +72,7 @@ async fn serve(listener: &TcpListener, value: &Value) -> Value {
         &format!("data: {event}\n\n"),
     )
     .await;
-    assert!(header.starts_with("post /v1/projects/local-project/locations/global/publishers/google/models/gemini-3.8-flash:streamgeneratecontent?alt=sse http/1.1"));
+    assert!(header.starts_with("post /v1/projects/local-project/locations/global/publishers/google/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse http/1.1"));
     assert!(header.contains("authorization: bearer local\r\n"));
     assert!(!header.contains("x-goog-api-key:"));
     assert!(request.get("tools").is_none());
@@ -238,7 +238,7 @@ impl Vertex {
         let mut generator = Self::for_bot(env, decisions).unwrap();
         assert_eq!(
             generator.endpoint,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse"
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse"
         );
         generator.endpoint = generator.endpoint.replace(
             "https://generativelanguage.googleapis.com",
@@ -263,7 +263,7 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
     );
     assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
     assert!(headers.starts_with(
-        "post /v1beta/models/gemini-3.8-flash:streamgeneratecontent?alt=sse http/1.1"
+        "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse http/1.1"
     ));
     assert!(headers.contains("x-goog-api-key: test-only\r\n"));
     assert!(!headers.contains("authorization:"));
@@ -293,7 +293,7 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
     }
     let direct = Env::from_pairs([
         ("LLM_PROVIDER", "gemini"),
-        ("CHAT_MODEL", "gemini-3.8-flash"),
+        ("CHAT_MODEL", "gemini-4-hydrogen"),
         ("GEMINI_THINKING_LEVEL", "high"),
     ]);
     let generator = Vertex::for_bot(&direct, &decisions).unwrap();
@@ -309,20 +309,19 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
 async fn review_declines_quota_errors_without_retry_or_provider_switch() {
     let (decisions, listener) = crate::decisions::tests::local_client().await;
     let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
-    let check = crate::decisions::PropertyEvidence {
-        candidate: None,
-        certain: false,
-    };
+    let check = crate::decisions::PropertyEvidence { candidate: None };
     let (confirmed, _) = tokio::join!(
         generator.review_property(check, "{}"),
         serve_json(&listener, 429, "application/json", "{}")
     );
-    assert!(confirmed.is_none());
+    assert!(matches!(
+        confirmed,
+        Err(Error::Http(reqwest::StatusCode::TOO_MANY_REQUESTS))
+    ));
     let mut stats = String::new();
     generator.write_metrics(&mut stats).unwrap();
     assert!(stats.contains("twentyq_gemini_requests_total 1\n"));
     assert!(stats.contains("twentyq_review_results_total{outcome=\"failed\"} 1\n"));
-    assert!(!mock().supports_review());
 }
 
 #[tokio::test]
@@ -331,15 +330,9 @@ async fn review_times_out_before_the_model_deadline() {
     let mut generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
     generator.timeout = Duration::from_millis(30);
     let confirmed = generator
-        .review_property(
-            crate::decisions::PropertyEvidence {
-                candidate: None,
-                certain: false,
-            },
-            "{}",
-        )
+        .review_property(crate::decisions::PropertyEvidence { candidate: None }, "{}")
         .await;
-    assert!(confirmed.is_none());
+    assert!(matches!(confirmed, Err(Error::Timeout)));
     let mut stats = String::new();
     generator.write_metrics(&mut stats).unwrap();
     assert!(stats.contains("twentyq_review_results_total{outcome=\"timeout\"} 1\n"));
@@ -365,22 +358,50 @@ async fn review_scales_max_output_tokens_with_thinking_level() {
         let (decisions, listener) = crate::decisions::tests::local_client().await;
         let env = Env::from_pairs([("GEMINI_THINKING_LEVEL", level)]);
         let generator = Vertex::local_gemini(&env, &decisions, &listener);
-        let output = json!({"playable":true,"decision":"예"});
+        let output = json!({"status":"play","decision":"예"});
         let body = format!(
             "data: {}\n\n",
             json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]})
         );
         let (answer, (_, request)) = tokio::join!(
-            generator.review_property(
-                crate::decisions::PropertyEvidence {
-                    candidate: None,
-                    certain: false,
-                },
-                "{}",
-            ),
+            generator.review_property(crate::decisions::PropertyEvidence { candidate: None }, "{}"),
             serve_json(&listener, 200, "text/event-stream", &body)
         );
-        assert_eq!(answer, Some(crate::game::Scale::Yes));
+        assert_eq!(
+            answer.unwrap(),
+            crate::decisions::Resolved::Judged(crate::game::Scale::Yes)
+        );
         assert_eq!(request["generationConfig"]["maxOutputTokens"], expected);
+    }
+}
+
+#[tokio::test]
+async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
+    let (client, listener) = local().await;
+    let check = crate::decisions::PropertyEvidence { candidate: None };
+    for (payload, expected) in [
+        (
+            json!({"status":"invalid","decision":"아니오"}),
+            Ok(crate::decisions::Resolved::Invalid),
+        ),
+        (
+            json!({"status":"blocked","decision":"아니오"}),
+            Ok(crate::decisions::Resolved::PolicyViolation),
+        ),
+        (
+            json!({"status":"research","decision":"아니오"}),
+            Ok(crate::decisions::Resolved::ResearchRequired),
+        ),
+        (
+            json!({"status":"play","decision":"아니오"}),
+            Ok(crate::decisions::Resolved::Judged(crate::game::Scale::No)),
+        ),
+        (json!({"status":"play","decision":"ABSTAIN"}), Err(())),
+    ] {
+        let (result, _) = tokio::join!(
+            client.review_property(check, "{}"),
+            serve(&listener, &payload)
+        );
+        assert_eq!(result.map_err(|_| ()), expected);
     }
 }
