@@ -65,7 +65,7 @@ fn evaluate_property(body: &Value) -> Result<Evaluation<Scale>, Error> {
     response::validate(&batch.questions, &serde_json::to_vec(body).unwrap())?.answer(thresholds())
 }
 
-fn evaluate_guess(body: &Value) -> Result<Evaluation<Panel>, Error> {
+fn evaluate_guess(body: &Value) -> Result<Evaluation<PrimaryGuess>, Error> {
     let batch = Batch::guess(&topic(), "집고양이")?;
     response::validate(&batch.questions, &serde_json::to_vec(body).unwrap())?.guess(thresholds())
 }
@@ -145,6 +145,10 @@ fn panel_uses_votes_not_confidence_weight_and_does_not_invent_a_missing_vote() {
         };
         assert_eq!(panel.verdict(), expected);
     }
+}
+
+#[test]
+fn a_missing_vote_is_not_the_same_as_a_weak_vote() {
     let mut uncertain = guess("ACCEPT", "ACCEPT", "other");
     assert_eq!(
         evaluate_guess(&uncertain).unwrap().result,
@@ -153,10 +157,11 @@ fn panel_uses_votes_not_confidence_weight_and_does_not_invent_a_missing_vote() {
     uncertain["answers"]["identity"] = answer("ACCEPT", 0.89, &["ACCEPT", "REJECT", "other"]);
     uncertain["answers"]["boundary"] =
         answer("ACCEPT", 0.99, &["ACCEPT", "CLOSE", "REJECT", "other"]);
-    assert_eq!(
-        evaluate_guess(&uncertain).unwrap().result,
-        Assessment::Abstained
-    );
+    std::assert_matches!(evaluate_guess(&uncertain).unwrap().result, Assessment::Judged(panel) if panel.verdict() == Verdict::Accept);
+    let mut rejected = guess("REJECT", "REJECT", "CLOSE");
+    rejected["answers"]["boundary"] =
+        answer("CLOSE", 0.52, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    std::assert_matches!(evaluate_guess(&rejected).unwrap().result, Assessment::Judged(panel) if panel.verdict() == Verdict::Reject);
     uncertain["answers"]
         .as_object_mut()
         .unwrap()
@@ -312,6 +317,21 @@ async fn rest_contract_batches_distinct_judges_without_shipping_history() {
     );
     assert!(!request.to_string().contains("test-only"));
     assert!(!request["input"].as_str().unwrap().contains("history"));
+}
+
+#[tokio::test]
+async fn verify_returns_definite_reject_consistent_with_judged_metrics() {
+    let (client, listener) = local_client().await;
+    let topic = topic();
+    let body = guess("REJECT", "REJECT", "other").to_string();
+    let (result, _) = tokio::join!(client.verify(&topic, "자동차"), serve(listener, 200, &body));
+    let Assessment::Judged(verdict) = result.unwrap().result else {
+        panic!()
+    };
+    assert_eq!(verdict.verdict(), Verdict::Reject);
+    let mut metrics = String::new();
+    client.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"judged\"} 1"));
 }
 
 #[tokio::test]
@@ -679,7 +699,7 @@ fn one_validated_answer_can_compare_profiles_without_relaxing_the_other_votes() 
     let mut standard = calibration::Scorecard::default();
     let mut strict = calibration::Scorecard::default();
     assert!(standard.record_response(&observed, thresholds()).unwrap());
-    let high = Thresholds::new(0.8, 0.7, 0.95, 0.75).unwrap();
+    let high = Thresholds::new(0.8, 0.7, 0.96, 0.75).unwrap();
     assert!(!strict.record_response(&observed, high).unwrap());
     assert_eq!(serde_json::to_value(standard).unwrap()["correct"], 1);
     let result = serde_json::to_value(strict).unwrap();
@@ -732,7 +752,7 @@ fn routes_weak_answers_missing_choices_and_ties_for_independent_review() {
     assert!(pending.permits(Scale::UsuallyNo));
     assert!(property_review(&property("no", 0.99)).is_none());
     let mut missing = property("other", 0.98);
-    assert_eq!(property_review(&missing).unwrap().candidate, None);
+    assert!(property_review(&missing).is_none());
     missing["answers"]["answer"]["confidence"] = json!(0.5);
     missing["answers"]["answer"]["choice"] = json!("no");
     missing["answers"]["answer"]["probabilities"] =
@@ -753,16 +773,25 @@ fn scope_review_cannot_bypass_protected_classes_or_contradict_a_certain_answer()
             assert!(property_review(&data).is_none());
         }
     }
+}
+
+#[test]
+fn review_needs_playable_scope_and_preserves_strong_answers() {
+    let mut data = property("no", 0.98);
     data["answers"]["scope"] = scope("other");
-    let evidence = property_review(&data).unwrap();
-    assert!(evidence.permits(Scale::No));
-    assert!(!evidence.permits(Scale::Yes));
+    assert!(property_review(&data).is_none());
+    data["answers"]["scope"]["confidence"] = json!(0.40);
+    data["answers"]["scope"]["probabilities"] =
+        json!({"other":0.4,"play":0.01,"blocked":0.39,"research":0.15,"invalid":0.05});
+    assert!(property_review(&data).is_none());
     data["answers"]["scope"] = answer(
         "play",
         0.756,
         &["play", "blocked", "invalid", "research", "other"],
     );
-    assert_eq!(property_review(&data), Some(evidence));
+    let evidence = property_review(&data).unwrap();
+    assert!(evidence.permits(Scale::No));
+    assert!(!evidence.permits(Scale::Yes));
     data["answers"]["scope"]["confidence"] = json!(0.5);
     data["answers"]["scope"]["probabilities"] =
         json!({"play":0.5,"invalid":0.0,"blocked":0.5,"research":0.0,"other":0.0});
@@ -789,22 +818,82 @@ fn guess_review(data: &Value, policy: Thresholds) -> GuessEvidence {
 fn secondary_approval_requires_unanimity_and_no_strong_negative_vote() {
     let weak = answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
     let yes = review_votes(Verdict::Accept);
-    for choice in ["CLOSE", "REJECT", "ACCEPT", "other"] {
-        let mut data = guess("ACCEPT", "ACCEPT", choice);
-        data["answers"]["alias"] = weak.clone();
-        let evidence = guess_review(&data, thresholds());
-        let expected = matches!(choice, "ACCEPT" | "other").then_some(Verdict::Accept);
-        assert_eq!(evidence.adjudicate(yes), expected);
-        assert!(
-            evidence
-                .adjudicate(ReviewVotes {
-                    boundary: Verdict::Close,
-                    ..yes
-                })
-                .is_none()
-        );
-        assert!(evidence.adjudicate(review_votes(Verdict::Reject)).is_none());
-    }
+    let mut data = guess("ACCEPT", "ACCEPT", "other");
+    data["answers"]["alias"] = weak;
+    let evidence = guess_review(&data, thresholds());
+    assert_eq!(evidence.adjudicate(yes), Some(Verdict::Accept));
+    assert!(
+        evidence
+            .adjudicate(ReviewVotes {
+                boundary: Verdict::Close,
+                ..yes
+            })
+            .is_none()
+    );
+    assert!(evidence.adjudicate(review_votes(Verdict::Reject)).is_none());
+}
+
+#[test]
+fn conflicts_that_no_review_can_resolve_are_not_submitted() {
+    let mut unresolvable = guess("ACCEPT", "ACCEPT", "REJECT");
+    unresolvable["answers"]["alias"] =
+        answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    let questions = questions::guess_questions();
+    let response =
+        response::validate(&questions, &serde_json::to_vec(&unresolvable).unwrap()).unwrap();
+    let (primary, review) = response.guess_route(thresholds()).unwrap().split();
+    assert_eq!(primary, Assessment::Abstained);
+    assert!(review.is_none());
+    let mut closeable = guess("ACCEPT", "ACCEPT", "CLOSE");
+    closeable["answers"]["alias"] = answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    let evidence = guess_review(&closeable, thresholds());
+    assert_eq!(
+        evidence.adjudicate(ReviewVotes {
+            identity: Verdict::Accept,
+            alias: Verdict::Close,
+            boundary: Verdict::Close,
+        }),
+        Some(Verdict::Close)
+    );
+    assert!(evidence.adjudicate(review_votes(Verdict::Accept)).is_none());
+}
+
+#[test]
+fn uncertain_other_scope_and_definite_reject_verdicts_do_not_bypass_cooldowns() {
+    let mut other_scope = property("no", 0.98);
+    other_scope["answers"]["scope"]["choice"] = json!("other");
+    other_scope["answers"]["scope"]["confidence"] = json!(0.48);
+    other_scope["answers"]["scope"]["probabilities"] =
+        json!({"other":0.48,"play":0.42,"blocked":0.04,"research":0.03,"invalid":0.03});
+    assert!(property_review(&other_scope).is_some());
+
+    let questions = questions::guess_questions();
+    let two_reject_other = guess("REJECT", "REJECT", "other");
+    let parsed =
+        response::validate(&questions, &serde_json::to_vec(&two_reject_other).unwrap()).unwrap();
+    let (primary, review) = parsed.guess_route(thresholds()).unwrap().split();
+    assert!(matches!(primary, Assessment::Judged(g) if g.verdict() == Verdict::Reject));
+    assert!(review.is_none());
+
+    let mut weak_reject = guess("REJECT", "CLOSE", "REJECT");
+    weak_reject["answers"]["identity"] = answer("REJECT", 0.6, &["ACCEPT", "REJECT", "other"]);
+    let evidence = guess_review(&weak_reject, thresholds());
+    assert_eq!(
+        evidence.adjudicate(ReviewVotes {
+            identity: Verdict::Reject,
+            alias: Verdict::Close,
+            boundary: Verdict::Reject,
+        }),
+        Some(Verdict::Reject)
+    );
+    assert_eq!(
+        guess_review(&guess("other", "other", "other"), thresholds()).adjudicate(ReviewVotes {
+            identity: Verdict::Reject,
+            alias: Verdict::Reject,
+            boundary: Verdict::Close,
+        }),
+        Some(Verdict::Reject)
+    );
 }
 
 #[test]
@@ -873,5 +962,15 @@ fn every_review_vote_combination_requires_a_coherent_resolution() {
             }
         }
     }
-    assert_eq!(settled, [Verdict::Accept, Verdict::Close, Verdict::Reject]);
+    assert_eq!(
+        settled,
+        [
+            Verdict::Accept,
+            Verdict::Close,
+            Verdict::Close,
+            Verdict::Reject,
+            Verdict::Reject,
+            Verdict::Reject,
+        ]
+    );
 }

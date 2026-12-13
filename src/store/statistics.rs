@@ -1,3 +1,4 @@
+use base64ct::Encoding;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -72,15 +73,28 @@ pub(super) fn validate(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+pub(super) fn player_id(room: &str, user: &str) -> String {
+    format!(
+        "v2.{}.{}",
+        base64ct::Base64UrlUnpadded::encode_string(room.as_bytes()),
+        base64ct::Base64UrlUnpadded::encode_string(user.as_bytes())
+    )
+}
+
 fn hash(data: &impl Serialize) -> Result<String, Error> {
-    let canonical = serde_json::to_string(data)
-        .map_err(|_| Error::InvalidData)?
+    Ok(escaped_hash(
+        &serde_json::to_string(data).map_err(|_| Error::InvalidData)?,
+    ))
+}
+
+pub(super) fn escaped_hash(serialized: &str) -> String {
+    let canonical = serialized
         .replace('&', "\\u0026")
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
         .replace('\u{2028}', "\\u2028")
         .replace('\u{2029}', "\\u2029");
-    Ok(digest(canonical.as_bytes()))
+    digest(canonical.as_bytes())
 }
 
 fn session_id(scope: &str, category: &str, message: &str) -> Result<String, Error> {
@@ -239,7 +253,7 @@ impl Player<'_> {
         tx.execute(
             STATS,
             params![
-                format!("{room}:{user}"),
+                player_id(room, user),
                 room,
                 user,
                 surrendered,
@@ -411,7 +425,7 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
         result: if correct { "CORRECT" } else { "SURRENDER" },
         participant_count: u32::try_from(players.len().max(1)).map_err(|_| Error::InvalidData)?,
         question_count: game.total,
-        hint_count: u32::from(round.hint.is_some()),
+        hint_count: u32::try_from(round.hints.len()).map_err(|_| Error::InvalidData)?,
         completed_at: &completed,
     };
     let counts = Counts::load(tx, round, &scope, now)?;

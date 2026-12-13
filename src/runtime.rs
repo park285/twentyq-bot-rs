@@ -75,6 +75,14 @@ pub async fn serve(env: &Env) -> Result<(), Error> {
         }
     };
     let store = Arc::new(Store::open(&config.database).await?);
+    let write_wait = config
+        .workers
+        .inbox
+        .budget
+        .settlement
+        .saturating_mul(2)
+        .max(config.workers.pending.budget.settlement.saturating_mul(2))
+        .max(store::ADMISSION_TIMEOUT);
     let result = async {
         let listeners = Listeners::bind(&config).await?;
         let service = Service::new(
@@ -88,20 +96,17 @@ pub async fn serve(env: &Env) -> Result<(), Error> {
     }
     .await;
     store.write_tasks.close();
-    timeout(store::ADMISSION_TIMEOUT, store.write_tasks.wait())
-        .await
-        .map_err(|_| Error::Drain)?;
-    let closing = Arc::try_unwrap(store)
-        .map_err(|_| Error::Drain)?
-        .close()
-        .await;
-    result?;
-    Ok(closing?)
+    let closing = match timeout(write_wait, store.write_tasks.wait()).await {
+        Ok(()) => store.close().await.map_err(Error::State),
+        Err(_) => Err(Error::Drain),
+    };
+    result.and(closing)
 }
 
 struct Listeners {
     server: iris_h3::Server,
     probes: TcpListener,
+    health: Option<TcpListener>,
 }
 
 impl Listeners {
@@ -110,7 +115,15 @@ impl Listeners {
         let probes = TcpListener::bind(config.probes)
             .await
             .map_err(|_| Error::Listener)?;
-        Ok(Self { server, probes })
+        let health = match config.health {
+            Some(addr) => Some(TcpListener::bind(addr).await.map_err(|_| Error::Listener)?),
+            None => None,
+        };
+        Ok(Self {
+            server,
+            probes,
+            health,
+        })
     }
 }
 
@@ -152,14 +165,14 @@ impl Service {
         let mut tasks = self.start_workers(listeners, metrics);
         let result = self.stop_on_exit(&mut tasks, shutdown).await;
         self.stop.cancel();
-        let workers = self.drain(&mut tasks).await;
-        let close = self
-            .webhook
-            .close_within(self.workers.grace)
-            .await
-            .map_err(|_| Error::Drain);
+        let (close, workers) = tokio::join!(
+            self.webhook.close_within(self.workers.grace),
+            self.drain(&mut tasks)
+        );
         self.iris.close().await;
-        result.and(workers).and(close)
+        result
+            .and(workers)
+            .and_then(|()| close.map_err(|_| Error::Drain))
     }
 
     async fn stop_on_exit(
@@ -183,8 +196,15 @@ impl Service {
         listeners: Listeners,
         metrics: Option<TcpListener>,
     ) -> Tasks {
-        let Listeners { server, probes } = listeners;
+        let Listeners {
+            server,
+            probes,
+            health,
+        } = listeners;
         let mut tasks = Tasks::new();
+        if let Some(health) = health {
+            tasks.spawn(Arc::clone(self).listen(health, ingress::Plane::Health));
+        }
         if let Some(metrics) = metrics {
             tasks.spawn(Arc::clone(self).sample_queues());
             tasks.spawn(Arc::clone(self).listen(metrics, ingress::Plane::Metrics));
@@ -215,10 +235,14 @@ impl Service {
 
     fn drain_budget(&self) -> Duration {
         let delivery = self.workers.replies.delivery;
-        let max = self.workers.inbox.budget.attempt + self.workers.inbox.budget.settlement;
-        max.max(self.workers.pending.budget.attempt + self.workers.pending.budget.settlement)
-            .max(delivery.timeout + delivery.finish_timeout)
-            .max(Duration::from_secs(30))
+        let max = self.workers.inbox.budget.attempt
+            + self.workers.inbox.budget.settlement.saturating_mul(2);
+        max.max(
+            self.workers.pending.budget.attempt
+                + self.workers.pending.budget.settlement.saturating_mul(2),
+        )
+        .max(delivery.timeout + delivery.finish_timeout)
+        .max(Duration::from_secs(30))
             + self.workers.grace
     }
 

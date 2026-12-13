@@ -5,7 +5,8 @@ mod corpus;
 pub use corpus::Corpus;
 
 use super::{
-    Assessment, Error, MAX_RESPONSE, MODEL, Panel, Scale, Thresholds, Verdict, questions, response,
+    Assessment, Error, MAX_RESPONSE, MODEL, PrimaryGuess, Scale, Thresholds, Verdict, questions,
+    response,
 };
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -164,7 +165,7 @@ impl LabeledResponse {
             Task::Property => Ok(label(self.answer.answer(thresholds)?.result, Scale::text)),
             Task::Guess => Ok(label(
                 self.answer.guess(thresholds)?.result,
-                |panel: Panel| match panel.verdict() {
+                |guess: PrimaryGuess| match guess.verdict() {
                     Verdict::Accept => "ACCEPT",
                     Verdict::Close => "CLOSE",
                     Verdict::Reject => "REJECT",

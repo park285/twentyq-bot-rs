@@ -43,8 +43,6 @@ pub enum Error {
     Config(#[from] envutil::Error),
     #[error("invalid worker budget or command prefix")]
     Settings,
-    #[error("queued guess is cooling down")]
-    Cooldown(u64),
     #[error("game preparation timed out")]
     Timeout,
 }
@@ -73,7 +71,7 @@ impl Budget {
         if self.lease.as_millis() < 3
             || self.attempt.is_zero()
             || self.settlement.as_millis() == 0
-            || self.settlement >= self.lease
+            || self.settlement.saturating_mul(3) >= self.lease
             || self.dead_retention.as_millis() == 0
             || self.retry_base.as_millis() == 0
             || self.retry_base > self.retry_max
@@ -168,6 +166,14 @@ impl Bot {
         self.catalog.pin_replay_topic(category, reference)
     }
 
+    pub(crate) fn canonical_topic(&self, name: &str) -> Option<&str> {
+        self.catalog.canonical_name(name)
+    }
+
+    pub(crate) fn has_topic(&self, name: &str) -> bool {
+        self.catalog.has_name(name)
+    }
+
     pub fn prefix(&self) -> &str {
         &self.prefix
     }
@@ -205,7 +211,7 @@ impl Bot {
             Err(Error::State(error)) if error.commit_unknown() => AttemptOutcome::OutcomeUnknown,
             Ok(_) => AttemptOutcome::Success,
             Err(Error::Timeout) => AttemptOutcome::Timeout,
-            Err(Error::State(store::Error::Fenced)) => AttemptOutcome::Canceled,
+            Err(Error::State(error)) if error.is_fenced() => AttemptOutcome::Canceled,
             Err(_) => AttemptOutcome::Failed,
         };
         meter.totals.record_attempt(outcome);
@@ -235,9 +241,6 @@ impl Bot {
             Ok(Incoming::Discard(reason)) => return self.ignore(claim, Some(reason)).await,
             Ok(Incoming::Command(turn)) => turn,
         };
-        if self.store.defer_behind_pending(&claim, &turn).await? {
-            return Ok(Progress::Deferred);
-        }
         self.execute(claim, turn, budget).await
     }
 
@@ -245,6 +248,11 @@ impl Bot {
         let Some(command) = turn.command(&self.prefix) else {
             return self.ignore(claim, None).await;
         };
+        let priority =
+            matches!(command, Command::Admin(_)) && self.access.denial(&turn, &command).is_none();
+        if !priority && self.store.defer_behind_pending(&claim, &turn).await? {
+            return Ok(Progress::Deferred);
+        }
         let action = Action {
             claim: &claim,
             turn: &turn,
@@ -253,7 +261,6 @@ impl Bot {
         let (round, plan) = match prepared {
             Ok(prepared) => prepared,
             Err(error @ Error::State(_)) => return Err(error),
-            Err(Error::Cooldown(seconds)) => return self.defer_guess(claim, budget, seconds).await,
             Err(error) => {
                 let failure = match &error {
                     Error::Timeout => Failure::CallbackTimeout,
@@ -284,21 +291,23 @@ impl Bot {
         })
     }
 
-    async fn defer_guess(
-        &self,
-        claim: Claim,
-        budget: Budget,
-        seconds: u64,
-    ) -> Result<Progress, Error> {
-        self.store
-            .defer_cooldown(claim, Duration::from_secs(seconds), budget.settlement)
-            .await?;
-        Ok(Progress::Deferred)
-    }
-
     async fn ignore(&self, claim: Claim, reason: Option<&'static str>) -> Result<Progress, Error> {
         self.store.ignore(claim, reason).await?;
         Ok(Progress::Completed)
+    }
+
+    async fn renew_lease(&self, claim: &Claim, lease: Duration) -> Result<(), Error> {
+        for attempt in 0..2 {
+            match self.store.renew(claim, lease).await {
+                Ok(()) => return Ok(()),
+                Err(error) if error.is_contention() && attempt == 0 => {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) if error.is_contention() => return Ok(()),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
     }
 
     async fn prepare_with_lease(
@@ -315,7 +324,7 @@ impl Bot {
         loop {
             tokio::select! {
                 result = &mut work => return result.map_err(|_| Error::Timeout)?,
-                _ = renewal.tick() => self.store.renew(action.claim, budget.lease).await?,
+                _ = renewal.tick() => self.renew_lease(action.claim, budget.lease).await?,
             }
         }
     }
@@ -339,7 +348,22 @@ impl Bot {
         let action = self
             .dispatch_with_waiting(action, command, round.as_ref())
             .await;
-        let mut plan = match action {
+        let mut plan = Self::response_plan(action, command)?;
+        plan.participation = match (&plan.change, command.participation()) {
+            (Change::None, Participation::Register) => Participation::UpdateNickname,
+            (_, participation) => participation,
+        };
+        if matches!(turn.lane, crate::turn::Lane::Chain { .. })
+            && matches!(plan.change, Change::None)
+            && let Some(active) = &round
+        {
+            plan.replies.extend(active.status(None));
+        }
+        Ok((round, plan))
+    }
+
+    fn response_plan(action: Result<Plan, Error>, command: &Command<'_>) -> Result<Plan, Error> {
+        Ok(match action {
             Ok(plan) => plan,
             Err(Error::Decisions(error)) => {
                 let key = match error {
@@ -348,28 +372,22 @@ impl Bot {
                     decisions::Error::Timeout => "error.ai_timeout",
                     _ => "error.generic_error",
                 };
-                return Ok((round, Plan::reply(fixed(key))));
+                Plan::reply(fixed(key))
             }
             Err(Error::State(store::Error::InvalidData))
                 if matches!(command, Command::UserStats(_)) =>
             {
-                return Ok((round, Plan::reply(fixed("error.generic_error"))));
+                Plan::reply(fixed("error.generic_error"))
             }
             Err(Error::Generation(error)) => {
                 let key = match error {
                     vertex::Error::Timeout => "error.ai_timeout",
                     _ => "error.generic_error",
                 };
-                return Ok((round, Plan::reply(fixed(key))));
+                Plan::reply(fixed(key))
             }
             Err(error) => return Err(error),
-        };
-        if plan.participation == Participation::None
-            && !matches!(command, Command::Ask(_) | Command::Chain { .. })
-        {
-            plan.participation = command.participation();
-        }
-        Ok((round, plan))
+        })
     }
 
     fn with_prefix(&self, key: &str) -> String {
@@ -385,7 +403,7 @@ impl Bot {
         let waiting = |key| self.store.waiting(action.claim, action.turn, fixed(key));
         match command {
             Command::Start(_) if round.is_none() => waiting("start.waiting").await?,
-            Command::Hint(_) if round.is_some_and(|game| game.hint.is_none()) => {
+            Command::Hint(_) if round.is_some_and(|game| game.hints.is_empty()) => {
                 waiting("hint.waiting").await?;
             }
             Command::Ask(_) if action.claim.pending_id().is_none() => {
@@ -445,6 +463,7 @@ impl Bot {
             ),
             Command::Reject => Plan::reply(fixed("vote.reject_not_supported")),
             Command::Unknown => Plan::reply(fixed("error.unknown_command")),
+            Command::TooManyQuestions => Plan::reply(fixed("error.chain_limit")),
             Command::Admin(command) => admin_plan(*command, round),
             Command::RoomStats(period) => {
                 Plan::reply(self.store.room_stats(turn.scope.room(), *period).await?)
@@ -489,19 +508,31 @@ impl Bot {
     }
 
     async fn hint(&self, claim: &Claim, round: &Round) -> Result<Plan, Error> {
-        if round.hint.is_some() {
+        if !round.hints.is_empty() {
             return Ok(Plan::reply(render(
                 "error.hint_limit_exceeded",
-                &[("hintCount", "1"), ("maxHints", "1"), ("remaining", "0")],
+                &[
+                    ("hintCount", &round.hints.len().to_string()),
+                    ("maxHints", "1"),
+                    ("remaining", "0"),
+                ],
             )));
         }
         self.store.begin_model(claim).await?;
-        let hint = self.vertex.hint(&round.topic).await?;
+        let hint = match self.vertex.hint_once(&round.topic).await {
+            Ok(hint) => hint,
+            Err(vertex::Error::InvalidOutput) => {
+                self.store.check_review_lease(claim).await?;
+                self.vertex.hint_once(&round.topic).await?
+            }
+            Err(error) => return Err(error.into()),
+        };
         let message = render("hint.generated", &[("hintNumber", "1"), ("content", &hint)]);
         Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))
     }
 
     fn vote(&self, round: &Round, result: VoteResult) -> Plan {
+        let refresh = matches!(result, VoteResult::Refresh(_));
         let (key, vote) = match result {
             VoteResult::Finish => {
                 return Plan::new(Change::Surrender, vec![Reply::Text(round.surrender())]);
@@ -521,10 +552,14 @@ impl Bot {
                 ("prefix", &self.prefix),
                 ("required", &required.to_string()),
                 ("current", &current.to_string()),
-                ("remain", &(required - current).to_string()),
+                ("remain", &required.saturating_sub(current).to_string()),
             ],
         );
-        Plan::new(Change::Ballot(vote), vec![Reply::Text(text)])
+        if refresh {
+            Plan::reply(text)
+        } else {
+            Plan::new(Change::Ballot(vote), vec![Reply::Text(text)])
+        }
     }
 
     fn model_info(&self) -> String {
@@ -550,7 +585,7 @@ fn admin_plan(command: Admin, round: Option<&Round>) -> Plan {
         Admin::ForceEnd => match round {
             None => Plan::reply(fixed("error.no_session_short")),
             Some(game) => Plan::new(
-                Change::Surrender,
+                Change::ForceEnd,
                 vec![Reply::Text(format!(
                     "{}{}",
                     fixed("admin.force_end_prefix"),

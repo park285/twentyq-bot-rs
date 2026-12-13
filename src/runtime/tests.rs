@@ -114,6 +114,8 @@ async fn signed_h3_routes_decisions_hints_and_room_replies_to_their_own_threads(
     let server = tls::server(dir.path());
     let probes = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let http = probes.local_addr().unwrap();
+    let health = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let health_addr = health.local_addr().unwrap();
     let monitor = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let metrics = monitor.local_addr().unwrap();
     let addr = server.local_addr().unwrap();
@@ -127,18 +129,15 @@ async fn signed_h3_routes_decisions_hints_and_room_replies_to_their_own_threads(
     let stop_peer = CancellationToken::new();
     let iris = spawn_peer(endpoint, tx, stop_peer.clone());
     let stop = CancellationToken::new();
-    let shutdown = stop.clone();
-    let work = tokio::spawn(async move {
-        service
-            .supervise(
-                Listeners { server, probes },
-                Some(monitor),
-                shutdown.cancelled(),
-            )
-            .await
-    });
+    let listeners = Listeners {
+        server,
+        probes,
+        health: Some(health),
+    };
+    let work = spawn_service(service, listeners, monitor, stop.clone());
     timeout(Duration::from_secs(12), async {
         let local = verify_probes(http).await;
+        verify_health_only(health_addr).await;
         start_and_repeat(&client, &mut rx).await;
         check_hint_thread(&client, &listener, &mut rx).await;
         check_question(&client, listener, &mut rx).await;
@@ -158,6 +157,31 @@ async fn signed_h3_routes_decisions_hints_and_room_replies_to_their_own_threads(
     assert_eq!(iris.await.unwrap(), iris_h3::Drained::Complete);
     assert!(rx.try_recv().is_err());
     Arc::try_unwrap(store).ok().unwrap().close().await.unwrap();
+}
+
+fn spawn_service(
+    service: Arc<Service>,
+    listeners: Listeners,
+    monitor: TcpListener,
+    stop: CancellationToken,
+) -> tokio::task::JoinHandle<Result<(), Error>> {
+    tokio::spawn(async move {
+        service
+            .supervise(listeners, Some(monitor), stop.cancelled())
+            .await
+    })
+}
+
+async fn verify_health_only(addr: SocketAddr) {
+    let client = verify_probes(addr).await;
+    for path in ["/admin/sessions", "/metrics", "/api/twentyq/riddles"] {
+        let response = client
+            .get(format!("http://{addr}{path}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
 }
 
 fn spawn_peer(
@@ -442,6 +466,14 @@ async fn only_definite_write_contention_yields_the_worker_without_stopping_the_s
         store::Error::Sql(busy()),
     ] {
         assert!(!respond(error).unwrap());
+    }
+    for fenced in [
+        store::Error::Fenced,
+        store::Error::Stale,
+        store::Error::Shared(Arc::new(store::Error::Fenced)),
+        store::Error::Shared(Arc::new(store::Error::Stale)),
+    ] {
+        assert!(!respond(fenced).unwrap());
     }
     assert!(respond(store::Error::CommitUnknown(busy())).is_err());
     assert!(respond(store::Error::Database(sqlitedb::Error::Closed)).is_err());

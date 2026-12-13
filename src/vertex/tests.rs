@@ -87,7 +87,7 @@ async fn serve(listener: &TcpListener, value: &Value) -> Value {
 #[tokio::test]
 async fn hint_uses_vertex_stream_and_only_returns_indirect_korean_text() {
     let (client, listener) = local().await;
-    let response = json!({"hints":["   ","밤에 눈이 밝습니다."],"thought_signature":""});
+    let response = json!({"hints":["밤에 눈이 밝습니다."],"thought_signature":""});
     let mut topic = topic();
     topic
         .details
@@ -98,16 +98,27 @@ async fn hint_uses_vertex_stream_and_only_returns_indirect_korean_text() {
     assert!(request.to_string().contains("수염"));
     assert_eq!(
         request["generationConfig"]["responseJsonSchema"]["properties"]["hints"]["maxItems"],
-        3
+        1
     );
 }
 
 #[test]
 fn hints_reject_leaks_unknown_fields_and_excess_items() {
+    let mut animal = topic();
+    animal.name = "개".to_owned();
+    assert!(
+        hint_from(
+            json!({"hints":["날개가 없습니다."],"thought_signature":""}),
+            &animal
+        )
+        .is_ok()
+    );
     for list in [
         json!([]),
         json!([""]),
         json!(["고 양.이"]),
+        json!(["초성은 ㄱㅇㅇ입니다."]),
+        json!(["하나", "둘"]),
         json!(["야옹이입니다."]),
         json!(["수염이 있죠."]),
         json!(["hint"]),
@@ -122,6 +133,40 @@ fn hints_reject_leaks_unknown_fields_and_excess_items() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn single_char_hint_filter_catches_particles_and_skips_counters() {
+    let check = |name: &str, text: &str| {
+        let mut item = topic();
+        item.name = name.to_owned();
+        hint_from(json!({"hints":[text],"thought_signature":""}), &item).is_ok()
+    };
+    for (name, allowed) in [
+        ("개", "두 개가 있습니다."),
+        ("개", "세 개로 나뉩니다."),
+        ("개", "3 개를 사용합니다."),
+        ("개", "개인 소장품으로 인기 있습니다."),
+        ("매", "매일 사용하는 물건입니다."),
+        ("말", "말로 표현하기 어렵습니다."),
+    ] {
+        assert!(check(name, allowed), "{name}: {allowed}");
+    }
+    for (name, leaked) in [
+        ("개", "개는 친구입니다."),
+        ("개", "개예요."),
+        ("개", "개에게 먹이를 줍니다."),
+        ("개", "개이고 친근합니다."),
+        ("곰", "겨울잠을 자는 곰이죠."),
+        ("집", "집에 있습니다."),
+        ("산", "산에서 자랍니다."),
+        ("말", "말로 이동합니다."),
+        ("말", "말로 다른 지역에 갑니다."),
+        ("말", "말로 하는 경주입니다."),
+        ("말", "말로만 이동합니다."),
+    ] {
+        assert!(!check(name, leaked), "{name}: {leaked}");
+    }
 }
 
 #[test]
@@ -298,4 +343,44 @@ async fn review_times_out_before_the_model_deadline() {
     let mut stats = String::new();
     generator.write_metrics(&mut stats).unwrap();
     assert!(stats.contains("twentyq_review_results_total{outcome=\"timeout\"} 1\n"));
+}
+
+#[tokio::test]
+async fn hint_retries_once_when_first_output_leaks_the_target() {
+    let (client, listener) = local().await;
+    let first = json!({"hints":["고양이는 귀엽습니다."],"thought_signature":""});
+    let second = json!({"hints":["밤에 활동합니다."],"thought_signature":""});
+    let cat = topic();
+    let serve_both = async {
+        serve(&listener, &first).await;
+        serve(&listener, &second).await;
+    };
+    let (result, ()) = tokio::join!(client.hint(&cat), serve_both);
+    assert_eq!(result.unwrap(), "밤에 활동합니다.");
+}
+
+#[tokio::test]
+async fn review_scales_max_output_tokens_with_thinking_level() {
+    for (level, expected) in [("low", 1024), ("medium", 4096), ("high", 8192)] {
+        let (decisions, listener) = crate::decisions::tests::local_client().await;
+        let env = Env::from_pairs([("GEMINI_THINKING_LEVEL", level)]);
+        let generator = Vertex::local_gemini(&env, &decisions, &listener);
+        let output = json!({"playable":true,"decision":"예"});
+        let body = format!(
+            "data: {}\n\n",
+            json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]})
+        );
+        let (answer, (_, request)) = tokio::join!(
+            generator.review_property(
+                crate::decisions::PropertyEvidence {
+                    candidate: None,
+                    certain: false,
+                },
+                "{}",
+            ),
+            serve_json(&listener, 200, "text/event-stream", &body)
+        );
+        assert_eq!(answer, Some(crate::game::Scale::Yes));
+        assert_eq!(request["generationConfig"]["maxOutputTokens"], expected);
+    }
 }

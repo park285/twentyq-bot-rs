@@ -15,6 +15,7 @@ use crate::topics;
 mod auth;
 mod metrics;
 mod review;
+pub(crate) const REVIEW_TIMEOUT: Duration = Duration::from_secs(12);
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -320,17 +321,38 @@ impl Vertex {
         stream.finish()
     }
 
-    pub(crate) async fn hint(&self, topic: &Topic) -> Result<String, Error> {
+    pub(crate) async fn hint_once(&self, topic: &Topic) -> Result<String, Error> {
         let schema = json!({
             "type":"object","additionalProperties":false, "required":["hints","thought_signature"],
-            "properties":{"hints":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":3},
+            "properties":{"hints":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1},
                           "thought_signature":{"type":"string"}}
         });
         let input = json!({"target": topic.name, "category": topic.category, "details": topic.model_details(true)});
-        let value = self
-            .generate(&instructions(&PROMPTS.generate_hints), &input, &schema)
-            .await?;
+        let system = instructions(&PROMPTS.generate_hints);
+        let value = tokio::time::timeout(self.timeout, self.generate(&system, &input, &schema))
+            .await
+            .map_err(|_| Error::Timeout)??;
         hint_from(value, topic)
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn hint(&self, topic: &Topic) -> Result<String, Error> {
+        let deadline = tokio::time::Instant::now() + self.timeout;
+        for attempt in 0..2 {
+            let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now())
+            else {
+                return Err(Error::Timeout);
+            };
+            match tokio::time::timeout(remaining, self.hint_once(topic))
+                .await
+                .map_err(|_| Error::Timeout)?
+            {
+                Ok(hint) => return Ok(hint),
+                Err(Error::InvalidOutput) if attempt == 0 => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Err(Error::InvalidOutput)
     }
 
     pub(crate) async fn select(
@@ -344,12 +366,19 @@ impl Vertex {
         };
         let excluded = Category::ALL
             .into_iter()
-            .filter(|c| *c == Category::Movie && request == TopicRequest::Default)
+            .filter(|c| *c == Category::Movie && !request.allows(*c))
             .collect::<Vec<_>>();
         let system = instructions(&PROMPTS.select_topic);
+        let deadline = tokio::time::Instant::now() + self.timeout;
         for _ in 0..4 {
             let input = json!({"requested_category": category, "excluded_categories":excluded, "banned_topics":banned});
-            let value = self.generate(&system, &input, &topic_schema()).await?;
+            if tokio::time::Instant::now() >= deadline {
+                return Err(Error::Timeout);
+            }
+            let value =
+                tokio::time::timeout_at(deadline, self.generate(&system, &input, &topic_schema()))
+                    .await
+                    .map_err(|_| Error::Timeout)??;
             let topic = topic_from(value)?;
             if request.allows(topic.category)
                 && topics::eligible(&topic)
@@ -388,7 +417,7 @@ fn hint_from(value: Value, topic: &Topic) -> Result<String, Error> {
         _signature: String,
     }
     let response: Hints = serde_json::from_value(value).map_err(|_| Error::InvalidOutput)?;
-    if !(1..=3).contains(&response.hints.len()) {
+    if response.hints.len() != 1 {
         return Err(Error::InvalidOutput);
     }
     let first = response
@@ -409,11 +438,167 @@ fn hint_from(value: Value, topic: &Topic) -> Result<String, Error> {
         .chain(std::iter::once(topic.name.as_str()));
     if restricted
         .map(crate::guard::compact)
-        .any(|s| !s.is_empty() && key.contains(&s))
+        .any(|s| hint_mentions(first, &key, &s))
     {
         return Err(Error::InvalidOutput);
     }
     Ok(first.to_owned())
+}
+
+fn is_counter_determiner(word: &str) -> bool {
+    matches!(
+        word,
+        "한" | "두"
+            | "세"
+            | "네"
+            | "다섯"
+            | "여섯"
+            | "일곱"
+            | "여덟"
+            | "아홉"
+            | "열"
+            | "여러"
+            | "몇"
+            | "수십"
+            | "수백"
+    ) || word.chars().last().is_some_and(|c| c.is_ascii_digit())
+}
+
+fn is_single_char_false_positive(
+    answer: &str,
+    suffix: &str,
+    prev: Option<&str>,
+    next: Option<&str>,
+) -> bool {
+    if answer == "개" && prev.is_some_and(is_counter_determiner) {
+        return true;
+    }
+    answer == "말"
+        && matches!(suffix, "로" | "로만")
+        && next.is_some_and(|following| {
+            [
+                "표현",
+                "설명",
+                "전달",
+                "전하",
+                "이루",
+                "다할",
+                "다하",
+                "소통",
+                "주고받",
+                "풀어",
+            ]
+            .into_iter()
+            .any(|stem| following.starts_with(stem))
+        })
+}
+
+const SINGLE_CHAR_SUFFIXES: &[&str] = &[
+    "",
+    "은",
+    "는",
+    "이",
+    "가",
+    "을",
+    "를",
+    "의",
+    "도",
+    "로",
+    "으로",
+    "로만",
+    "으로만",
+    "에",
+    "에서",
+    "에게",
+    "한테",
+    "까지",
+    "부터",
+    "마다",
+    "밖에",
+    "보다",
+    "만",
+    "나",
+    "이나",
+    "야",
+    "이야",
+    "예요",
+    "이에요",
+    "인가",
+    "인지",
+    "이고",
+    "고",
+    "이죠",
+    "죠",
+    "이며",
+    "며",
+    "이라",
+    "라",
+    "이라서",
+    "라서",
+    "이라면",
+    "라면",
+    "이니까",
+    "니까",
+    "이랑",
+    "랑",
+    "하고",
+    "에는",
+    "에도",
+    "에만",
+    "에서는",
+    "에서도",
+    "로는",
+    "로도",
+    "으로는",
+    "으로도",
+    "입니다",
+    "이다",
+    "처럼",
+    "와",
+    "과",
+];
+
+fn single_char_match(words: &[&str], index: usize, answer: &str) -> bool {
+    let compact = crate::guard::compact(words[index]);
+    let Some(suffix) = compact.strip_prefix(answer) else {
+        return false;
+    };
+    SINGLE_CHAR_SUFFIXES.contains(&suffix)
+        && !is_single_char_false_positive(
+            answer,
+            suffix,
+            index.checked_sub(1).and_then(|i| words.get(i).copied()),
+            words.get(index + 1).copied(),
+        )
+}
+
+fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {
+    if answer.is_empty() {
+        return false;
+    }
+    if answer.chars().count() == 1 {
+        let words: Vec<&str> = text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect();
+        return (0..words.len()).any(|index| single_char_match(&words, index, answer));
+    }
+    if key.contains(answer) {
+        return true;
+    }
+    if !answer.chars().all(|c| ('가'..='힣').contains(&c)) {
+        return false;
+    }
+    let initials: String = answer
+        .chars()
+        .filter_map(|c| {
+            let n = (u32::from(c) - u32::from('가')) / (21 * 28);
+            "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+                .chars()
+                .nth(usize::try_from(n).ok()?)
+        })
+        .collect();
+    key.contains(&crate::guard::compact(&initials))
 }
 
 fn topic_schema() -> Value {

@@ -1,7 +1,8 @@
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant as StdInstant, SystemTime, UNIX_EPOCH};
 
-use sqlitedb::rusqlite::{self, OptionalExtension, Transaction, params};
+use sqlitedb::rusqlite::{self, Connection, OpenFlags, OptionalExtension, Transaction, params};
 use sqlitedb::{Db, DbPath, Migration, Options, Priority, WriteError, WriteOptions};
 
 mod activity;
@@ -14,9 +15,7 @@ pub(crate) use commit::{CommitOutcome, GameCommit, GameWriter};
 mod delivery;
 pub(crate) use delivery::Sweep;
 pub use delivery::{Delivery, DeliveryPolicy, Publisher};
-mod import;
 mod inbox;
-pub use import::ImportReport;
 mod message;
 mod outbox;
 mod queue;
@@ -75,17 +74,15 @@ pub enum Error {
     },
     #[error("cannot open a missing or uninitialized TwentyQ store")]
     MissingOrigin,
-    #[error("invalid or incomplete TwentyQ PostgreSQL snapshot")]
-    Snapshot,
     #[error("a fresh install requires a new database path")]
     NotEmpty,
     #[error("unexpected system clock or duration")]
     Time,
     #[error("SQLite operation failed")]
     Database(#[from] sqlitedb::Error),
-    #[error("SQLite group commit failed")]
-    Shared(#[source] std::sync::Arc<Self>),
-    #[error("SQLite statement failed")]
+    #[error("SQLite group commit failed: {0}")]
+    Shared(#[source] Arc<Self>),
+    #[error("SQLite statement failed (extended code: {:?})", .0.sqlite_error().map(|e| e.extended_code))]
     Sql(#[from] rusqlite::Error),
     #[error("SQLite commit outcome unknown")]
     CommitUnknown(#[source] rusqlite::Error),
@@ -101,13 +98,40 @@ pub enum Error {
     Fenced,
     #[error("game state changed during preparation")]
     Stale,
+    #[error("SQLite WAL requires writable recovery before read-only inspection")]
+    WalRecoveryRequired,
 }
 
 impl Error {
+    fn is_row_constraint(&self) -> bool {
+        use rusqlite::ffi;
+        matches!(self, Self::Sql(error) if error.sqlite_error().is_some_and(|e| matches!(
+            e.extended_code.get(),
+            ffi::SQLITE_CONSTRAINT_PRIMARYKEY | ffi::SQLITE_CONSTRAINT_UNIQUE
+                | ffi::SQLITE_CONSTRAINT_NOTNULL | ffi::SQLITE_CONSTRAINT_CHECK
+        )))
+    }
+
     pub(crate) fn commit_unknown(&self) -> bool {
         match self {
             Self::Shared(err) => err.commit_unknown(),
             Self::CommitUnknown(_) => true,
+            _ => false,
+        }
+    }
+
+    pub(crate) fn is_fenced(&self) -> bool {
+        match self {
+            Self::Shared(err) => err.is_fenced(),
+            Self::Fenced => true,
+            _ => false,
+        }
+    }
+
+    pub(crate) fn is_fenced_or_stale(&self) -> bool {
+        match self {
+            Self::Shared(err) => err.is_fenced_or_stale(),
+            Self::Fenced | Self::Stale => true,
             _ => false,
         }
     }
@@ -149,14 +173,32 @@ pub struct Store {
     pub(crate) write_tasks: tokio_util::task::TaskTracker,
 }
 
+#[derive(Clone, Copy)]
+struct Anchor {
+    wall: i64,
+    at: StdInstant,
+}
+
 #[derive(Clone)]
 struct Clock {
     read: fn() -> SystemTime,
+    mono: fn() -> StdInstant,
+    anchor: Arc<Mutex<Option<Anchor>>>,
     #[cfg(test)]
-    millis: std::sync::Arc<std::sync::atomic::AtomicI64>,
+    millis: Arc<std::sync::atomic::AtomicI64>,
 }
 
 impl Clock {
+    fn system() -> Self {
+        Self {
+            read: SystemTime::now,
+            mono: StdInstant::now,
+            anchor: Arc::default(),
+            #[cfg(test)]
+            millis: Arc::default(),
+        }
+    }
+
     fn now(&self) -> Result<i64, Error> {
         #[cfg(test)]
         {
@@ -168,7 +210,44 @@ impl Clock {
         let elapsed = (self.read)()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| Error::Time)?;
-        i64::try_from(elapsed.as_millis()).map_err(|_| Error::Time)
+        let wall = i64::try_from(elapsed.as_millis()).map_err(|_| Error::Time)?;
+        let at = (self.mono)();
+        let mut guard = self
+            .anchor
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let now = match *guard {
+            None => {
+                *guard = Some(Anchor { wall, at });
+                wall
+            }
+            Some(prev) => Self::advance(&mut guard, prev, wall, at)?,
+        };
+        Ok(now)
+    }
+
+    fn advance(
+        guard: &mut Option<Anchor>,
+        prev: Anchor,
+        wall: i64,
+        at: StdInstant,
+    ) -> Result<i64, Error> {
+        let delta = i64::try_from(at.saturating_duration_since(prev.at).as_millis())
+            .map_err(|_| Error::Time)?;
+        let stepped = prev.wall.checked_add(delta).ok_or(Error::Time)?;
+        if wall > stepped {
+            *guard = Some(Anchor { wall, at });
+            Ok(wall)
+        } else if delta > 0 {
+            let step = Duration::from_millis(u64::try_from(delta).map_err(|_| Error::Time)?);
+            *guard = Some(Anchor {
+                wall: stepped,
+                at: prev.at.checked_add(step).unwrap_or(at),
+            });
+            Ok(stepped)
+        } else {
+            Ok(prev.wall)
+        }
     }
 }
 
@@ -246,11 +325,7 @@ impl Store {
             activity: activity::Activity::default(),
             write_tasks: tokio_util::task::TaskTracker::new(),
             db: Db::open(DbPath::try_from(path)?, Options::default()).await?,
-            clock: Clock {
-                read: SystemTime::now,
-                #[cfg(test)]
-                millis: std::sync::Arc::default(),
-            },
+            clock: Clock::system(),
         })
     }
 
@@ -268,27 +343,39 @@ impl Store {
     }
 
     pub async fn origin(&self) -> Result<Origin, Error> {
-        self.db
-            .read(|conn| {
-                let disposition = conn
-                    .query_row(READ_ORIGIN, [], |row| row.get::<_, String>(0))
-                    .optional()?;
-                match disposition.as_deref() {
-                    Some("fresh") => Ok(Origin::Fresh),
-                    Some("imported") => Ok(Origin::Imported),
-                    _ => Err(Error::MissingOrigin),
+        self.db.read(read_origin).await
+    }
+
+    pub async fn inspect(path: &Path) -> Result<Origin, Error> {
+        if !path.is_file() {
+            return Err(Error::MissingOrigin);
+        }
+        let path = path.to_owned();
+        let now = Clock::system().now()?;
+        tokio::task::spawn_blocking(move || {
+            let has_sidecar =
+                sidecar_non_empty(&path, "-wal") || sidecar_non_empty(&path, "-journal");
+            match open_inspect(&path, false, now) {
+                Ok(origin) => Ok(origin),
+                Err(Error::Sql(err)) if is_readonly_open(&err) && has_sidecar => {
+                    Err(Error::WalRecoveryRequired)
                 }
-            })
-            .await
+                Err(Error::Sql(err)) if is_readonly_open(&err) && !has_sidecar => {
+                    open_inspect(&path, true, now)
+                }
+                Err(err) => Err(err),
+            }
+        })
+        .await
+        .map_err(|_| Error::InvalidData)?
     }
 
     pub async fn check(&self) -> Result<Origin, Error> {
-        let origin = self.origin().await?;
-        self.db.read(statistics::validate).await?;
-        Ok(origin)
+        let now = self.now()?;
+        self.db.read(move |db| check_connection(db, now)).await
     }
 
-    pub async fn close(self) -> Result<(), Error> {
+    pub async fn close(&self) -> Result<(), Error> {
         Ok(self.db.close().await?)
     }
 
@@ -321,4 +408,144 @@ impl Store {
     pub(crate) fn now(&self) -> Result<i64, Error> {
         self.clock.now()
     }
+}
+
+fn read_origin(conn: &Connection) -> Result<Origin, Error> {
+    let exists: bool = conn.query_one(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'twentyq_state_origin')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Err(Error::MissingOrigin);
+    }
+    let disposition = conn
+        .query_row(READ_ORIGIN, [], |row| row.get::<_, String>(0))
+        .optional()?;
+    match disposition.as_deref() {
+        Some("fresh") => Ok(Origin::Fresh),
+        Some("imported") => Ok(Origin::Imported),
+        _ => Err(Error::MissingOrigin),
+    }
+}
+
+fn sidecar_non_empty(path: &Path, suffix: &str) -> bool {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(suffix);
+    Path::new(&name).metadata().is_ok_and(|meta| meta.len() > 0)
+}
+
+fn is_readonly_open(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::ReadOnly | rusqlite::ErrorCode::CannotOpen)
+    )
+}
+
+fn immutable_uri(path: &Path) -> Result<String, Error> {
+    let raw = path.to_str().ok_or(Error::InvalidData)?;
+    let encoded = raw
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
+    Ok(format!("file:{encoded}?mode=ro&immutable=1"))
+}
+
+fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error> {
+    let conn = if immutable {
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX
+            | OpenFlags::SQLITE_OPEN_URI;
+        Connection::open_with_flags(immutable_uri(path)?, flags)?
+    } else {
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        Connection::open_with_flags(path, flags)?
+    };
+    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.execute_batch("PRAGMA query_only = 1; PRAGMA temp_store = memory;")?;
+    check_connection(&conn, now)
+}
+
+fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
+    use sha2::{Digest, Sha256};
+
+    let exists: bool = tx.query_one(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlitedb_migrations')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Err(Error::InvalidData);
+    }
+    let mut stmt =
+        tx.prepare("SELECT version, name, sha256 FROM sqlitedb_migrations ORDER BY version")?;
+    let applied = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Vec<u8>>(2)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    if applied.len() != MIGRATIONS.len() {
+        return Err(Error::InvalidData);
+    }
+    for ((version, name, sum), (expected, migration)) in
+        applied.iter().zip((1_i64..).zip(MIGRATIONS))
+    {
+        if *version != expected
+            || name != migration.name.as_ref()
+            || sum.as_slice() != Sha256::digest(migration.sql.as_bytes()).as_slice()
+        {
+            return Err(Error::InvalidData);
+        }
+    }
+    Ok(())
+}
+
+fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
+    let mut stmt = tx.prepare("PRAGMA quick_check")?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.len() == 1 && rows[0] == "ok")
+}
+
+fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+    let mut sessions = tx.prepare(include_str!("store/queries/check_sessions.sql"))?;
+    let mut rows = sessions.query([now])?;
+    while let Some(row) = rows.next()? {
+        let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
+        snapshot::load(tx, scope, "", now)?.ok_or(Error::InvalidData)?;
+    }
+    let mut pending = tx.prepare(include_str!("store/queries/check_pending.sql"))?;
+    let mut rows = pending.query([])?;
+    while let Some(row) = rows.next()? {
+        let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
+        let payload = row.get_ref(2)?.as_str().map_err(|_| Error::InvalidData)?;
+        queue::Pending::decode(scope, row.get(1)?, payload)?;
+    }
+    Ok(())
+}
+
+fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
+    let tx = db.unchecked_transaction()?;
+    let origin = read_origin(&tx)?;
+    verify_migrations(&tx)?;
+    if !quick_check_ok(&tx)?
+        || tx.prepare("PRAGMA foreign_key_check")?.exists([])?
+        || !tx.query_one(
+            include_str!("store/queries/check_queue_counts.sql"),
+            [],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Err(Error::InvalidData);
+    }
+    statistics::validate(&tx)?;
+    delivery::validate_pending(&tx, now)?;
+    validate_games(&tx, now)?;
+    tx.commit()?;
+    Ok(origin)
 }

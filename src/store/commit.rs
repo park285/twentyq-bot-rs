@@ -9,7 +9,7 @@ use sqlitedb::rusqlite::{Batch, OptionalExtension, Transaction, params};
 use super::queue::{self, Admission, Pending, Settlement};
 use super::snapshot::{self, HistoryItem, Secret};
 use super::{Claim, Error, FailurePolicy, QueueLimits, Store, deadline, outbox, statistics};
-use crate::command::Participation;
+use crate::command::{Condition, Participation};
 use crate::game::Verdict;
 use crate::game::round::{Change, Guess, Round};
 use crate::turn::{Plan, Turn};
@@ -21,6 +21,7 @@ const CURRENT: &str = include_str!("queries/round_current.sql");
 const PLAYER: &str = include_str!("queries/round_player.sql");
 const REMOVE: &str = include_str!("queries/round_remove.sql");
 const RESET: &str = include_str!("queries/reset_scope.sql");
+const CLEAR_PENDING: &str = include_str!("queries/clear_pending.sql");
 const SAVE_ROUND: &str = include_str!("queries/save_round.sql");
 const SAVE_CATEGORY: &str = include_str!("queries/save_category.sql");
 const SAVE_HINT: &str = include_str!("queries/save_hint.sql");
@@ -52,9 +53,13 @@ fn judgment_record(decision: &Guess) -> Result<Option<JudgmentRecord>, Error> {
     let model = crate::decisions::MODEL;
     let (consensus, votes) = match decision {
         Guess::Exact => return Ok(None),
-        Guess::Judged(panel) => (
+        Guess::Judged(crate::decisions::PrimaryGuess::Panel(panel)) => (
             serde_json::json!({"result":result,"model":model,"judges":panel}),
             json(&[panel.identity, panel.alias, panel.boundary])?,
+        ),
+        Guess::Judged(crate::decisions::PrimaryGuess::Definite { evidence, .. }) => (
+            serde_json::json!({"result":result,"model":model,"judges":evidence}),
+            json(&evidence.votes())?,
         ),
         Guess::Reviewed(review) => {
             let candidate = review.primary.candidate();
@@ -117,7 +122,8 @@ impl Apply<'_> {
         }
         if matches!(change, Change::Ballot(_) | Change::Surrender)
             && let Some(round) = round
-            && snapshot::ballot(self.tx, &self.id, self.now)? != round.ballot
+            && (snapshot::ballot(self.tx, &self.id, self.now)? != round.ballot
+                || snapshot::players(self.tx, &self.id, self.now)? != round.players)
         {
             return Err(Error::Stale);
         }
@@ -145,7 +151,7 @@ impl Apply<'_> {
                     let room = self.turn.scope.room();
                     self.tx.execute(
                         START_STATS,
-                        params![format!("{room}:{user}"), room, user, self.now],
+                        params![statistics::player_id(room, user), room, user, self.now],
                     )?;
                 }
             }
@@ -223,7 +229,12 @@ impl Apply<'_> {
         Ok(())
     }
 
-    fn queue(&self, remaining: Vec<String>, limits: QueueLimits) -> Result<(), Error> {
+    fn queue(
+        &self,
+        remaining: Vec<String>,
+        chain_condition: Condition,
+        limits: QueueLimits,
+    ) -> Result<(), Error> {
         if !remaining.is_empty() {
             let item = Pending {
                 user_id: self.turn.user_id.clone(),
@@ -234,6 +245,8 @@ impl Apply<'_> {
                 sender: Some(self.turn.display_name().to_owned()),
                 is_chain_batch: true,
                 batch_questions: remaining,
+                chain_condition,
+                chain_step: 0,
             };
             if !matches!(
                 queue::enqueue(self.tx, &item, limits, self.now)?,
@@ -297,7 +310,7 @@ impl Apply<'_> {
         round: Option<&Round>,
         pending_id: Option<i64>,
     ) -> Result<CommitOutcome, Error> {
-        if pending_id.is_some() && matches!(plan.change, Change::Clear) {
+        if pending_id.is_some() && matches!(plan.change, Change::Clear | Change::ForceEnd) {
             return Err(Error::Identity);
         }
         if !plan.change.completed() {
@@ -318,6 +331,22 @@ impl Apply<'_> {
         }
     }
 
+    fn ballot(&self, vote: &crate::game::round::Ballot) -> Result<(), Error> {
+        if !vote.valid() {
+            return Err(Error::InvalidData);
+        }
+        self.tx.execute(
+            SAVE_BALLOT,
+            params![
+                self.id,
+                json(vote)?,
+                deadline(vote.created_at, VOTE_TTL)?,
+                self.now
+            ],
+        )?;
+        Ok(())
+    }
+
     fn change(&self, plan: &Plan, round: Option<&Round>) -> Result<(), Error> {
         if let Change::Start(topic) = &plan.change {
             if round.is_some() {
@@ -332,21 +361,12 @@ impl Apply<'_> {
         match &plan.change {
             Change::None | Change::Start(_) => (),
             Change::Clear => clear(self.tx, &self.id)?,
-            Change::Ballot(vote) => {
-                if !vote.valid() {
-                    return Err(Error::InvalidData);
-                }
-                self.tx.execute(
-                    SAVE_BALLOT,
-                    params![
-                        self.id,
-                        json(vote)?,
-                        deadline(self.now, VOTE_TTL)?,
-                        self.now
-                    ],
-                )?;
-            }
+            Change::Ballot(vote) => self.ballot(vote)?,
             Change::Surrender => self.finish(round.ok_or(Error::Stale)?, false)?,
+            Change::ForceEnd => {
+                self.finish(round.ok_or(Error::Stale)?, false)?;
+                self.tx.execute(CLEAR_PENDING, [&self.id])?;
+            }
             Change::Guess { text, result } => {
                 self.guess(round.ok_or(Error::Stale)?, text, result)?;
             }
@@ -389,24 +409,52 @@ struct Prepared {
     replies: Vec<outbox::Staged>,
     limits: QueueLimits,
     retention: Duration,
+    timeout: Duration,
 }
 
 impl Operation for Prepared {
     type Output = Result<Admissions, Error>;
 
+    fn write_deadline(&self, cutoff: tokio::time::Instant) -> tokio::time::Instant {
+        cutoff.min(tokio::time::Instant::now() + self.timeout)
+    }
+
     fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Self::Output, Error> {
         tx.execute_batch(include_str!("queries/game_savepoint.sql"))?;
-        let result = self.settle(tx, clock);
-        tx.execute_batch(if result.is_ok() {
-            include_str!("queries/game_release.sql")
-        } else {
-            include_str!("queries/game_rollback.sql")
-        })?;
-        Ok(result)
+        match self.settle(tx, clock) {
+            Ok(result) => {
+                tx.execute_batch(include_str!("queries/game_release.sql"))?;
+                Ok(Ok(result))
+            }
+            Err(error) if tx.is_autocommit() || error.is_contention() => Err(error),
+            Err(error) if error.is_row_constraint() => self.revert_conflict(tx, clock),
+            Err(error) => {
+                tx.execute_batch(include_str!("queries/game_rollback.sql"))?;
+                Ok(Err(error))
+            }
+        }
     }
 }
 
 impl Prepared {
+    fn revert_conflict(
+        &self,
+        tx: &Transaction<'_>,
+        clock: &Clock,
+    ) -> Result<Result<Admissions, Error>, Error> {
+        tx.execute_batch(include_str!("queries/game_revert.sql"))?;
+        match self.game.claim.conflict(tx, clock, self.retention) {
+            Ok(()) => {
+                tx.execute_batch(include_str!("queries/game_release.sql"))?;
+                Ok(Ok(None))
+            }
+            Err(conflict) if tx.is_autocommit() || conflict.is_contention() => Err(conflict),
+            Err(conflict) => {
+                tx.execute_batch(include_str!("queries/game_rollback.sql"))?;
+                Ok(Err(conflict))
+            }
+        }
+    }
     fn settle(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Admissions, Error> {
         let GameCommit {
             claim,
@@ -432,10 +480,10 @@ impl Prepared {
             claim.conflict(tx, clock, self.retention)?;
             return Ok(None);
         }
-        apply.queue(plan.remaining.clone(), self.limits)?;
+        apply.queue(plan.remaining.clone(), plan.chain_condition, self.limits)?;
         let admitted = outbox::stage(tx, turn, &self.replies, now)?;
         let action = if plan.continue_chain {
-            Settlement::Continue(self.limits.ttl)
+            Settlement::Continue
         } else {
             Settlement::Complete
         };
@@ -466,9 +514,10 @@ impl GameWriter {
         let replies = outbox::prepare(&game.turn, &game.plan.replies)?;
         let queued = !game.plan.remaining.is_empty() || game.plan.continue_chain;
         let cutoff = tokio::time::Instant::now()
-            .checked_add(policy.timeout)
+            .checked_add(policy.timeout.saturating_mul(2))
             .ok_or(Error::Time)?;
         let request = Prepared {
+            timeout: policy.timeout,
             game,
             replies,
             limits,

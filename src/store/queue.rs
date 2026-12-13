@@ -6,6 +6,7 @@ use sqlitedb::rusqlite::{OptionalExtension, Transaction, params};
 use uuid::Uuid;
 
 use super::{Clock, Error, Store, deadline, outbox};
+use crate::command::Condition;
 use crate::scope;
 use crate::turn::{Reply, Turn};
 
@@ -60,6 +61,26 @@ pub(super) struct Pending {
     pub is_chain_batch: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub batch_questions: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_always")]
+    pub chain_condition: Condition,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub chain_step: u32,
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes a shared reference"
+)]
+const fn is_always(condition: &Condition) -> bool {
+    matches!(condition, Condition::Always)
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes a shared reference"
+)]
+const fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 impl Pending {
@@ -91,6 +112,7 @@ impl Pending {
 pub(super) enum Source {
     Inbox { message_token: String, body: String },
     Pending { scope_id: String, item: Pending },
+    InvalidPending,
 }
 
 pub struct Claim {
@@ -139,7 +161,7 @@ pub enum Failure {
 pub(super) enum Settlement {
     Complete,
     Discard(&'static str),
-    Continue(Duration),
+    Continue,
 }
 
 const fn owned(affected: usize) -> Result<(), Error> {
@@ -194,7 +216,7 @@ impl Claim {
                 let reason = match action {
                     Settlement::Complete => None,
                     Settlement::Discard(reason) => Some(reason),
-                    Settlement::Continue(_) => return Err(Error::InvalidData),
+                    Settlement::Continue => return Err(Error::InvalidData),
                 };
                 tx.prepare_cached(INBOX_COMPLETE)?.execute(params![
                     lease.id,
@@ -206,6 +228,7 @@ impl Claim {
                 ])?
             }
             Source::Pending { .. } => self.settle_pending(tx, now, action)?,
+            Source::InvalidPending => return Err(Error::InvalidData),
         };
         owned(rows)?;
         lease.unlock(tx, clock.now()?)
@@ -228,9 +251,10 @@ impl Claim {
                 PENDING_COMPLETE,
                 params![lease.id, lease.token, now, scope_id, item.message_id],
             )?),
-            Settlement::Continue(ttl) if item.batch_questions.len() > 1 => {
+            Settlement::Continue if item.batch_questions.len() > 1 => {
                 let mut remaining = item.clone();
                 remaining.batch_questions.remove(0);
+                remaining.chain_step = remaining.chain_step.saturating_add(1);
                 let payload = serde_json::to_string(&remaining).map_err(|_| Error::InvalidData)?;
                 Ok(tx.execute(
                     CONTINUE,
@@ -240,7 +264,6 @@ impl Claim {
                         now,
                         payload,
                         Uuid::new_v4().to_string(),
-                        deadline(now, ttl)?,
                         scope_id,
                         item.message_id
                     ],
@@ -409,46 +432,52 @@ impl Store {
         duration: Duration,
     ) -> Result<Option<Claim>, Error> {
         let scope_id = scope_id.to_owned();
-        self.write(Priority::Normal, move |tx, clock| {
-            let now = clock.now()?;
-            let until = deadline(now, duration)?;
-            let token = Uuid::new_v4().to_string();
-            let ordering_key = scope::token(&scope_id);
-            tx.execute(REMOVE_EXPIRED, params![scope_id, now])?;
-            let candidate = tx
-                .query_row(
-                    PENDING_CLAIM,
-                    params![scope_id, now, token, until, ordering_key],
-                    |r| {
-                        Ok((
-                            r.get(0)?,
-                            r.get::<_, String>(1)?,
-                            r.get::<_, String>(2)?,
-                            r.get(3)?,
-                            r.get(4)?,
-                        ))
-                    },
-                )
-                .optional()?;
-            let Some((id, user, payload, attempts, model_started)) = candidate else {
-                return Ok(None);
-            };
-            let item = Pending::decode(&scope_id, user, &payload)?;
-            let lease = Lease {
-                id,
-                token,
-                ordering_key,
-                attempts,
-                model_started,
-                lane: Lane::Pending,
-            };
-            lease.lock(tx, now, until)?;
-            Ok(Some(Claim {
-                source: Source::Pending { scope_id, item },
-                lease,
-            }))
-        })
-        .await
+        let row = self
+            .write(Priority::Normal, move |tx, clock| {
+                let now = clock.now()?;
+                let until = deadline(now, duration)?;
+                let token = Uuid::new_v4().to_string();
+                let ordering_key = scope::token(&scope_id);
+                tx.execute(REMOVE_EXPIRED, params![scope_id, now])?;
+                let candidate = tx
+                    .query_row(
+                        PENDING_CLAIM,
+                        params![scope_id, now, token, until, ordering_key],
+                        |r| {
+                            Ok((
+                                r.get(0)?,
+                                r.get::<_, String>(1)?,
+                                r.get::<_, String>(2)?,
+                                r.get(3)?,
+                                r.get(4)?,
+                            ))
+                        },
+                    )
+                    .optional()?;
+                let Some((id, user, payload, attempts, model_started)) = candidate else {
+                    return Ok(None);
+                };
+                let lease = Lease {
+                    id,
+                    token,
+                    ordering_key,
+                    attempts,
+                    model_started,
+                    lane: Lane::Pending,
+                };
+                lease.lock(tx, now, until)?;
+                Ok(Some((lease, scope_id, user, payload)))
+            })
+            .await?;
+        let Some((lease, scope_id, user, payload)) = row else {
+            return Ok(None);
+        };
+        let source = match Pending::decode(&scope_id, user, &payload) {
+            Ok(item) => Source::Pending { scope_id, item },
+            Err(Error::InvalidData | Error::Identity) => Source::InvalidPending,
+            Err(error) => return Err(error),
+        };
+        Ok(Some(Claim { source, lease }))
     }
 
     pub async fn due_scopes(&self, after: &str, limit: u32) -> Result<Vec<String>, Error> {
@@ -543,28 +572,6 @@ impl Store {
         .await
     }
 
-    pub(crate) async fn defer_cooldown(
-        &self,
-        claim: Claim,
-        delay: Duration,
-        timeout: Duration,
-    ) -> Result<(), Error> {
-        if !matches!(&claim.source, Source::Pending { item,.. } if item.is_chain_batch) {
-            return Err(Error::Identity);
-        }
-        let lease = claim.lease;
-        self.write_with(super::settlement(timeout)?, move |tx, clock| {
-            let now = clock.now()?;
-            lease.check(tx, now)?;
-            owned(tx.execute(
-                include_str!("queries/pending_cooldown.sql"),
-                params![lease.id, lease.token, now, deadline(now, delay)?],
-            )?)?;
-            lease.unlock(tx, clock.now()?)
-        })
-        .await
-    }
-
     pub async fn fail(
         &self,
         claim: Claim,
@@ -641,7 +648,7 @@ impl Claim {
     pub(crate) const fn pending_id(&self) -> Option<i64> {
         match self.source {
             Source::Inbox { .. } => None,
-            Source::Pending { .. } => Some(self.lease.id),
+            Source::Pending { .. } | Source::InvalidPending => Some(self.lease.id),
         }
     }
 }

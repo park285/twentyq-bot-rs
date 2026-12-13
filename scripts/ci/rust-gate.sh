@@ -16,6 +16,6 @@ fi
 
 cargo fmt --all -- --check
 bash scripts/ci/python-runner.sh -- -I scripts/ci/cargo-clippy-gate.py .
-cargo test --workspace --all-features --all-targets --locked
+(umask 0002 && cargo test --workspace --all-features --all-targets --locked)
 cargo test --workspace --all-features --doc --locked
 cargo build --workspace --all-features --bins --locked

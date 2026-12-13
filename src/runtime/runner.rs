@@ -41,11 +41,12 @@ impl Service {
                 self.pending.notify_one();
                 Ok(true)
             }
-            Ok(Progress::Idle)
-            | Err(
-                bot::Error::Timeout | bot::Error::State(store::Error::Stale | store::Error::Fenced),
-            ) => Ok(false),
-            Err(bot::Error::State(ref error)) if self.contended(error) => Ok(false),
+            Ok(Progress::Idle) | Err(bot::Error::Timeout) => Ok(false),
+            Err(bot::Error::State(ref error))
+                if error.is_fenced_or_stale() || self.contended(error) =>
+            {
+                Ok(false)
+            }
             Err(error) => Err(error.into()),
         }
     }
@@ -167,8 +168,7 @@ impl Service {
         };
         match self.publisher.sweep(&self.iris, limit).await {
             Ok(idle) => Ok(idle),
-            Err(store::Error::Fenced) => Ok(false),
-            Err(ref err) if self.contended(err) => Ok(true),
+            Err(ref err) if err.is_fenced() || self.contended(err) => Ok(false),
             Err(err) => Err(err.into()),
         }
     }

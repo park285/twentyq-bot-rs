@@ -24,7 +24,13 @@ pub fn certificate(directory: &Path) {
         .unwrap();
     fs::write(directory.join("ca.pem"), authority.pem()).unwrap();
     fs::write(directory.join("cert.pem"), server_cert.pem()).unwrap();
-    fs::write(directory.join("key.pem"), server_key.serialize_pem()).unwrap();
+    let key_path = directory.join("key.pem");
+    fs::write(&key_path, server_key.serialize_pem()).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&key_path, fs::Permissions::from_mode(0o600)).unwrap();
+    }
 }
 
 pub fn server(dir: &Path) -> Server {

@@ -1,5 +1,5 @@
 use super::{Action, Bot, Error};
-use crate::command::{Condition, Participation, Question};
+use crate::command::{Condition, Question};
 use crate::decisions::Assessment;
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
 use crate::game::{Outcome, Verdict};
@@ -87,17 +87,21 @@ impl Bot {
         let Action { claim, turn } = action;
         let Prompt { question, chain } = prompt;
         let (Question::Guess(input) | Question::Property(input)) = question;
-        if crate::guard::blocks(input) {
+        let rest = chain.as_ref().map_or(&[][..], |chain| chain.rest);
+        if input.chars().nth(250).is_some() || rest.iter().any(|q| q.chars().nth(250).is_some()) {
+            return Ok(Plan::reply(fixed("error.question_length")));
+        }
+        if matches!(question, Question::Property(_)) && round.questions.len() >= 40 {
+            return Ok(Plan::reply(fixed("error.round_limit")));
+        }
+        if crate::guard::blocks(input) || rest.iter().any(|q| crate::guard::blocks(q)) {
             return Ok(Plan::reply(fixed("error.ai_safety_block")));
         }
         let (mut plan, outcome) = match round.classify(question) {
             Next::Duplicate => {
-                let mut reply = Plan::reply(fixed("error.invalid_question.duplicate_question"));
-                reply.participation = Participation::Register;
-                return Ok(reply);
-            }
-            Next::RateLimited(seconds) if matches!(turn.lane, Lane::Chain { .. }) => {
-                return Err(Error::Cooldown(seconds));
+                return Ok(Plan::reply(fixed(
+                    "error.invalid_question.duplicate_question",
+                )));
             }
             Next::RateLimited(seconds) => return Ok(rate_limited(seconds)),
             Next::Exact(text) => guess(turn, round, text, Guess::Exact),
@@ -122,14 +126,34 @@ impl Bot {
 }
 
 fn finish(plan: &mut Plan, turn: &Turn, outcome: Outcome, chain: Option<Chain<'_>>) {
-    plan.participation = Participation::Register;
     if !plan.change.completed() {
         if let Some(chain) = chain {
             chain.apply(plan, turn, outcome);
-        } else if matches!(turn.lane, Lane::Chain { more: true }) {
-            plan.continue_chain = true;
-            plan.replies.clear();
+        } else if let Lane::Chain {
+            more: true,
+            condition,
+            ..
+        } = turn.lane
+        {
+            if outcome.continues(condition) {
+                plan.continue_chain = true;
+            } else {
+                append_skipped(plan, &turn.chain_rest);
+            }
         }
+    }
+}
+
+fn append_skipped<S: AsRef<str>>(plan: &mut Plan, rest: &[S]) {
+    let joined = rest
+        .iter()
+        .map(AsRef::as_ref)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let skipped = render("chain.condition_not_met", &[("questions", &joined)]);
+    if let Some(Reply::Text(first)) = plan.replies.first_mut() {
+        first.push_str("\n\n");
+        first.push_str(&skipped);
     }
 }
 
@@ -191,14 +215,7 @@ impl Chain<'_> {
     fn apply(self, plan: &mut Plan, turn: &Turn, outcome: Outcome) {
         let Self { condition, rest } = self;
         if !outcome.continues(condition) {
-            let skipped = render(
-                "chain.condition_not_met",
-                &[("questions", &rest.join(", "))],
-            );
-            if let Some(Reply::Text(first)) = plan.replies.first_mut() {
-                first.push_str("\n\n");
-                first.push_str(&skipped);
-            }
+            append_skipped(plan, rest);
             return;
         }
         let details = rest
@@ -217,6 +234,7 @@ impl Chain<'_> {
             &[("user", turn.display_name()), ("queueDetails", &details)],
         );
         plan.remaining = rest.iter().map(|s| (*s).to_owned()).collect();
+        plan.chain_condition = condition;
         plan.replies.push(Reply::Notice(notice));
     }
 }

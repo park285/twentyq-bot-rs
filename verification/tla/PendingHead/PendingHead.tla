@@ -6,9 +6,8 @@ VARIABLES head, followup, generation, issued, claimsForQuestion, authorizedWrite
 vars == <<head, followup, generation, issued, claimsForQuestion, authorizedWrite, command>>
 
 Init ==
-    /\ \E engine \in {"postgres", "sqlite"} :
-        head = [engine |-> engine, owned |-> FALSE, status |-> "queued", token |-> 0, marker |-> 0, live |-> FALSE,
-                question |-> 1, attempts |-> 0, cooling |-> FALSE]
+    /\ head = [owned |-> FALSE, status |-> "queued", token |-> 0, marker |-> 0, live |-> FALSE,
+               question |-> 1, attempts |-> 0, cooling |-> FALSE]
     /\ followup = "absent"
     /\ generation = 0
     /\ issued = {}
@@ -22,8 +21,7 @@ Active == Waiting \/ Running
 Due == Active /\ ~head.live
 TokenMatches(t) == head.status = "claimed" /\ head.token = t
 CurrentHandle(t) == claimsForQuestion > 0 /\ t = generation
-HasScope == head.engine = "postgres" \/ head.owned
-MayRelease == head.engine = "postgres" \/ (head.owned /\ head.live)
+MayRelease == head.owned /\ head.live
 
 EnqueueFollowup ==
     /\ followup = "absent" /\ ~Waiting
@@ -33,7 +31,7 @@ EnqueueFollowup ==
 ClaimHead ==
     /\ command.locked = 0 /\ Active /\ Due /\ generation < MaxGeneration
     /\ generation' = generation + 1
-    /\ head' = [head EXCEPT !.owned = (head.engine = "sqlite"), !.status = "claimed", !.token = generation', !.marker = 0, !.cooling = FALSE,
+    /\ head' = [head EXCEPT !.owned = TRUE, !.status = "claimed", !.token = generation', !.marker = 0, !.cooling = FALSE,
                     !.live = TRUE, !.attempts = IF Mutation # "CarryAttempts" /\ head.marker # 0 /\ head.marker = head.token
                                                THEN 1 ELSE @ + 1]
     /\ issued' = issued \cup {generation'}
@@ -53,24 +51,25 @@ LeaseExpires ==
 ReleaseClaim(t) ==
     /\ command.locked = 0 /\ TokenMatches(t) /\ (MayRelease \/ Mutation = "ExpiredRelease")
     /\ head' = [head EXCEPT !.owned = FALSE, !.live = TRUE]
-    /\ authorizedWrite' = (CurrentHandle(t) /\ (head.engine # "sqlite" \/ (head.live /\ head.owned)))
+    /\ authorizedWrite' = (CurrentHandle(t) /\ head.live /\ head.owned)
     /\ UNCHANGED <<followup, generation, issued, claimsForQuestion, command>>
 
-WaitForCooldown(t) ==
-    /\ command.locked = 0 /\ head.engine = "sqlite" /\ TokenMatches(t) /\ MayRelease
-    /\ head' = [head EXCEPT !.owned = FALSE, !.cooling = TRUE, !.marker = IF Mutation = "ChargeCooldown" THEN 0 ELSE t]
-    /\ claimsForQuestion' = 0
+EndOnCooldown(t) ==
+    /\ command.locked = t /\ TokenMatches(t) /\ MayRelease
+    /\ head' = [head EXCEPT !.owned = FALSE, !.cooling = TRUE, !.live = FALSE,
+                !.status = IF Mutation = "ChargeCooldown" THEN "claimed" ELSE "deleted"]
+    /\ command' = [locked |-> 0, usedLiveLease |-> head.live]
     /\ authorizedWrite' = CurrentHandle(t)
-    /\ UNCHANGED <<followup, generation, issued, command>>
+    /\ UNCHANGED <<followup, generation, issued, claimsForQuestion>>
 
 DeadLetterClaim(t) ==
     /\ command.locked = 0 /\ (TokenMatches(t) \/ (Mutation = "StaleToken" /\ head.status = "claimed")) /\ MayRelease
     /\ head' = [head EXCEPT !.owned = FALSE, !.status = "dead", !.live = FALSE, !.token = 0]
-    /\ authorizedWrite' = (CurrentHandle(t) /\ (head.engine # "sqlite" \/ (head.live /\ head.owned)))
+    /\ authorizedWrite' = (CurrentHandle(t) /\ head.live /\ head.owned)
     /\ UNCHANGED <<followup, generation, issued, claimsForQuestion, command>>
 
 LockCommandPendingSource(t) ==
-    /\ command.locked = 0 /\ TokenMatches(t) /\ HasScope /\ head.live
+    /\ command.locked = 0 /\ TokenMatches(t) /\ head.owned /\ head.live
     /\ command' = [command EXCEPT !.locked = t]
     /\ UNCHANGED <<head, followup, generation, issued, claimsForQuestion, authorizedWrite>>
 
@@ -80,7 +79,7 @@ RollbackCommand ==
     /\ UNCHANGED <<head, followup, generation, issued, claimsForQuestion, authorizedWrite>>
 
 ContinueCommandPendingSource(t) ==
-    /\ command.locked = t /\ TokenMatches(t) /\ HasScope /\ head.live
+    /\ command.locked = t /\ TokenMatches(t) /\ head.owned /\ head.live
     /\ head.question = 1 /\ generation < MaxGeneration
     /\ generation' = generation + 1
     /\ head' = [head EXCEPT !.owned = FALSE, !.token = generation', !.marker = IF Mutation = "MissingMarker" THEN 0 ELSE generation', !.live = FALSE,
@@ -91,7 +90,7 @@ ContinueCommandPendingSource(t) ==
     /\ UNCHANGED <<followup, issued>>
 
 SettleCommandPendingSource(t) ==
-    /\ command.locked = t /\ TokenMatches(t) /\ HasScope /\ (head.live \/ Mutation = "ExpiredCommit")
+    /\ command.locked = t /\ TokenMatches(t) /\ head.owned /\ (head.live \/ Mutation = "ExpiredCommit")
     /\ head' = [head EXCEPT !.owned = FALSE, !.status = "deleted", !.live = FALSE, !.token = 0]
     /\ authorizedWrite' = CurrentHandle(t)
     /\ command' = [locked |-> 0, usedLiveLease |-> head.live]
@@ -99,7 +98,7 @@ SettleCommandPendingSource(t) ==
 
 Next == EnqueueFollowup \/ ClaimHead \/ ClaimFollowup \/ LeaseExpires \/ RollbackCommand
         \/ (\E t \in issued : ReleaseClaim(t))
-        \/ (\E t \in issued : WaitForCooldown(t))
+        \/ (\E t \in issued : EndOnCooldown(t))
         \/ (\E t \in issued : DeadLetterClaim(t))
         \/ (\E t \in issued : LockCommandPendingSource(t))
         \/ (\E t \in issued : ContinueCommandPendingSource(t))
@@ -112,5 +111,6 @@ QuestionAttemptBudget == Running => head.attempts = claimsForQuestion
 ContinuationReady ==
     head.question = 2 /\ claimsForQuestion = 0 =>
         /\ head.status = "claimed" /\ head.marker = head.token
-        /\ IF head.cooling THEN head.token \in issued ELSE head.token \notin issued /\ ~head.live
+        /\ head.token \notin issued /\ ~head.live
+CooldownEndsChain == head.cooling => ~Active
 ====

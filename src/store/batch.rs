@@ -10,6 +10,9 @@ const LIMIT: usize = 128;
 
 pub(super) trait Operation: Send + Sync + 'static {
     type Output: Send + 'static;
+    fn write_deadline(&self, cutoff: Instant) -> Instant {
+        cutoff
+    }
     fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Self::Output, Error>;
 }
 
@@ -112,7 +115,11 @@ fn expire<T: Operation>(jobs: &mut Vec<Job<T>>) {
 async fn flush<T: Operation>(store: &Weak<Store>, priority: Priority, mut jobs: Vec<Job<T>>) {
     loop {
         expire(&mut jobs);
-        let Some(end) = jobs.iter().map(|job| job.cutoff).min() else {
+        let Some(end) = jobs
+            .iter()
+            .map(|job| job.item.record.write_deadline(job.cutoff))
+            .min()
+        else {
             return;
         };
         let Some(db) = store.upgrade() else { return };
@@ -136,7 +143,15 @@ async fn flush<T: Operation>(store: &Weak<Store>, priority: Priority, mut jobs: 
                     let _ = job.reply.send(Ok(value));
                 }
             }
-            Err(err) if err.is_contention() && Instant::now() >= end => continue,
+            Err(err) if err.is_contention() => {
+                if Instant::now() < end {
+                    tokio::time::sleep_until(
+                        end.min(Instant::now() + std::time::Duration::from_millis(10)),
+                    )
+                    .await;
+                }
+                continue;
+            }
             Err(err) => {
                 let error = Arc::new(err);
                 for job in jobs {

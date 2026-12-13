@@ -1,4 +1,4 @@
-use crate::command::{Command, Participation, Question};
+use crate::command::{Command, Condition, Participation, Question};
 use crate::game::round::Change;
 use crate::scope::Scope;
 
@@ -9,6 +9,7 @@ pub struct Turn {
     pub sender: Option<String>,
     pub content: String,
     pub lane: Lane,
+    pub chain_rest: Vec<String>,
 }
 
 impl Turn {
@@ -38,7 +39,11 @@ impl Turn {
 pub enum Lane {
     Direct,
     Queued,
-    Chain { more: bool },
+    Chain {
+        more: bool,
+        condition: Condition,
+        step: u32,
+    },
 }
 
 pub enum Reply {
@@ -53,6 +58,7 @@ pub struct Plan {
     pub participation: Participation,
     pub replies: Vec<Reply>,
     pub remaining: Vec<String>,
+    pub chain_condition: Condition,
     pub continue_chain: bool,
 }
 
@@ -67,6 +73,7 @@ impl Plan {
             participation: Participation::None,
             replies,
             remaining: Vec::new(),
+            chain_condition: Condition::Always,
             continue_chain: false,
         }
     }

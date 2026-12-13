@@ -31,6 +31,7 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
         sender: None,
         content: String::new(),
         lane: Lane::Direct,
+        chain_rest: Vec::new(),
     };
     let records = outbox::prepare(&turn, &replies).unwrap();
     store
@@ -536,6 +537,12 @@ async fn fallback_inherits_the_original_deadline() {
 
 #[tokio::test]
 async fn accepted_answer_supersedes_backed_off_waiting_notice() {
+    for (status, expected) in [(429, Delivery::Retry), (503, Delivery::Unknown)] {
+        check_superseded(status, expected).await;
+    }
+}
+
+async fn check_superseded(status: u16, expected: Delivery) {
     let (_temp, publisher) = setup_reply(vec![
         Reply::Waiting("대기".into()),
         Reply::Text("정답".into()),
@@ -544,11 +551,15 @@ async fn accepted_answer_supersedes_backed_off_waiting_notice() {
     let first = publisher
         .deliver_using(async |msg| {
             assert_eq!(msg.wire(), ReplyPayload::text("대기", &[]));
-            Err(failure(429, ""))
+            Err(failure(status, ""))
         })
         .await
         .unwrap();
-    assert_eq!(first, Delivery::Retry);
+    assert_eq!(first, expected);
+    settle_superseding_answer(&publisher).await;
+}
+
+async fn settle_superseding_answer(publisher: &Publisher) {
     let answer = publisher
         .deliver_using(async |msg| {
             assert_eq!(msg.wire(), ReplyPayload::text("정답", &[]));
@@ -557,7 +568,7 @@ async fn accepted_answer_supersedes_backed_off_waiting_notice() {
         .await
         .unwrap();
     assert_eq!(answer, Delivery::Accepted);
-    advance(&publisher, 30_000);
+    advance(publisher, 30_000);
     assert_eq!(
         publisher.deliver_using(async |_| panic!()).await.unwrap(),
         Delivery::Dead

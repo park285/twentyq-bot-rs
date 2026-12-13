@@ -70,13 +70,13 @@ pub(super) fn group_categories(
     }
     for (key, raw) in stats {
         let name = match key.parse::<Category>() {
-            Ok(category) => category.key(),
-            Err(_) => key.trim(),
+            Ok(category) => category.key().to_owned(),
+            Err(_) => key.trim().to_ascii_lowercase(),
         };
         if name.is_empty() {
             continue;
         }
-        let entry = grouped.entry(name.to_owned()).or_default();
+        let entry = grouped.entry(name).or_default();
         let add = |a: u32, b: u32| a.checked_add(b).ok_or(Error::InvalidData);
         entry.games_completed = add(entry.games_completed, raw.games_completed)?;
         entry.surrenders = add(entry.surrenders, raw.surrenders)?;

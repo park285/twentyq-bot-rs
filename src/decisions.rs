@@ -206,6 +206,39 @@ impl Consensus {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub enum GuessVerdict {
+    Panel(Panel),
+    Definite(Verdict),
+}
+
+impl GuessVerdict {
+    pub fn verdict(&self) -> Verdict {
+        match self {
+            Self::Panel(panel) => panel.verdict(),
+            Self::Definite(verdict) => *verdict,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub(crate) enum PrimaryGuess {
+    Panel(Panel),
+    Definite {
+        evidence: GuessEvidence,
+        verdict: Verdict,
+    },
+}
+
+impl PrimaryGuess {
+    pub(crate) fn verdict(&self) -> Verdict {
+        match self {
+            Self::Panel(panel) => panel.verdict(),
+            Self::Definite { verdict, .. } => *verdict,
+        }
+    }
+}
+
 impl Panel {
     pub fn verdict(&self) -> Verdict {
         self.consensus.verdict([
@@ -306,8 +339,27 @@ impl Decisions {
             .evaluation)
     }
 
-    pub async fn verify(&self, topic: &Topic, guess: &str) -> Result<Evaluation<Panel>, Error> {
-        Ok(self.screen_guess(topic, guess).await?.evaluation)
+    pub async fn verify(
+        &self,
+        topic: &Topic,
+        guess: &str,
+    ) -> Result<Evaluation<GuessVerdict>, Error> {
+        let evaluation = self.screen_guess(topic, guess).await?.evaluation;
+        Ok(Evaluation {
+            result: match evaluation.result {
+                Assessment::Judged(PrimaryGuess::Panel(panel)) => {
+                    Assessment::Judged(GuessVerdict::Panel(panel))
+                }
+                Assessment::Judged(PrimaryGuess::Definite { verdict, .. }) => {
+                    Assessment::Judged(GuessVerdict::Definite(verdict))
+                }
+                Assessment::Abstained => Assessment::Abstained,
+                Assessment::Invalid => Assessment::Invalid,
+                Assessment::PolicyViolation => Assessment::PolicyViolation,
+                Assessment::ResearchRequired => Assessment::ResearchRequired,
+            },
+            usage: evaluation.usage,
+        })
     }
 
     pub(crate) async fn screen_property(
@@ -327,7 +379,7 @@ impl Decisions {
         &self,
         topic: &Topic,
         guess: &str,
-    ) -> Result<Screening<Panel, GuessEvidence>, Error> {
+    ) -> Result<Screening<PrimaryGuess, GuessEvidence>, Error> {
         self.screen(
             Batch::guess(topic, guess)?,
             response::Validated::guess_route,

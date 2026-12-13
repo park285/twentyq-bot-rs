@@ -59,7 +59,14 @@ impl FromStr for Category {
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         let raw = input.trim();
-        if matches!(raw, "사자성어" | "속담") {
+        if raw == "일상 사물" {
+            return Ok(Self::Object);
+        }
+        if matches!(
+            raw,
+            "사자성어" | "속담" | "속담·사자성어" | "속담/사자성어" | "사자성어 / 속담"
+        ) || raw.eq_ignore_ascii_case("idiom/proverb")
+        {
             return Ok(Self::IdiomProverb);
         }
         Self::ALL

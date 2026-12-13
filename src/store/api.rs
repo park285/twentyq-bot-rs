@@ -45,7 +45,7 @@ pub enum Read {
     Nicknames(Page),
     Users(Page),
     User(String),
-    Synonyms(String),
+    Synonyms { query: String, page: Page },
     Audits(Page),
     Refunds(Page),
 }
@@ -134,6 +134,40 @@ impl Page {
         })?;
         Ok(self.wrap("leaderboard", entries))
     }
+
+    fn synonyms(self, db: &Connection, query: &str) -> Result<Value, Error> {
+        let query_key = crate::game::literal_key(query);
+        let query_folded = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
+            .normalize(query)
+            .to_lowercase();
+        let all = list(db, sql!("synonyms"), [], rows::synonym)?;
+        let matches = |value: &Value| {
+            if query.is_empty() {
+                return true;
+            }
+            let check = |field: &str| {
+                let text = value[field].as_str().unwrap_or_default();
+                text.contains(query)
+                    || (!query_folded.is_empty()
+                        && icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
+                            .normalize(text)
+                            .to_lowercase()
+                            .contains(&query_folded))
+                    || (!query_key.is_empty()
+                        && crate::game::literal_key(text).contains(&query_key))
+            };
+            check("alias") || check("canonical")
+        };
+        let skip = usize::try_from(self.offset).unwrap_or(0);
+        let take = usize::try_from(self.limit).unwrap_or(0);
+        let items = all
+            .into_iter()
+            .filter(matches)
+            .skip(skip)
+            .take(take)
+            .collect();
+        Ok(self.wrap("synonyms", items))
+    }
 }
 
 impl Read {
@@ -171,9 +205,7 @@ impl Read {
                     .into();
                 Some(users)
             }
-            Self::Synonyms(term) => Some(
-                json!({"status":"ok","synonyms":list(db,sql!("synonyms"),[term],rows::synonym)?}),
-            ),
+            Self::Synonyms { query, page } => Some(page.synonyms(db, &query)?),
             Self::Audits(page) => Some(page.wrap(
                 "audits",
                 list(db, sql!("audits"), page.args(), rows::audit)?,
@@ -195,6 +227,48 @@ fn clear(tx: &Transaction<'_>, key: &str, now: i64) -> Result<(), Error> {
     commit::clear(tx, key)
 }
 
+fn put_synonyms(
+    tx: &Transaction<'_>,
+    canonical: &str,
+    aliases: &[String],
+    now: i64,
+) -> Result<(), Error> {
+    let existing: Vec<(String, String)> = tx
+        .prepare_cached(sql!("all_synonyms"))?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let canonical = canonical.trim();
+    let canonical_key = crate::game::literal_key(canonical);
+    if existing
+        .iter()
+        .any(|(alias, _)| crate::game::literal_key(alias) == canonical_key)
+    {
+        return Err(Error::InvalidData);
+    }
+    let stored_canonical = existing
+        .iter()
+        .find(|(_, name)| crate::game::literal_key(name) == canonical_key)
+        .map_or(canonical, |(_, name)| name.as_str());
+    let mut stmt = tx.prepare_cached(sql!("put_synonym"))?;
+    for alias in aliases {
+        let alias = alias.trim();
+        let alias_key = crate::game::literal_key(alias);
+        let conflicts = existing.iter().any(|(stored_alias, stored_canonical)| {
+            crate::game::literal_key(stored_canonical) == alias_key
+                || (crate::game::literal_key(stored_alias) == alias_key && stored_alias != alias)
+        });
+        if conflicts {
+            return Err(Error::InvalidData);
+        }
+        stmt.execute(params![alias, stored_canonical, now])?;
+    }
+    Ok(())
+}
+
+fn remove_synonym(tx: &Transaction<'_>, alias: &str) -> Result<usize, Error> {
+    Ok(tx.execute(sql!("remove_synonym"), [alias])?)
+}
+
 impl Write {
     fn execute(self, tx: &Transaction<'_>, now: i64) -> Result<Value, Error> {
         let mut result = json!({"status":"ok"});
@@ -213,14 +287,9 @@ impl Write {
             }
             Self::Reset(id) => result["deleted"] = tx.execute(sql!("reset_user"), [id])?.into(),
             Self::Delete(alias) => {
-                result["deleted"] = tx.execute(sql!("remove_synonym"), [alias.trim()])?.into();
+                result["deleted"] = remove_synonym(tx, &alias)?.into();
             }
-            Self::Upsert { canonical, aliases } => {
-                let mut stmt = tx.prepare_cached(sql!("put_synonym"))?;
-                for alias in aliases {
-                    stmt.execute(params![alias.trim(), canonical.trim(), now])?;
-                }
-            }
+            Self::Upsert { canonical, aliases } => put_synonyms(tx, &canonical, &aliases, now)?,
             Self::Audit {
                 game,
                 question,

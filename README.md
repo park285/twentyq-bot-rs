@@ -18,7 +18,9 @@ cargo run --locked --bin twentyq-state -- fresh "$PWD/state/game.db"
 cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 ```
 
-`fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 [PostgreSQL 이관 절차](RUST_MIGRATION.md)를 먼저 읽으십시오. `check`는 상태의 출처와 스키마, 사용자별 전적의 형식과 분류별 합산 범위를 확인하며 열 때 필요한 SQLite 마이그레이션을 적용합니다. 이미 실행 중인 프로세스가 소유한 파일은 열 수 없습니다.
+`fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 `TWENTYQ_SQLITE_PATH`에 원래 SQLite 파일을 지정합니다. [SQLite 백업과 복구](docs/sqlite.md) 절차를 따르십시오. 이전 버전에서 이관한 파일도 그대로 사용합니다.
+
+이 소스의 `check`는 DB를 읽기 전용으로 열어 출처, SQLite 무결성과 외래 키, 전적, 진행 중인 게임, 대기 요청, 미정산 답장과 큐 집계를 확인합니다. **`r0.1.2`의 `check`는 DB를 열 때 마이그레이션을 적용할 수 있습니다.** 실행 파일의 버전을 확인하지 못했다면 원본 대신 별도 사본에서만 점검하십시오.
 
 ### 게임 기록 재현
 
@@ -36,11 +38,13 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `/20q if 살아 있나요, 날 수 있나요, 알을 낳나요` | 첫 답이 긍정이면 남은 질문을 순서대로 처리 |
 | `/20q 정답 고양이` | 정답 시도. 정답 시도 후 같은 방·스레드에서 30초 대기 |
 | `/20q 힌트`, `/20q 현황` | 힌트 한 번 생성, 질문 기록과 현황 조회 |
-| `/20q 포기`, `/20q 동의` | 투표 개시 시점의 참가자 중 최대 세 명이 동의하면 종료 |
+| `/20q 포기`, `/20q 동의` | 시작·질문·정답 시도·힌트로 참여한 사람만 투표합니다. 개시 당시 과반수(최대 3표)가 동의하면 종료합니다. |
 | `/20q 전적`, `/20q 전적 룸 일간` | 개인 또는 방 전적 조회 |
 | `/20q 모델` | 모델과 전송 방식 조회 |
 
 생물·음식·사물·장소·개념·영화·사자성어/속담의 7개 분류를 제공합니다. 분류를 생략하면 영화는 제외합니다. 판정 근거가 부족하거나 외부 확인이 필요한 경우에는 점수와 정답 대기 시간을 바꾸지 않습니다. [판정 설계와 한국어 평가 방법](docs/decisions.md)에서 임계값을 정하는 절차를 확인하십시오.
+
+연속 질문은 한 번에 5개까지, 질문과 정답은 문항당 250자까지 받습니다. `질문`, `ask`, `?`, `정답`으로 시작하는 문장의 쉼표는 문항을 나누지 않습니다. 한 게임의 속성 질문은 40개까지입니다. 정답 대기 중인 문항을 만나면 남은 연속 질문을 중단하고 현황을 알려 드립니다. 투표는 2분 뒤 종료되며 다시 요청해도 연장되지 않습니다.
 
 ## 서버 실행
 
@@ -61,11 +65,13 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
 | `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성 모델은 기본 `gemini-3.8-flash`, 위치는 `global`만 지원 |
-| `LLM_TIMEOUT_SECONDS` | 기본 60초. 60초 이상이며 두 게임 워커의 시도 제한 시간 이내 |
+| `LLM_TIMEOUT_SECONDS` | 기본·최소 60초. 두 게임 워커의 시도 시간에 정산 제한 시간의 2배 여유와 추가 심사를 켠 경우 12초가 더 필요합니다. |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
 
 `SERVER_HOST`와 `SERVER_PORT`의 기본값은 `127.0.0.1`과 `40258`입니다. TCP HTTP/1은 루프백에서 상태와 API를 제공하고 `TWENTYQ_H3_ADDR`의 UDP HTTP/3은 기본적으로 같은 주소에서 웹훅·상태·API를 제공합니다. `POST /webhook/iris`는 HTTP/3에서만 받습니다. `GET /health`는 프로세스를, `GET /ready`는 종료 여부와 DB 접근을 확인합니다.
+
+`TWENTYQ_HEALTH_ADDR`에 별도 루프백 주소와 포트를 지정하면 API와 연결 한도를 공유하지 않는 `/health`와 `/ready` 전용 리스너를 엽니다. `twentyq --check-health`는 이 주소의 `/ready`가 HTTP 200을 반환할 때만 성공합니다. HTTP/3 연결은 외부에서 별도로 확인하십시오.
 
 `GET /api/twentyq/riddles`는 `X-Session-Id`를 사용합니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
 
@@ -73,7 +79,9 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 
 ## 처리량과 장애 복구
 
-웹훅 검증 기록과 수신 기록은 각각 최대 128건까지 모아 별도 트랜잭션으로 저장합니다. 같은 메시지의 재전송에는 최초 본문을 유지합니다. 서명 검증 기록은 200ms, 수신 저장은 10초 안에 처리해야 합니다. 기록이 확정돼야 성공 응답을 반환합니다. 저장 기한을 넘긴 웹훅은 HTTP 503을 받을 수 있으므로 실제 디스크에서 수신 지연과 거절률을 함께 확인하십시오. 일시적인 쓰기 경합으로 워커가 작업을 마치지 못하면 기존 임대와 호출 표식에 따라 복구합니다. `twentyq_storage_contention_total`은 워커가 처리한 저장소 경합 횟수입니다.
+웹훅 검증 기록과 수신 기록은 각각 최대 128건까지 모아 별도 트랜잭션으로 저장합니다. 서명 검증 기록은 200ms, 수신 저장은 10초 안에 처리해야 합니다. 저장이 확정돼야 성공 응답을 반환합니다. HTTP 503이더라도 서명 검증 기록은 남아 있을 수 있습니다. 재전송 시 같은 메시지 ID를 유지하고 새 nonce로 서명하십시오. 이미 접수한 메시지는 최초 본문을 유지합니다.
+
+게임 정산은 일시적인 쓰기 경합으로 저장이 시작되지 않았거나 취소가 확정됐을 때만 같은 임대로 다시 시도합니다. 쓰기 한 번의 제한 시간은 워커 설정을 따르며 전체 정산 대기 한도는 그 두 배입니다. 커밋 여부가 불명확하면 다시 저장하지 않습니다. 유료 호출 표식이 남은 요청을 다음 작업자가 다시 호출하지 않습니다. `twentyq_storage_contention_total`은 워커가 처리한 저장소 경합 횟수입니다.
 
 작업자는 같은 스레드의 요청을 순서대로 처리합니다. 서로 다른 스레드는 빈 작업자 수만큼 함께 가져옵니다. 게임 상태와 답장을 SQLite에 모아 저장할 때 각 게임에 저장점을 설정합니다. 한 게임을 되돌리더라도 다른 게임의 변경은 유지하며, 전체 커밋이 끝나야 성공을 알립니다. 발송 작업자는 직전 응답을 정산하면서 다음 답장 한 건을 가져올 수 있습니다. 다음 전송은 커밋이 끝난 뒤 시작합니다.
 
@@ -81,14 +89,13 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 
 ## 품질 검사
 
-`make verify`가 로컬 전체 검사입니다. Rust 외에 Bash, GNU Make, Git, curl, tar, unzip, jq, ShellCheck 0.11 이상, Java 21, 루트리스 Podman, `.python-version`의 CPython과 uv 0.13.7 이상, cargo-audit 0.23.0, cargo-deny 0.22.3이 필요합니다. 최초 실행은 고정 도구, RustSec 공지와 PostgreSQL 19 이미지를 내려받습니다.
+`make verify`가 로컬 전체 검사입니다. Rust 외에 Bash, GNU Make, Git, curl, tar, unzip, jq, ShellCheck 0.11 이상, Java 21, `.python-version`의 CPython과 uv 0.13.7 이상, cargo-audit 0.23.0, cargo-deny 0.22.3이 필요합니다. 최초 실행은 고정 도구와 RustSec 공지를 내려받습니다.
 
 | 명령 | 확인하는 내용 |
 |---|---|
 | `make lint` | 셸 문법, ShellCheck, actionlint, ast-grep과 SQL·TLA+ 주석 규칙 |
 | `make formal` | [입장](verification/tla/PendingAdmission/COVERAGE.md), [순서](verification/tla/PendingHead/COVERAGE.md), [판정 복구](verification/tla/DecisionRecovery/COVERAGE.md), [전송](verification/tla/ReplyDelivery/COVERAGE.md) 모델과 반례, 소스 대응 |
 | `make rust` | rustfmt, 기본·전체 기능별 Clippy 경고 차단, 모든 타깃과 문서 테스트, 실행 파일 빌드 |
-| `make migration` | 격리한 PostgreSQL 19에서 합성 원본을 내보내고 SQLite로 이관 |
 | `make release` | 최적화 빌드와 릴리스 바이너리의 워커 설정 검사 |
 | `make audit` | 의존성 공지, 라이선스, 출처, 중복 버전, 빌드 스크립트 검사 |
 
@@ -115,4 +122,4 @@ podman build --platform linux/arm64 --network none -f deploy/Containerfile \
   -t "localhost/twentyq-bot-rs:$version" "$context"
 ```
 
-기본 진입점은 `/app/twentyq --serve`입니다. 상태 관리용 진입점은 `/app/twentyq-state`입니다. 먼저 빈 전용 디렉터리에 UID 1000의 쓰기 권한을 설정하고 `fresh` 또는 이관 절차를 한 번 실행합니다. 기존 DB를 여는 `check`도 마이그레이션을 적용하므로 전환 전에는 프로세스를 멈추고 복원 가능한 사본을 준비합니다. 컨테이너 파일 시스템은 읽기 전용으로 두고 DB 디렉터리만 쓰기 가능하게 마운트합니다. 인증 설정은 실행 시 별도로 주입합니다. 외부 연결을 막고 준비 상태만 검사할 때는 네트워크를 `none`으로 두고 컨테이너의 네트워크 네임스페이스 안에서 `/health`와 `/ready`를 확인합니다.
+기본 진입점은 `/app/twentyq --serve`입니다. 상태 관리용 진입점은 `/app/twentyq-state`입니다. 새 설치에서만 빈 전용 디렉터리에 실행 UID(이미지 기본값 1000)의 쓰기 권한을 설정하고 `fresh`를 한 번 실행합니다. 기존 DB로 전환하기 전에는 프로세스를 멈추고 복원 가능한 사본을 준비합니다. 모든 상태 관리 명령에 서비스와 같은 UID와 네임스페이스를 사용합니다. 읽기 전용 루트에서는 DB 디렉터리와 별도로 `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777`을 지정합니다. 인증 설정은 실행 시 별도로 주입합니다. 외부 연결을 막고 준비 상태만 검사할 때는 네트워크를 `none`으로 두고 컨테이너의 네트워크 네임스페이스 안에서 `/health`와 `/ready`를 확인합니다.

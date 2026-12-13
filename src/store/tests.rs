@@ -45,6 +45,15 @@ impl Store {
             std::sync::atomic::Ordering::Relaxed,
         );
     }
+
+    pub(crate) async fn test_execute(&self, sql: &'static str) {
+        self.write(Priority::Normal, move |tx, _| {
+            tx.execute_batch(sql)?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
 }
 
 fn handler(store: &Arc<Store>) -> Handler<Inbox, Inbox> {
@@ -76,6 +85,11 @@ fn scope(value: &Value) -> Result<Scope, crate::scope::Error> {
 
 #[test]
 fn threadless_start_uses_log_but_ordinary_messages_keep_the_root() {
+    let restored = Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", None).unwrap();
+    assert_eq!(restored.thread(), Some("100"));
+    let empty_thread = Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", Some("")).unwrap();
+    assert_eq!(empty_thread.thread(), Some("100"));
+    assert!(Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", Some("200")).is_none());
     let start = message("one", "/스자 시작 생물");
     let thread = scope(&start).unwrap();
     assert_eq!(thread.id(), "roomthread:v1:cm9vbQ:MTAw");
@@ -99,6 +113,84 @@ fn start_requires_a_log_id_except_with_an_explicit_thread_or_non_text_message() 
     start["type"] = json!("2");
     start["threadId"] = json!("");
     assert_eq!(scope(&start).unwrap().id(), "room");
+}
+
+#[test]
+fn a_clock_step_back_advances_monotonically_without_freezing_or_reopening_leases() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static BASE: std::sync::OnceLock<StdInstant> = std::sync::OnceLock::new();
+    static OFFSET_MS: AtomicU64 = AtomicU64::new(0);
+    let _ = BASE.get_or_init(StdInstant::now);
+    OFFSET_MS.store(0, Ordering::SeqCst);
+    let mono = || *BASE.get().unwrap() + Duration::from_millis(OFFSET_MS.load(Ordering::SeqCst));
+    let clock = Clock {
+        read: || UNIX_EPOCH + Duration::from_secs(30),
+        mono,
+        anchor: Arc::default(),
+        millis: Arc::default(),
+    };
+    let mut worker = clock.clone();
+    worker.read = || UNIX_EPOCH + Duration::from_secs(20);
+    let lease_end = clock.now().unwrap();
+    assert_eq!(lease_end, 30_000);
+    assert_eq!(worker.now().unwrap(), 30_000);
+    OFFSET_MS.store(5_000, Ordering::SeqCst);
+    assert_eq!(worker.now().unwrap(), 35_000);
+    OFFSET_MS.store(35_000, Ordering::SeqCst);
+    assert_eq!(worker.now().unwrap(), 65_000);
+    worker.read = || UNIX_EPOCH + Duration::from_secs(80);
+    assert_eq!(worker.now().unwrap(), 80_000);
+    assert_eq!(clock.now().unwrap(), 80_000);
+}
+
+#[tokio::test]
+async fn inspect_checks_read_only_databases_and_reports_multi_row_quick_check_as_invalid() {
+    let temp = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = temp.path().join("state/game.db");
+    let store = Store::create(&path).await.unwrap();
+    assert_eq!(Store::inspect(&path).await.unwrap(), Origin::Fresh);
+    store.close().await.unwrap();
+    let before = std::fs::read(&path).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+    }
+    assert_eq!(Store::inspect(&path).await.unwrap(), Origin::Fresh);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    let corrupt = temp.path().join("state/corrupt.db");
+    let bad = Store::create(&corrupt).await.unwrap();
+    bad.write(Priority::Normal, |tx, _| {
+        tx.execute_batch(
+            "PRAGMA ignore_check_constraints = 1;
+             CREATE TABLE bad_check(x INT CHECK (x > 0));
+             INSERT INTO bad_check VALUES (-1), (-2);
+             PRAGMA ignore_check_constraints = 0;
+             CREATE TABLE filler(a INT, b TEXT);
+             CREATE INDEX idx_filler ON filler(a);",
+        )?;
+        for i in 0..200_i64 {
+            tx.execute(
+                "INSERT INTO filler VALUES (?1, ?2)",
+                params![i, "x".repeat(200)],
+            )?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    std::assert_matches!(bad.check().await, Err(Error::InvalidData));
+    bad.close().await.unwrap();
+    let mut raw = std::fs::read(&corrupt).unwrap();
+    let pages = raw.len() / 4096;
+    for page in [pages - 2, pages - 1] {
+        let offset = page * 4096;
+        raw[offset..offset + 12]
+            .copy_from_slice(&[0x0d, 0, 0, 0, 5, 0xff, 0xff, 0, 0xff, 0xff, 0xff, 0xff]);
+    }
+    std::fs::write(&corrupt, raw).unwrap();
+    std::assert_matches!(Store::inspect(&corrupt).await, Err(Error::InvalidData));
 }
 
 #[tokio::test]
@@ -203,6 +295,46 @@ async fn signed_message_is_durable_and_a_duplicate_does_not_replace_it() {
 }
 
 #[tokio::test]
+async fn fresh_delivery_after_nonce_commit_survives_a_failed_inbox_write() {
+    let (_temp, store) = setup().await;
+    let inbox = handler(&store);
+    let body = message("redelivery", "/스자 시작");
+    store.write(Priority::Normal, |tx, _| {
+        tx.execute_batch("CREATE TEMP TRIGGER reject_delivery BEFORE INSERT ON iris_webhook_inbox BEGIN SELECT RAISE(ABORT, 'fixture'); END;")?;
+        Ok(())
+    }).await.unwrap();
+    assert_eq!(
+        inbox.handle(signed(&body, "redelivery")).await,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    store.write(Priority::Normal, |tx,_| {
+        tx.execute_batch("DROP TRIGGER reject_delivery")?;
+        let state: (i64,i64) = tx.query_one("SELECT (SELECT count(*) FROM iris_nonce),(SELECT count(*) FROM iris_webhook_inbox)",[],|r|Ok((r.get(0)?, r.get(1)?)))?;
+        assert_eq!(state,(1,0));
+        Ok(())
+    }).await.unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            inbox.handle(signed(&body, "redelivery")).await,
+            StatusCode::OK
+        );
+    }
+    let job = store
+        .claim_inbox(Duration::from_secs(30))
+        .await
+        .unwrap()
+        .unwrap();
+    store.ignore(job, None).await.unwrap();
+    assert!(
+        store
+            .claim_inbox(Duration::from_secs(30))
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
 async fn nonce_deadline_fails_before_admission_without_a_late_insert() {
     let (_temp, store) = setup().await;
     let inbox = handler(&store);
@@ -234,14 +366,11 @@ async fn nonce_deadline_fails_before_admission_without_a_late_insert() {
 pub async fn imported() -> (TempDir, Arc<Store>) {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     let path = dir.path().join("state/game.db");
-    let source = std::fs::File::open(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/postgres19.jsonl"
-    ))
-    .unwrap();
-    Store::import_postgres(&path, "twentyq_fixture", source)
-        .await
-        .unwrap();
+    let initial = Store::create(&path).await.unwrap();
+    initial
+        .test_execute(include_str!("../../tests/fixtures/legacy_state.sql"))
+        .await;
+    initial.close().await.unwrap();
     let store = Arc::new(Store::open(&path).await.unwrap());
     store
         .clock
@@ -338,6 +467,86 @@ async fn concurrent_webhooks_acknowledge_only_committed_unique_messages() {
         assert_eq!(counts,(64,32,32));
         Ok(())
     }).await.unwrap();
+}
+
+#[tokio::test]
+async fn inflight_batch_commit_past_cutoff_completes_and_blocked_webhook_fails_promptly() {
+    struct SlowOp;
+    impl batch::Operation for SlowOp {
+        type Output = i64;
+        fn write_deadline(&self, cutoff: tokio::time::Instant) -> tokio::time::Instant {
+            cutoff + Duration::from_secs(2)
+        }
+        fn apply(&self, tx: &Transaction<'_>, _clock: &Clock) -> Result<i64, Error> {
+            std::thread::sleep(Duration::from_millis(120));
+            Ok(tx.query_row("SELECT 42", [], |row| row.get(0))?)
+        }
+    }
+
+    let (_temp, store) = setup().await;
+    let batch = batch::Batch::new(&store, Priority::High);
+    let cutoff = tokio::time::Instant::now() + Duration::from_millis(30);
+    assert_eq!(batch.insert(SlowOp, cutoff).await.unwrap(), 42);
+
+    let inbox = handler(&store);
+    let hold_store = Arc::clone(&store);
+    let blocker = tokio::spawn(async move {
+        hold_store
+            .write(Priority::Normal, |_tx, _| {
+                std::thread::sleep(Duration::from_millis(450));
+                Ok(())
+            })
+            .await
+            .unwrap();
+    });
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let started = tokio::time::Instant::now();
+    let body = message("blocked-commit", "/스자 시작");
+    assert_eq!(
+        inbox.handle(signed(&body, "blocked-commit")).await,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert!(started.elapsed() < Duration::from_secs(2));
+    blocker.await.unwrap();
+    inbox.close().await;
+}
+
+#[tokio::test]
+async fn inspect_handles_readonly_dir_uncheckpointed_wal_and_migration_drift() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let ro_dir = temp.path().join("ro");
+    let path = ro_dir.join("game.db");
+    Store::create(&path).await.unwrap().close().await.unwrap();
+    std::fs::set_permissions(&ro_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let inspected = Store::inspect(&path).await;
+    std::fs::set_permissions(&ro_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(inspected.unwrap(), Origin::Fresh);
+    assert!(!ro_dir.join("game.db-shm").exists());
+
+    let wal_path = ro_dir.join("game.db-wal");
+    std::fs::write(&wal_path, vec![0x37; 64]).unwrap();
+    std::fs::set_permissions(&ro_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let wal_result = Store::inspect(&path).await;
+    std::fs::set_permissions(&ro_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::assert_matches!(wal_result, Err(Error::WalRecoveryRequired));
+    assert_eq!(std::fs::read(&wal_path).unwrap().len(), 64);
+
+    let drifted = temp.path().join("drift/game.db");
+    let store = Store::create(&drifted).await.unwrap();
+    store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute(
+                "UPDATE sqlitedb_migrations SET name = 'tampered.sql' WHERE version = 1",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    store.close().await.unwrap();
+    std::assert_matches!(Store::inspect(&drifted).await, Err(Error::InvalidData));
 }
 
 async fn seed_before_counts(path: &Path) {

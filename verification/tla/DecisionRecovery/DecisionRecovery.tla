@@ -6,7 +6,7 @@ VARIABLES phase, owner, live, marker, calls, response, awarded, replies, valid, 
 vars == <<phase, owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
 
 Tentative == {"possibleWin", "possibleOther", "noCandidate"}
-Active == {"claimed","reserved","waiting","result","checked","checking"}
+Active == {"claimed","reserved","waiting","result","checked","checking","unsettled"}
 
 Init ==
     /\ reviews = 0 /\ checkResult = "none"
@@ -70,6 +70,21 @@ Recover ==
     /\ phase' = "due" /\ response' = "none"
     /\ UNCHANGED <<reviews, checkResult, owner, live, marker, calls, awarded, replies, valid>>
 
+AttemptTimeout ==
+    /\ live /\ marker /\ phase \in {"reserved","waiting","checked","checking"}
+    /\ phase' = "review" /\ live' = FALSE
+    /\ UNCHANGED <<owner, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
+
+SettlementRollback ==
+    /\ phase = "result" /\ live
+    /\ phase' = "unsettled"
+    /\ UNCHANGED <<owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
+
+RetrySettlement ==
+    /\ phase = "unsettled" /\ live
+    /\ phase' = "result"
+    /\ UNCHANGED <<owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
+
 Settle ==
     /\ phase = "result" /\ (live \/ Mutation = "StaleCommit")
     /\ phase' = "done" /\ live' = FALSE /\ valid' = live
@@ -78,7 +93,7 @@ Settle ==
     /\ UNCHANGED <<reviews, checkResult, owner, marker, calls, response>>
 
 Next == Claim \/ Reserve \/ Invoke \/ Return \/ ReviewLease \/ ReviewInvoke \/ ReviewReturn
-        \/ Expire \/ Recover \/ Settle
+        \/ Expire \/ Recover \/ Settle \/ AttemptTimeout \/ SettlementRollback \/ RetrySettlement
 ReviewOnlyEligible == phase \in {"checked", "checking"} => marker /\ owner \in calls /\ response \in Tentative
 AtMostOneReview == reviews <= 1
 OnlyAgreedReview == reviews > 0 /\ response \in {"accept","reject"} => checkResult \in {"unanimous","other"}
