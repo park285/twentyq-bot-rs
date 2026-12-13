@@ -521,3 +521,48 @@ async fn fatal_worker_error_stops_claims_and_drains_unrelated_jobs_before_return
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn non_loopback_metrics_requires_opt_in_and_strong_token() {
+    let (_dir, store) = store::tests::imported().await;
+    let workers =
+        Workers::from_env(&Env::from_pairs([("STACK_WORKER_PROFILE_FILE", PROFILE)])).unwrap();
+    let strong = "synthetic-metrics-token-with-at-least-32-bytes";
+    for invalid in [
+        Env::from_pairs([
+            ("METRICS_ENABLED", "true"),
+            ("TWENTYQ_METRICS_ADDR", "0.0.0.0:40259"),
+            ("TWENTYQ_METRICS_AUTH_TOKEN", strong),
+        ]),
+        Env::from_pairs([
+            ("METRICS_ENABLED", "true"),
+            ("TWENTYQ_METRICS_ADDR", "0.0.0.0:40259"),
+            ("TWENTYQ_METRICS_ALLOW_NON_LOOPBACK", "true"),
+            ("TWENTYQ_METRICS_AUTH_TOKEN", "too-short"),
+        ]),
+        Env::from_pairs([
+            ("METRICS_ENABLED", "true"),
+            ("TWENTYQ_METRICS_ADDR", "0.0.0.0:40259"),
+            ("TWENTYQ_METRICS_ALLOW_NON_LOOPBACK", "true"),
+            (
+                "TWENTYQ_METRICS_AUTH_TOKEN",
+                "synthetic metrics token with spaces and 32 bytes",
+            ),
+        ]),
+        Env::from_pairs([
+            ("METRICS_ENABLED", "true"),
+            ("TWENTYQ_METRICS_ADDR", "127.0.0.1:40259"),
+            ("TWENTYQ_METRICS_ALLOW_NON_LOOPBACK", "true"),
+            ("TWENTYQ_METRICS_AUTH_TOKEN", "too-short"),
+        ]),
+    ] {
+        assert!(monitor::Monitor::new(&invalid, &workers, &store).is_err());
+    }
+    let valid = Env::from_pairs([
+        ("METRICS_ENABLED", "true"),
+        ("TWENTYQ_METRICS_ADDR", "0.0.0.0:40259"),
+        ("TWENTYQ_METRICS_ALLOW_NON_LOOPBACK", "true"),
+        ("TWENTYQ_METRICS_AUTH_TOKEN", strong),
+    ]);
+    assert!(monitor::Monitor::new(&valid, &workers, &store).is_ok());
+}

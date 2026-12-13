@@ -14,6 +14,8 @@ use workercontract::{
     SampleTime,
 };
 
+const MIN_NON_LOOPBACK_TOKEN_BYTES: usize = 32;
+
 struct Endpoint {
     address: SocketAddr,
     token: SecretString,
@@ -32,12 +34,19 @@ impl Monitor {
                 "TWENTYQ_METRICS_ADDR",
                 SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 40259),
             )?;
+            let allow_non_loopback = env
+                .bool("TWENTYQ_METRICS_ALLOW_NON_LOOPBACK")?
+                .unwrap_or(false);
             let token = env
                 .secret("TWENTYQ_METRICS_AUTH_TOKEN")?
                 .ok_or(Error::Config)?;
+            let loopback = address.ip().to_canonical().is_loopback();
+            let weak_remote = (!loopback || allow_non_loopback)
+                && token.expose().len() < MIN_NON_LOOPBACK_TOKEN_BYTES;
             if token.is_empty()
                 || token.expose().chars().any(char::is_whitespace)
-                || !address.ip().is_loopback()
+                || (!loopback && !allow_non_loopback)
+                || weak_remote
                 || address.port() == 0
             {
                 return Err(Error::Config);
