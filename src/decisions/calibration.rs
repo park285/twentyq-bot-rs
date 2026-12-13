@@ -24,6 +24,12 @@ struct Sample {
     response: jsonv::RawJson,
 }
 
+pub struct LabeledResponse {
+    task: Task,
+    expected: String,
+    answer: response::Validated,
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Weights {
     pub wrong: u64,
@@ -75,14 +81,15 @@ impl Scorecard {
     }
 
     pub fn record(&mut self, line: &str, thresholds: Thresholds) -> Result<(), Error> {
-        let sample: Sample = jsonv::from_str(line).map_err(|_| Error::InvalidInput)?;
-        self.add(sample, thresholds).map(|_| ())
+        let sample = LabeledResponse::parse(line)?;
+        self.record_response(&sample, thresholds).map(|_| ())
     }
 
-    fn add(&mut self, sample: Sample, thresholds: Thresholds) -> Result<bool, Error> {
-        if sample.model != MODEL || !sample.task.valid(&sample.expected) {
-            return Err(Error::InvalidInput);
-        }
+    pub fn record_response(
+        &mut self,
+        sample: &LabeledResponse,
+        thresholds: Thresholds,
+    ) -> Result<bool, Error> {
         let observed = sample.predict(thresholds)?;
         let matches = observed == sample.expected;
         self.samples += 1;
@@ -102,7 +109,7 @@ impl Scorecard {
             .confusion
             .entry(sample.task)
             .or_default()
-            .entry(sample.expected)
+            .entry(sample.expected.clone())
             .or_default()
             .entry(observed)
             .or_default() += 1;
@@ -124,27 +131,45 @@ impl Task {
     }
 }
 
-impl Sample {
-    fn predict(&self, thresholds: Thresholds) -> Result<&'static str, Error> {
-        let raw = self.response.as_str().as_bytes();
+impl LabeledResponse {
+    pub fn parse(line: &str) -> Result<Self, Error> {
+        let sample: Sample = jsonv::from_str(line).map_err(|_| Error::InvalidInput)?;
+        if sample.model != MODEL {
+            return Err(Error::InvalidInput);
+        }
+        Self::validate(sample.task, &sample.expected, &sample.response)
+    }
+
+    fn validate(task: Task, expected: &str, response: &jsonv::RawJson) -> Result<Self, Error> {
+        if !task.valid(expected) {
+            return Err(Error::InvalidInput);
+        }
+        let raw = response.as_str().as_bytes();
         if raw.len() > MAX_RESPONSE {
             return Err(Error::TooLarge);
         }
+        let questions = match task {
+            Task::Property => questions::property_questions(),
+            Task::Guess => questions::guess_questions(),
+        };
+        Ok(Self {
+            task,
+            expected: expected.to_owned(),
+            answer: response::validate(&questions, raw)?,
+        })
+    }
+
+    fn predict(&self, thresholds: Thresholds) -> Result<&'static str, Error> {
         match self.task {
-            Task::Property => {
-                let result = response::validate(&questions::property_questions(), raw)?
-                    .answer(thresholds)?;
-                Ok(label(result.result, Scale::text))
-            }
-            Task::Guess => {
-                let result =
-                    response::validate(&questions::guess_questions(), raw)?.guess(thresholds)?;
-                Ok(label(result.result, |panel: Panel| match panel.verdict() {
+            Task::Property => Ok(label(self.answer.answer(thresholds)?.result, Scale::text)),
+            Task::Guess => Ok(label(
+                self.answer.guess(thresholds)?.result,
+                |panel: Panel| match panel.verdict() {
                     Verdict::Accept => "ACCEPT",
                     Verdict::Close => "CLOSE",
                     Verdict::Reject => "REJECT",
-                }))
-            }
+                },
+            )),
         }
     }
 }

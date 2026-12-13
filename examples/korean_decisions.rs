@@ -8,9 +8,14 @@ use twentyq::decisions::{
 const CASES: &str = include_str!("korean_cases.jsonl");
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut corpus = Corpus::parse(CASES)?;
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let thresholds = match args.as_slice() {
+    let (mut corpus, command) = match args.as_slice() {
+        [flag, path, rest @ ..] if flag == "--cases" => {
+            (Corpus::parse(&std::fs::read_to_string(path)?)?, rest)
+        }
+        rest => (Corpus::parse(CASES)?, rest),
+    };
+    let thresholds = match command {
         [op] if op == "requests" => {
             for (id, request) in corpus.requests() {
                 println!("{}", json!({"id":id,"request":request}));
@@ -22,10 +27,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             answer.parse()?,
             accept.parse()?,
             verdict.parse()?,
-        )?,
+        )?
+        .with_consensus_from_env(&envutil::Env::from_process())?,
         _ => {
             return Err(
-                "usage: korean_decisions requests | score SCOPE ANSWER ACCEPT VERDICT".into(),
+                "usage: korean_decisions [--cases PATH] requests | score SCOPE ANSWER ACCEPT VERDICT".into(),
             );
         }
     };
@@ -59,7 +65,7 @@ fn score(corpus: &mut Corpus, thresholds: Thresholds) -> Result<(), Box<dyn std:
         .map_err(|_| format!("missing {} responses", corpus.requests().len()))?;
     println!(
         "{}",
-        json!({"model":MODEL,"local":corpus.local(),"scores":scores,"failed_lines":errors})
+        json!({"model":MODEL,"policy":thresholds,"local":corpus.local(),"scores":scores,"failed_lines":errors})
     );
     if errors.is_empty() {
         Ok(())

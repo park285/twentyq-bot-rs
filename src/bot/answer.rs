@@ -37,6 +37,47 @@ impl<'a> Prompt<'a> {
 }
 
 impl Bot {
+    async fn verify_guess(
+        &self,
+        claim: &crate::store::Claim,
+        round: &Round,
+        text: &str,
+    ) -> Result<Assessment<Guess>, Error> {
+        self.store.begin_model(claim).await?;
+        let screened = self.decisions.screen_guess(&round.topic, text).await?;
+        if self.review_enabled
+            && let Some((evidence, input)) = screened.review
+        {
+            self.store.check_review_lease(claim).await?;
+            if let Some(judgment) = self.vertex.review_guess(evidence, &input).await {
+                return Ok(Assessment::Judged(Guess::Reviewed(judgment)));
+            }
+        }
+        Ok(screened.evaluation.result.map(Guess::Judged))
+    }
+
+    async fn resolve_property(
+        &self,
+        claim: &crate::store::Claim,
+        round: &Round,
+        text: &str,
+    ) -> Result<Assessment<crate::game::Scale>, Error> {
+        self.store.begin_model(claim).await?;
+        let screened = self
+            .decisions
+            .screen_property(&round.topic, text, &round.recent())
+            .await?;
+        if self.review_enabled
+            && let Some((evidence, input)) = screened.review
+        {
+            self.store.check_review_lease(claim).await?;
+            if let Some(answer) = self.vertex.review_property(evidence, &input).await {
+                return Ok(Assessment::Judged(answer));
+            }
+        }
+        Ok(screened.evaluation.result)
+    }
+
     pub(super) async fn answer(
         &self,
         action: Action<'_>,
@@ -61,36 +102,34 @@ impl Bot {
             Next::RateLimited(seconds) => return Ok(rate_limited(seconds)),
             Next::Exact(text) => guess(turn, round, text, Guess::Exact),
             Next::Verify(text) => {
-                self.store.begin_model(claim).await?;
-                let result = self.decisions.verify(&round.topic, text).await?.result;
-                let Assessment::Judged(panel) = result else {
+                let result = self.verify_guess(claim, round, text).await?;
+                let Assessment::Judged(decision) = result else {
                     return Ok(decline(&result));
                 };
-                guess(turn, round, text, Guess::Judged(panel))
+                guess(turn, round, text, decision)
             }
             Next::Answer(text) => {
-                self.store.begin_model(claim).await?;
-                let result = self
-                    .decisions
-                    .answer(&round.topic, text, &round.recent())
-                    .await?
-                    .result;
+                let result = self.resolve_property(claim, round, text).await?;
                 let Assessment::Judged(scale) = result else {
                     return Ok(decline(&result));
                 };
                 property(turn, round, text, scale)
             }
         };
-        plan.participation = Participation::Register;
-        if !plan.change.completed() {
-            if let Some(chain) = chain {
-                chain.apply(&mut plan, turn, outcome);
-            } else if matches!(turn.lane, Lane::Chain { more: true }) {
-                plan.continue_chain = true;
-                plan.replies.clear();
-            }
-        }
+        finish(&mut plan, turn, outcome, chain);
         Ok(plan)
+    }
+}
+
+fn finish(plan: &mut Plan, turn: &Turn, outcome: Outcome, chain: Option<Chain<'_>>) {
+    plan.participation = Participation::Register;
+    if !plan.change.completed() {
+        if let Some(chain) = chain {
+            chain.apply(plan, turn, outcome);
+        } else if matches!(turn.lane, Lane::Chain { more: true }) {
+            plan.continue_chain = true;
+            plan.replies.clear();
+        }
     }
 }
 

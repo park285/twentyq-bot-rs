@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
 
-.PHONY: verify lint formal rust migration release audit test build
+.PHONY: verify lint formal rust migration release audit test build replay
 
 verify: lint formal rust migration release audit
 
@@ -27,6 +27,14 @@ release:
 
 audit:
 	bash scripts/ci/rust-gate.sh --audit
+
+replay:
+	test -s private/game-replay.jsonl
+	test -s private/topic-checks.jsonl
+	TWENTYQ_REPLAY_FILE="$(CURDIR)/private/game-replay.jsonl" \
+	TWENTYQ_REPLAY_CHECKS="$(CURDIR)/private/topic-checks.jsonl" \
+	cargo test --offline --locked --lib runtime::tests::replay::archived_games -- --exact --nocapture \
+	  | awk '/^games=[1-9][0-9]* / { games=1 } /^topic_checks=[1-9][0-9]* / { checks=1 } { print } END { exit !(games && checks) }'
 
 test:
 	cargo test --workspace --all-features --all-targets --locked

@@ -3,6 +3,7 @@
 {"category":"food","target":"사과","questions":[["어떤 색인지 자세히 설명해 주세요.","invalid"],["빨간색인가요 아니면 파란색인가요?","invalid"]]}
 {"category":"organism","target":"호랑이","questions":[["동물인가요?","예"],["식물인가요?","아니오"],["식물이 아닌가요?","예"]]}
 {"category":"organism","target":"새","questions":[["모든 새가 날 수 있나요?","아니오"],["날 수 있는 종류도 있나요?","예"]]}
+{"category":"organism","target":"새","questions":[["모든 새가 날 수 있는 것은 아니죠?","예"],["어떤 새도 날 수 없나요?","아니오"]]}
 {"category":"food","target":"사과","questions":[["먹을 수 있나요?","예"],["동물인가요?","아니오"]]}
 {"category":"food","target":"과자","questions":[["초콜릿맛인가요?","아니오"],["초콜릿맛인 종류도 있나요?","예"]]}
 {"category":"object","target":"의자","questions":[["앉는 데 쓰나요?","예"],["모든 의자에 바퀴가 없나요?","아니오"],["바퀴가 달린 종류도 있나요?","예"]]}

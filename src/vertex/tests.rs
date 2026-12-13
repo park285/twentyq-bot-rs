@@ -259,3 +259,43 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
         Err(Error::Auth)
     ));
 }
+
+#[tokio::test]
+async fn review_declines_quota_errors_without_retry_or_provider_switch() {
+    let (decisions, listener) = crate::decisions::tests::local_client().await;
+    let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
+    let check = crate::decisions::PropertyEvidence {
+        candidate: None,
+        certain: false,
+    };
+    let (confirmed, _) = tokio::join!(
+        generator.review_property(check, "{}"),
+        serve_json(&listener, 429, "application/json", "{}")
+    );
+    assert!(confirmed.is_none());
+    let mut stats = String::new();
+    generator.write_metrics(&mut stats).unwrap();
+    assert!(stats.contains("twentyq_gemini_requests_total 1\n"));
+    assert!(stats.contains("twentyq_review_results_total{outcome=\"failed\"} 1\n"));
+    assert!(!mock().supports_review());
+}
+
+#[tokio::test]
+async fn review_times_out_before_the_model_deadline() {
+    let (decisions, listener) = crate::decisions::tests::local_client().await;
+    let mut generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
+    generator.timeout = Duration::from_millis(30);
+    let confirmed = generator
+        .review_property(
+            crate::decisions::PropertyEvidence {
+                candidate: None,
+                certain: false,
+            },
+            "{}",
+        )
+        .await;
+    assert!(confirmed.is_none());
+    let mut stats = String::new();
+    generator.write_metrics(&mut stats).unwrap();
+    assert!(stats.contains("twentyq_review_results_total{outcome=\"timeout\"} 1\n"));
+}

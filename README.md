@@ -1,6 +1,6 @@
 # TwentyQ
 
-Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 Gemini Decisions API로 판정합니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API를 사용합니다.
+Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 Gemini Decisions API로 판정합니다. 판정을 유보한 질문과 정답 시도는 설정에 따라 Gemini에 한 번 더 심사를 맡길 수 있습니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API를 사용합니다.
 
 [![CI](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml)
 
@@ -19,6 +19,10 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 ```
 
 `fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 [PostgreSQL 이관 절차](RUST_MIGRATION.md)를 먼저 읽으십시오. `check`는 상태의 출처와 스키마, 사용자별 전적의 형식과 분류별 합산 범위를 확인하며 열 때 필요한 SQLite 마이그레이션을 적용합니다. 이미 실행 중인 프로세스가 소유한 파일은 열 수 없습니다.
+
+### 게임 기록 재현
+
+기본 Rust 테스트는 [합성 게임](tests/fixtures/replay.jsonl)과 [주제별 판정 사례](tests/fixtures/topic-checks.jsonl)를 함께 실행합니다. `make replay`는 비공개 `private/game-replay.jsonl`과 `private/topic-checks.jsonl`을 연결해 같은 절차를 실행합니다. [게임 재현 절차](docs/replay.md)에서 필요한 입력과 결과 해석 방법을 확인하십시오.
 
 ## 게임 진행
 
@@ -51,7 +55,8 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_IRIS_BOT_TOKEN`, `TWENTYQ_IRIS_WEBHOOK_TOKEN` | 발송용 토큰과 HMAC v3 수신 토큰 |
 | `TWENTYQ_API_KEY`, `ADMIN_API_KEY` | 조회 및 관리용 `X-API-Key`. 서로 다른 값을 사용 |
 | `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
-| `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 판정은 항상 Decisions API 사용 |
+| `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
+| `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `false`. `true`이면 질문과 정답 시도의 신뢰도 부족·동률·미분류를 Gemini로 한 번 심사. `LLM_PROVIDER=gemini`에서만 지원하며 별도 요금 발생 |
 | `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-3.8-flash`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
@@ -64,7 +69,7 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 
 `GET /api/twentyq/riddles`는 `X-Session-Id`를 사용합니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
 
-`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 루프백 주소에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`입니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 판정 지표에는 `twentyq_decisions_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
+`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 루프백 주소에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`입니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 1차 판정에는 `twentyq_decisions_`, 추가 심사에는 `twentyq_review_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
 
 ## 처리량과 장애 복구
 

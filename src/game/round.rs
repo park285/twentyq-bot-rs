@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{Exchange, Scale, Topic, Verdict, equality_key};
-use crate::decisions::Panel;
+use crate::decisions::{Panel, ReviewedGuess};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +150,7 @@ impl Round {
 pub enum Guess {
     Exact,
     Judged(Panel),
+    Reviewed(ReviewedGuess),
 }
 
 impl Guess {
@@ -157,6 +158,7 @@ impl Guess {
         match self {
             Self::Exact => Verdict::Accept,
             Self::Judged(panel) => panel.verdict(),
+            Self::Reviewed(review) => review.result,
         }
     }
 }

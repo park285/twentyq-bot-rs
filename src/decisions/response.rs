@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Assessment, Error, Evaluation, Panel, Scale, StatusCode, Thresholds, Usage, Verdict, Vote,
+    Assessment, Error, Evaluation, GuessEvidence, Panel, PropertyEvidence, Scale, StatusCode,
+    Thresholds, Usage, Verdict, Vote,
 };
 
 const PROBABILITY_TOLERANCE: f64 = 1e-5;
@@ -54,12 +55,10 @@ impl Answer {
         Ok(())
     }
 
-    fn certain(&self, threshold: f64) -> bool {
-        self.confidence >= threshold
-            && self
-                .probabilities
-                .iter()
-                .all(|(id, p)| id == &self.choice || *p < self.probabilities[&self.choice])
+    fn unique(&self) -> bool {
+        self.probabilities
+            .iter()
+            .all(|(id, p)| id == &self.choice || *p < self.probabilities[&self.choice])
     }
 }
 
@@ -95,26 +94,48 @@ pub(super) fn validate(
     Ok(Validated(response))
 }
 
+pub(super) enum Route<T, E> {
+    Final(Assessment<T>),
+    Review(E),
+}
+
+impl<T, E> Route<T, E> {
+    pub(super) fn split(self) -> (Assessment<T>, Option<E>) {
+        match self {
+            Self::Final(result) => (result, None),
+            Self::Review(value) => (Assessment::Abstained, Some(value)),
+        }
+    }
+}
+
 impl Validated {
-    fn assess<T>(
+    fn assess<T, E>(
         &self,
         thresholds: Thresholds,
-        evaluate: impl FnOnce() -> Result<Assessment<T>, Error>,
-    ) -> Result<Evaluation<T>, Error> {
+        evaluate: impl FnOnce(bool) -> Result<Route<T, E>, Error>,
+    ) -> Result<Route<T, E>, Error> {
         let scope = self.get("scope")?;
-        let result = match scope.choice.as_str() {
-            _ if !scope.certain(thresholds.scope) => Assessment::Abstained,
-            "play" => evaluate()?,
+        let certain = scope.unique() && scope.confidence >= thresholds.scope;
+        let restricted = ["blocked", "invalid", "research"]
+            .iter()
+            .any(|&key| scope.probabilities[key] >= scope.probabilities[&scope.choice]);
+        if !restricted {
+            return evaluate(certain && scope.choice == "play");
+        }
+        Ok(Route::Final(match scope.choice.as_str() {
+            _ if !certain => Assessment::Abstained,
             "blocked" => Assessment::PolicyViolation,
             "invalid" => Assessment::Invalid,
             "research" => Assessment::ResearchRequired,
-            "other" => Assessment::Abstained,
             _ => return Err(Error::InvalidResponse),
-        };
-        Ok(Evaluation {
+        }))
+    }
+
+    pub(super) const fn evaluation<T>(&self, result: Assessment<T>) -> Evaluation<T> {
+        Evaluation {
             result,
             usage: self.0.usage,
-        })
+        }
     }
 
     fn get(&self, key: &str) -> Result<&Answer, Error> {
@@ -122,23 +143,36 @@ impl Validated {
     }
 
     pub fn answer(&self, thresholds: Thresholds) -> Result<Evaluation<Scale>, Error> {
-        self.assess(thresholds, || {
+        Ok(self.evaluation(self.property_route(thresholds)?.split().0))
+    }
+
+    pub(super) fn property_route(
+        &self,
+        thresholds: Thresholds,
+    ) -> Result<Route<Scale, PropertyEvidence>, Error> {
+        self.assess(thresholds, |play| {
             let answer = self.get("answer")?;
-            if !answer.certain(thresholds.answer) {
-                return Ok(Assessment::Abstained);
-            }
-            Ok(Assessment::Judged(match answer.choice.as_str() {
-                "yes" => Scale::Yes,
-                "usually_yes" => Scale::UsuallyYes,
-                "usually_no" => Scale::UsuallyNo,
-                "no" => Scale::No,
-                "other" => return Ok(Assessment::Abstained),
+            let candidate = match answer.choice.as_str() {
+                "yes" => Some(Scale::Yes),
+                "usually_yes" => Some(Scale::UsuallyYes),
+                "usually_no" => Some(Scale::UsuallyNo),
+                "no" => Some(Scale::No),
+                "other" => None,
                 _ => return Err(Error::InvalidResponse),
-            }))
+            }
+            .filter(|_| answer.unique());
+            let certain = answer.confidence >= thresholds.answer;
+            if play
+                && certain
+                && let Some(scale) = candidate
+            {
+                return Ok(Route::Final(Assessment::Judged(scale)));
+            }
+            Ok(Route::Review(PropertyEvidence { candidate, certain }))
         })
     }
 
-    fn vote(&self, key: &str, thresholds: Thresholds) -> Result<Option<Vote>, Error> {
+    fn vote(&self, key: &str) -> Result<Option<Vote>, Error> {
         let answer = self.get(key)?;
         let verdict = match answer.choice.as_str() {
             "ACCEPT" => Verdict::Accept,
@@ -147,29 +181,31 @@ impl Validated {
             "other" => return Ok(None),
             _ => return Err(Error::InvalidResponse),
         };
-        let min = if verdict == Verdict::Accept {
-            thresholds.accept
-        } else {
-            thresholds.other_verdict
-        };
-        Ok(answer.certain(min).then_some(Vote {
+        Ok(answer.unique().then_some(Vote {
             verdict,
             confidence: answer.confidence,
         }))
     }
 
     pub fn guess(&self, thresholds: Thresholds) -> Result<Evaluation<Panel>, Error> {
-        self.assess(thresholds, || {
-            let vote = |key| self.vote(key, thresholds);
-            match (vote("identity")?, vote("alias")?, vote("boundary")?) {
-                (Some(identity), Some(alias), Some(boundary)) => Ok(Assessment::Judged(Panel {
-                    identity,
-                    alias,
-                    boundary,
-                    consensus: thresholds.consensus,
-                })),
-                _ => Ok(Assessment::Abstained),
+        Ok(self.evaluation(self.guess_route(thresholds)?.split().0))
+    }
+
+    pub(super) fn guess_route(
+        &self,
+        thresholds: Thresholds,
+    ) -> Result<Route<Panel, GuessEvidence>, Error> {
+        self.assess(thresholds, |play| {
+            let evidence = GuessEvidence::new(
+                self.vote("identity")?,
+                self.vote("alias")?,
+                self.vote("boundary")?,
+                thresholds,
+            );
+            if play && let Some(panel) = evidence.certain_panel() {
+                return Ok(Route::Final(Assessment::Judged(panel)));
             }
+            Ok(Route::Review(evidence))
         })
     }
 }

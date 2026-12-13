@@ -11,6 +11,7 @@ use super::*;
 use crate::decisions::tests::{local_client, property, serve as decide};
 
 mod api;
+mod replay;
 mod tls;
 
 const PROFILE: &str = concat!(
@@ -20,10 +21,15 @@ const PROFILE: &str = concat!(
 const WEBHOOK: &str = "local-test-only-hmac-key";
 
 fn settings(dir: &Path, peer: SocketAddr) -> Env {
+    test_settings(dir, peer, false)
+}
+
+fn test_settings(dir: &Path, peer: SocketAddr, review: bool) -> Env {
     let root = dir.to_str().unwrap();
     Env::from_pairs([
         ("STACK_WORKER_PROFILE_FILE", PROFILE.to_owned()),
         ("TWENTYQ_COMMAND_PREFIX", "/스자".into()),
+        ("TWENTYQ_DECISION_REVIEW_ENABLED", review.to_string()),
         ("TWENTYQ_IRIS_BASE_URL", format!("https://{peer}")),
         ("TWENTYQ_IRIS_H3_CA_FILE", format!("{root}/ca.pem")),
         ("TWENTYQ_IRIS_H3_SERVER_NAME", "localhost".into()),
@@ -168,7 +174,10 @@ fn spawn_peer(
 }
 
 async fn local_service(path: &Path, addr: SocketAddr) -> (Arc<Store>, Arc<Service>, TcpListener) {
-    let env = settings(path, addr);
+    service_with_settings(settings(path, addr)).await
+}
+
+async fn service_with_settings(env: Env) -> (Arc<Store>, Arc<Service>, TcpListener) {
     let config = Config::load(&env).unwrap();
     let store = Arc::new(Store::create(&config.database).await.unwrap());
     let (decisions, listener) = local_client().await;

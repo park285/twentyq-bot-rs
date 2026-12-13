@@ -23,7 +23,7 @@ pub fn thresholds() -> Thresholds {
     Thresholds::new(0.8, 0.7, 0.9, 0.75).unwrap()
 }
 
-fn answer(selected: &str, confidence: f64, ids: &[&str]) -> Value {
+pub fn answer(selected: &str, confidence: f64, ids: &[&str]) -> Value {
     let mut probabilities = serde_json::Map::new();
     let other = (1.0 - confidence) / (f64::from(u32::try_from(ids.len()).unwrap()) - 1.0);
     for &id in ids {
@@ -441,7 +441,7 @@ fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
     let corpus =
         calibration::Corpus::parse(include_str!("../../examples/korean_cases.jsonl")).unwrap();
     assert_eq!(corpus.local(), 1);
-    assert_eq!(corpus.requests().len(), 46);
+    assert_eq!(corpus.requests().len(), 48);
     let mut counts = (0, 0, 0);
     for (id, batch) in corpus.requests() {
         let input = batch_input(id, batch);
@@ -456,7 +456,7 @@ fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
             assert_guess(&input, questions);
         }
     }
-    assert_eq!((counts.0, counts.1), (31, 15));
+    assert_eq!((counts.0, counts.1), (33, 15));
     assert!(counts.2 > 0);
 }
 
@@ -624,4 +624,254 @@ fn history_overflow_preserves_the_recent_suffix_and_the_current_question() {
     assert!((1..40).contains(&kept.len()));
     assert_eq!(kept.last().unwrap()["question"], "마지막");
     assert_eq!(data["question"], "현재 질문");
+}
+
+#[test]
+fn an_isolated_follow_up_recreates_the_original_request_without_scoring_its_history() {
+    let grouped = calibration::Corpus::parse(
+        r#"{"category":"object","target":"의자","questions":[["앉는 물건인가요?","예"],["모든 의자에 바퀴가 있나요?","아니오"]]}"#,
+    ).unwrap();
+    let selected = calibration::Corpus::parse(
+        r#"{"category":"object","target":"의자","history":[["앉는 물건인가요?","예"]],"questions":[["모든 의자에 바퀴가 있나요?","아니오"]]}"#,
+    ).unwrap();
+    assert_eq!(grouped.requests().len(), 2);
+    assert_eq!(selected.requests().len(), 1);
+    let follow_up = grouped
+        .requests()
+        .find(|(id, batch)| batch_input(id, batch).get("history").is_some())
+        .unwrap();
+    assert_eq!(selected.requests().next(), Some(follow_up));
+}
+
+#[test]
+fn a_relabelled_history_cannot_reuse_the_previous_response() {
+    let previous = r#"{"category":"food","target":"과일","history":[["식물에서 나오나요?","예"]],"questions":[["먹나요?","예"]]}"#;
+    let changed = previous.replacen("예", "아니오", 1);
+    let old = calibration::Corpus::parse(previous).unwrap();
+    let mut current = calibration::Corpus::parse(&changed).unwrap();
+    let response = json!({"id":old.requests().next().unwrap().0,"response":property("yes",0.9)});
+    assert!(matches!(
+        current.take_response(&response.to_string()),
+        Err(Error::InvalidInput)
+    ));
+    assert_eq!(current.requests().len(), 1);
+}
+
+#[test]
+fn history_is_only_valid_for_prior_judged_property_questions() {
+    for invalid in [
+        r#"{"category":"food","target":"과일","history":[["질문","abstained"]],"questions":[["먹나요?","예"]]}"#,
+        r#"{"category":"food","target":"과일","history":[["질문","예"]],"guess":"과자","expected":"REJECT"}"#,
+    ] {
+        assert!(matches!(
+            calibration::Corpus::parse(invalid),
+            Err(Error::InvalidInput)
+        ));
+    }
+}
+
+#[test]
+fn one_validated_answer_can_compare_profiles_without_relaxing_the_other_votes() {
+    let (mut corpus, _, id) = labeled_pair();
+    let response = json!({"id":id,"response":guess("ACCEPT","ACCEPT","ACCEPT")}).to_string();
+    let observed = corpus.take_response(&response).unwrap();
+    assert!(corpus.take_response(&response).is_err());
+    let mut standard = calibration::Scorecard::default();
+    let mut strict = calibration::Scorecard::default();
+    assert!(standard.record_response(&observed, thresholds()).unwrap());
+    let high = Thresholds::new(0.8, 0.7, 0.95, 0.75).unwrap();
+    assert!(!strict.record_response(&observed, high).unwrap());
+    assert_eq!(serde_json::to_value(standard).unwrap()["correct"], 1);
+    let result = serde_json::to_value(strict).unwrap();
+    assert_eq!(result["withheld_accept"], 1);
+    assert_eq!(result["wrong"], 0);
+}
+
+#[test]
+fn offline_scoring_obeys_the_runtime_consensus_policy() {
+    let (mut corpus, _, id) = labeled_pair();
+    let sample = corpus
+        .take_response(&json!({"id":id,"response":guess("ACCEPT","ACCEPT","REJECT")}).to_string())
+        .unwrap();
+    let env = Env::from_pairs([
+        ("TWENTYQ_DECISION_SCOPE_MIN", "0.8"),
+        ("TWENTYQ_DECISION_ANSWER_MIN", "0.7"),
+        ("TWENTYQ_DECISION_ACCEPT_MIN", "0.9"),
+        ("TWENTYQ_DECISION_VERDICT_MIN", "0.75"),
+        ("TWENTYQ_LLM_VERIFY_ACCEPT_THRESHOLD", "3"),
+    ]);
+    let offline = thresholds().with_consensus_from_env(&env).unwrap();
+    let runtime = Thresholds::from_env(&env).unwrap();
+    assert_eq!(
+        serde_json::to_value(offline).unwrap(),
+        serde_json::to_value(runtime).unwrap()
+    );
+    let mut card = calibration::Scorecard::default();
+    assert!(!card.record_response(&sample, offline).unwrap());
+    assert_eq!(
+        serde_json::to_value(card).unwrap()["confusion"]["guess"]["ACCEPT"]["CLOSE"],
+        1
+    );
+    let invalid = Env::from_pairs([("TWENTYQ_LLM_VERIFY_ACCEPT_THRESHOLD", "0")]);
+    assert!(matches!(
+        thresholds().with_consensus_from_env(&invalid),
+        Err(Error::Consensus)
+    ));
+}
+
+fn property_review(value: &Value) -> Option<PropertyEvidence> {
+    let questions = questions::property_questions();
+    let response = response::validate(&questions, &serde_json::to_vec(value).unwrap()).unwrap();
+    response.property_route(thresholds()).unwrap().split().1
+}
+
+#[test]
+fn routes_weak_answers_missing_choices_and_ties_for_independent_review() {
+    let pending = property_review(&property("no", 0.6)).unwrap();
+    assert_eq!(pending.candidate, Some(Scale::No));
+    assert!(pending.permits(Scale::UsuallyNo));
+    assert!(property_review(&property("no", 0.99)).is_none());
+    let mut missing = property("other", 0.98);
+    assert_eq!(property_review(&missing).unwrap().candidate, None);
+    missing["answers"]["answer"]["confidence"] = json!(0.5);
+    missing["answers"]["answer"]["choice"] = json!("no");
+    missing["answers"]["answer"]["probabilities"] =
+        json!({"yes":0.5,"no":0.5,"usually_yes":0.0,"usually_no":0.0,"other":0.0});
+    assert_eq!(property_review(&missing).unwrap().candidate, None);
+}
+
+#[test]
+fn scope_review_cannot_bypass_protected_classes_or_contradict_a_certain_answer() {
+    let mut data = property("no", 0.98);
+    for choice in ["blocked", "invalid", "research"] {
+        for confidence in [0.49, 0.98] {
+            data["answers"]["scope"] = answer(
+                choice,
+                confidence,
+                &["play", "blocked", "invalid", "research", "other"],
+            );
+            assert!(property_review(&data).is_none());
+        }
+    }
+    data["answers"]["scope"] = scope("other");
+    let evidence = property_review(&data).unwrap();
+    assert!(evidence.permits(Scale::No));
+    assert!(!evidence.permits(Scale::Yes));
+    data["answers"]["scope"] = answer(
+        "play",
+        0.756,
+        &["play", "blocked", "invalid", "research", "other"],
+    );
+    assert_eq!(property_review(&data), Some(evidence));
+    data["answers"]["scope"]["confidence"] = json!(0.5);
+    data["answers"]["scope"]["probabilities"] =
+        json!({"play":0.5,"invalid":0.0,"blocked":0.5,"research":0.0,"other":0.0});
+    assert!(property_review(&data).is_none());
+}
+
+fn review_votes(verdict: Verdict) -> ReviewVotes {
+    ReviewVotes {
+        identity: verdict,
+        alias: verdict,
+        boundary: verdict,
+    }
+}
+
+fn guess_review(data: &Value, policy: Thresholds) -> GuessEvidence {
+    let questions = questions::guess_questions();
+    let response = response::validate(&questions, &serde_json::to_vec(data).unwrap()).unwrap();
+    let (primary, evidence) = response.guess_route(policy).unwrap().split();
+    assert_eq!(primary, Assessment::Abstained);
+    evidence.unwrap()
+}
+
+#[test]
+fn secondary_approval_requires_unanimity_and_no_strong_negative_vote() {
+    let weak = answer("ACCEPT", 0.8, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    let yes = review_votes(Verdict::Accept);
+    for choice in ["CLOSE", "REJECT", "ACCEPT", "other"] {
+        let mut data = guess("ACCEPT", "ACCEPT", choice);
+        data["answers"]["alias"] = weak.clone();
+        let evidence = guess_review(&data, thresholds());
+        let expected = matches!(choice, "ACCEPT" | "other").then_some(Verdict::Accept);
+        assert_eq!(evidence.adjudicate(yes), expected);
+        assert!(
+            evidence
+                .adjudicate(ReviewVotes {
+                    boundary: Verdict::Close,
+                    ..yes
+                })
+                .is_none()
+        );
+        assert!(evidence.adjudicate(review_votes(Verdict::Reject)).is_none());
+    }
+}
+
+#[test]
+fn weak_mixed_votes_can_be_resolved_but_cannot_lower_configured_quorum() {
+    let mut data = guess("REJECT", "CLOSE", "ACCEPT");
+    data["answers"]["identity"] = answer("REJECT", 0.522, &["ACCEPT", "REJECT", "other"]);
+    data["answers"]["alias"] = answer("CLOSE", 0.51, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    data["answers"]["boundary"] = answer("ACCEPT", 0.675, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    let evidence = guess_review(&data, thresholds());
+    assert_eq!(evidence.candidate(), Some(Verdict::Close));
+    assert_eq!(
+        evidence.adjudicate(review_votes(Verdict::Accept)),
+        Some(Verdict::Accept)
+    );
+    let mut strict = thresholds();
+    strict.consensus.accept = 3;
+    let two = ReviewVotes {
+        boundary: Verdict::Close,
+        ..review_votes(Verdict::Accept)
+    };
+    assert_ne!(
+        guess_review(&data, strict).adjudicate(two),
+        Some(Verdict::Accept)
+    );
+}
+
+#[test]
+fn a_split_review_must_not_impose_a_wrong_guess_or_cooldown() {
+    let unknown = guess_review(&guess("other", "other", "other"), thresholds());
+    let split = ReviewVotes {
+        identity: Verdict::Accept,
+        alias: Verdict::Reject,
+        boundary: Verdict::Reject,
+    };
+    assert_eq!(unknown.adjudicate(split), None);
+    let near = ReviewVotes {
+        identity: Verdict::Reject,
+        alias: Verdict::Close,
+        boundary: Verdict::Close,
+    };
+    assert_eq!(unknown.adjudicate(near), Some(Verdict::Close));
+    let opposed = guess_review(&guess("other", "REJECT", "other"), thresholds());
+    assert_eq!(opposed.adjudicate(near), None);
+    let mut policy = thresholds();
+    policy.consensus.close = 3;
+    assert_eq!(
+        guess_review(&guess("other", "other", "other"), policy).adjudicate(near),
+        None
+    );
+}
+
+#[test]
+fn every_review_vote_combination_requires_a_coherent_resolution() {
+    let unknown = guess_review(&guess("other", "other", "other"), thresholds());
+    let mut settled = vec![];
+    let axes = [Verdict::Accept, Verdict::Close, Verdict::Reject];
+    for identity in [Verdict::Accept, Verdict::Reject] {
+        for alias in axes {
+            for boundary in axes {
+                let votes = ReviewVotes {
+                    identity,
+                    alias,
+                    boundary,
+                };
+                settled.extend(unknown.adjudicate(votes));
+            }
+        }
+    }
+    assert_eq!(settled, [Verdict::Accept, Verdict::Close, Verdict::Reject]);
 }

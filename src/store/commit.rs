@@ -42,6 +42,43 @@ fn json(value: &impl serde::Serialize) -> Result<String, Error> {
     serde_json::to_string(value).map_err(|_| Error::InvalidData)
 }
 
+struct JudgmentRecord {
+    consensus: String,
+    votes: String,
+}
+
+fn judgment_record(decision: &Guess) -> Result<Option<JudgmentRecord>, Error> {
+    let result = decision.verdict();
+    let model = crate::decisions::MODEL;
+    let (consensus, votes) = match decision {
+        Guess::Exact => return Ok(None),
+        Guess::Judged(panel) => (
+            serde_json::json!({"result":result,"model":model,"judges":panel}),
+            json(&[panel.identity, panel.alias, panel.boundary])?,
+        ),
+        Guess::Reviewed(review) => {
+            let candidate = review.primary.candidate();
+            let mut record = serde_json::json!({
+                "model":review.model, "judges":review.votes, "candidate":candidate
+            });
+            let key = if candidate == Some(result) {
+                "confirmed"
+            } else {
+                "decided"
+            };
+            record[key] = serde_json::json!(result);
+            (
+                serde_json::json!({"result":result,"model":model,"judges":review.primary,"review":record}),
+                json(&review.primary.votes())?,
+            )
+        }
+    };
+    Ok(Some(JudgmentRecord {
+        consensus: json(&consensus)?,
+        votes,
+    }))
+}
+
 fn remove(tx: &Transaction<'_>, id: &str) -> Result<(), Error> {
     let mut statements = Batch::new(tx, REMOVE);
     while let Some(mut stmt) = statements.next()? {
@@ -154,16 +191,12 @@ impl Apply<'_> {
             return Err(Error::Stale);
         }
         let result = decision.verdict();
-        if let Guess::Judged(panel) = decision {
+        if let Some(JudgmentRecord { consensus, votes }) = judgment_record(decision)? {
             let verdict = match result {
                 Verdict::Accept => "ACCEPT",
                 Verdict::Close => "CLOSE",
                 Verdict::Reject => "REJECT",
             };
-            let votes = json(&[panel.identity, panel.alias, panel.boundary])?;
-            let consensus = json(
-                &serde_json::json!({"result": verdict, "model": crate::decisions::MODEL, "judges": panel}),
-            )?;
             self.tx.execute(
                 SAVE_PANEL,
                 params![
