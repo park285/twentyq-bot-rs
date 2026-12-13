@@ -1,10 +1,10 @@
 # Gemini Decisions 중단 복구
 
-동기화 커밋: 27e58c296a9b727730dcba524b5993b65be74bde (r0.1.3 병합 전 구현)
+동기화 커밋: 2c3a709a04b8950802ebb0b538f7dc79d2eaeda4 (r0.1.4 병합 전 구현)
 
 한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 295개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
 
-`13fc8f9`의 243개 상태에 전체 시도 제한 만료와 정산 롤백을 추가했다. `AttemptTimeout`은 모델 호출 표식이 있는 작업을 검토 대상으로 남긴다. `SettlementRollback` 뒤 `RetrySettlement`는 확정 취소된 저장만 같은 임대 안에서 다시 시도한다. 커밋 여부가 불분명한 경우는 재시도하지 않는다. 실제 시각, 대기 상한과 모델 응답의 확률 계산은 Rust에서 검사한다. 로컬 변경이므로 동기화 SHA는 갱신하지 않았다.
+`13fc8f9`의 243개 상태에 전체 시도 제한 만료와 정산 롤백을 추가했고, `2c3a709`에서 유보 제거와 필수 2차 심사 완결(`NoUnreviewedSettlement`)을 반영했다. `AttemptTimeout`은 모델 호출 표식이 있는 작업을 검토 대상으로 남긴다. `SettlementRollback` 뒤 `RetrySettlement`는 확정 취소된 저장만 같은 임대 안에서 다시 시도한다. 커밋 여부가 불분명한 경우는 재시도하지 않는다. 실제 시각, 대기 상한과 모델 응답의 확률 계산은 Rust에서 검사한다.
 
 | 불변식 | 깨뜨리는 설정과 결과 |
 |---|---|
