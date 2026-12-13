@@ -2,7 +2,7 @@
 
 동기화 커밋: 32c8e1da6cd2519f1a5d895154d24e7eb630c142
 
-한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 77개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
+한 질문을 최대 세 작업자가 차례로 인수한다. `make formal`에서 고유 상태 243개를 검사한다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
 
 | 불변식 | 깨뜨리는 설정과 결과 |
 |---|---|
@@ -10,6 +10,10 @@
 | `AtMostOneDecision` | `ReplayUnknown`은 호출 후 프로세스가 죽으면 다음 작업자가 같은 질문을 다시 보낸다. |
 | `OnlyVerifiedWin` | `RewardAbstention`은 판단을 유보한 질문에 승리를 기록한다. |
 | `LiveSettlement` | `StaleCommit`은 결과 도착 후 임대가 끝나도 저장한다. |
+| `ReviewOnlyEligible` | `ReviewBlocked`는 차단된 입력도 Gemini에 보낸다. |
+| `AtMostOneReview` | `RepeatReview`는 응답을 기다리며 심사 요청을 한 번 더 보낸다. |
+| `OnlyAgreedReview` | `IgnoreDisagreement`는 신뢰도 하한을 통과한 표와 충돌한 결과를 확정한다. |
+| `OnlyUnanimousReviewWin` | `RewardSplit`은 Gemini의 세 기준이 갈려도 승리로 정산한다. |
 | `NoEffectOnReview` | `ReplyOnReview`는 검토 행에 답장을 추가한다. 이전 호출이 불확실하면 게임 점수와 최종 답장을 추가하지 않는다. |
 
 `src/bot.rs`의 `ineligible`, `src/store/queue.rs`의 `begin_model` 및 `src/store/commit.rs`의 정산을 대조한다. `pending_continue.sql`에서 다음 질문을 기록할 때만 표식을 초기화한다. 이전 서버의 중단 상태는 `import_settled.sql`에서 거부한다. 표식 직후 호출 전에 중단돼도 중복 비용 방지를 위해 검토 상태로 둔다.
@@ -18,4 +22,14 @@
 
 여러 게임의 정산을 묶어도 `begin_model`은 호출 전에 별도로 커밋한다. `src/store/batch.rs`는 커밋 이후에만 성공을 반환한다. 저장점으로 취소한 게임은 호출 표식을 유지한다. `src/runtime/tests.rs`는 종료 중인 작업자가 다른 게임의 진행 중인 결과를 기다리는지 확인한다.
 
-`7cfd361` 이후 변경분에서 네 모델과 21개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 동기화 커밋은 모델과 대조한 구현을 가리킨다.
+속성 질문의 두 문항과 정답 확인의 네 문항은 각각 한 번의 `Invoke`로 처리한다. `src/decisions/questions.rs`가 공유 입력과 문항을 만들고 `src/decisions/response.rs`가 신뢰도·동률·유보를 확인한다. `src/decisions/tests.rs`에서 서버와 오프라인 채점이 동일한 정족수를 적용하고, 바뀐 문맥에 이전 응답을 사용하지 않는지 검사한다. 한국어 문장의 의미와 신뢰도 임계값은 이 모델의 검증 범위 밖이다.
+
+동기화 기준과 `20d866a`의 단일 요청 모델은 77개 상태였다. 로컬의 후보 일치 심사 모델 189개 상태를 기준으로 독립 판정 경로를 추가했다. `possibleWin`과 `possibleOther`는 유보 당시 후보가 있는 경우이고 `noCandidate`는 동률이나 미분류 표가 있어 후보를 만들지 못한 경우다. `blocked`에는 차단·형식 오류·외부 확인이 우선인 입력을 포함한다. 심사를 끈 상태에서 유보된 후보만으로 승리할 수 없다.
+
+`ReviewLease`는 `check_review_lease`에서 `inbox_model_owned.sql` 또는 `pending_model_owned.sql`로 호출 표식·작업자·미만료 상태와 게임 임대를 확인한다. `ReviewInvoke`는 `src/vertex/review.rs`의 전송 시도다. 검사와 전송 사이에도 만료될 수 있다. `review`는 프로세스 중단 후 수동 검토를 의미한다.
+
+`ReviewReturn`의 `unanimous`는 승인 세 표가 일치하고 기존의 강한 표와 충돌하지 않은 결과다. `other`는 정답 외의 정상 판정이다. `conflict`, `split`, `notPlayable`, `abstain`과 `error`는 유보한다. 이전의 일치 조건을 신뢰할 수 있는 표의 보존으로 변경해 저신뢰 후보는 정정할 수 있다. 임대가 끝났으면 마지막 정산이 불가능하다.
+
+`src/decisions/review.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`에서 후보 없는 연속 질문, 두 작업 임대, 중단 후 인수, 잘못된 응답, 정산과 유보를 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. 나머지 세 모델의 입장·선두 처리·전송 규칙은 그대로다.
+
+네 모델과 25개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 동기화 커밋은 실제 검증된 커밋에만 갱신한다.

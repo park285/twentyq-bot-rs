@@ -1,0 +1,387 @@
+use super::*;
+use crate::decisions::tests::{answer, guess};
+use crate::test_http::serve_json;
+
+pub(super) struct Driver<'a> {
+    client: WebhookClient,
+    replies: mpsc::Receiver<Value>,
+    models: TcpListener,
+    store: &'a Store,
+    step: usize,
+    checks: Option<&'a checks::Checks>,
+    calls: Calls,
+}
+
+impl<'a> Driver<'a> {
+    pub(super) fn new(
+        client: WebhookClient,
+        replies: mpsc::Receiver<Value>,
+        models: TcpListener,
+        store: &'a Store,
+    ) -> Self {
+        Self {
+            client,
+            replies,
+            models,
+            store,
+            step: 0,
+            checks: None,
+            calls: Calls::default(),
+        }
+    }
+
+    async fn send(&mut self, actor: usize, command: &str) -> String {
+        self.step += 1;
+        let id = format!("step-{}", self.step);
+        let mut body = message(&id, &format!("/스자 {command}"));
+        body["userId"] = json!(format!("player-{actor}"));
+        body["sender"] = json!(format!("guest-{actor}"));
+        if self.step > 1 {
+            body["threadId"] = json!("100");
+        }
+        assert_eq!(
+            self.client.signed(&id, body.clone(), WEBHOOK).await,
+            StatusCode::OK
+        );
+        if self.step == 1 {
+            assert_eq!(self.client.signed(&id, body, WEBHOOK).await, StatusCode::OK);
+        }
+        id
+    }
+
+    async fn receive(&mut self, id: &str) -> String {
+        let mut text = receive_thread(&mut self.replies, "100", id, "reply").await;
+        let delivered = self.store.wait_for_replay_delivery();
+        tokio::pin!(delivered);
+        let mut chunk = 1;
+        loop {
+            let piece = tokio::select! {
+                biased;
+                Some(piece) = self.replies.recv() => piece,
+                () = &mut delivered => break,
+            };
+            assert_eq!(piece["threadId"], "100");
+            assert_eq!(
+                piece["clientRequestId"],
+                format!("twentyq:v1:{id}:reply:0:c{chunk}")
+            );
+            text.push('\n');
+            text.push_str(piece["data"].as_str().unwrap());
+            chunk += 1;
+        }
+        text
+    }
+
+    async fn start(&mut self, game: &Game) {
+        let request = format!("시작 {}", game.category.key());
+        let id = self.send(0, &request).await;
+        check_wait_and_reply(&mut self.replies, "100", &id, game.category.label()).await;
+        for n in 1..game.players.len() {
+            let id = self.send(n, &request).await;
+            assert!(self.receive(&id).await.contains("게임 재개"));
+        }
+    }
+
+    async fn question(&mut self, actor: usize, index: usize, target: &str) {
+        let (prompt, data, label) = property_case(index, target, self.checks);
+        let id = self.send(actor, &prompt).await;
+        let input = self.decide(&data).await;
+        verify_input(&input, target, "question", &prompt);
+        self.verify_history(&input, index);
+        if index == 1 || self.checks.is_some() {
+            self.review(&input, label).await;
+        }
+        let text = self.receive(&id).await;
+        assert!(
+            text.contains(&format!("Q{index} {prompt} | A {label}")),
+            "question {index} did not match, lines {} bytes {} matched prompt {}",
+            text.lines().count(),
+            text.len(),
+            text.contains(&prompt)
+        );
+    }
+
+    fn verify_history(&mut self, input: &Value, index: usize) {
+        assert_eq!(
+            input["history"].as_array().map_or(0, Vec::len),
+            (index - 1).min(40)
+        );
+        if let Some(checks) = self.checks {
+            assert!(
+                input["history"].eq(&checks.questions[index - 1].history),
+                "wrong decision history at step {index}"
+            );
+        }
+        self.calls.properties += 1;
+    }
+
+    async fn wrong(&mut self, actor: usize, index: usize, target: &str) {
+        let name = self.checks.map_or_else(
+            || format!("연습용 오답 {actor}-{index}"),
+            |c| c.wrong.clone(),
+        );
+        let id = self.send(actor, &format!("정답 {name}")).await;
+        self.reject(&name, index, target).await;
+        assert!(self.receive(&id).await.contains("정답이 아닙니다"));
+        if index == 0 {
+            self.check_cooldown(actor).await;
+        }
+        self.store.advance_replay_clock();
+    }
+
+    async fn reject(&mut self, name: &str, index: usize, target: &str) {
+        let data = if self.checks.is_some() {
+            guess("REJECT", "other", "REJECT")
+        } else {
+            wrong_case(index)
+        };
+        let input = self.decide(&data).await;
+        verify_input(&input, target, "guess", name);
+        assert!(input.get("history").is_none());
+        self.calls.rejects += 1;
+        if index == 0 {
+            self.review(&input, "REJECT").await;
+        }
+    }
+
+    async fn check_cooldown(&mut self, actor: usize) {
+        let wait = self.send(actor, "정답 대기시간확인").await;
+        assert!(self.receive(&wait).await.contains("30초"));
+    }
+
+    async fn decide(&self, data: &Value) -> Value {
+        let (headers, request) =
+            serve_json(&self.models, 200, "application/json", &data.to_string()).await;
+        assert!(headers.starts_with("post /v1beta/decisions "));
+        assert_eq!(request["model"], decisions::MODEL);
+        jsonv::from_str(request["input"].as_str().unwrap()).unwrap()
+    }
+
+    async fn review(&mut self, input: &Value, confirmation: &str) {
+        let result = if input.get("guess").is_some() {
+            json!({"playable":true,"identity":confirmation,"alias":confirmation,"boundary":confirmation})
+        } else {
+            json!({"playable":true,"decision":confirmation})
+        }.to_string();
+        let body =
+            json!({"candidates":[{"content":{"parts":[{"text":result}]},"finishReason":"STOP"}]});
+        let (headers, request) = serve_json(
+            &self.models,
+            200,
+            "text/event-stream",
+            &format!("data: {body}\n\n"),
+        )
+        .await;
+        assert!(
+            headers
+                .starts_with("post /v1beta/models/gemini-3.8-flash:streamgeneratecontent?alt=sse ")
+        );
+        let data: Value =
+            jsonv::from_str(request["contents"][0]["parts"][0]["text"].as_str().unwrap()).unwrap();
+        assert!(
+            data.eq(input),
+            "review must receive only the original input"
+        );
+        self.calls.reviews += 1;
+    }
+
+    async fn quoted_answer(&mut self, actor: usize, target: &str) -> String {
+        let name = self
+            .checks
+            .map_or_else(|| format!("「{target}」"), |c| c.correct.clone());
+        let id = self.send(actor, &format!("정답 {name}")).await;
+        let data = winning_case(self.checks.is_some());
+        let input = self.decide(&data).await;
+        verify_input(&input, target, "guess", &name);
+        assert!(input.get("history").is_none());
+        self.review(&input, "ACCEPT").await;
+        self.calls.accepts += 1;
+        id
+    }
+
+    async fn finish(&mut self, game: &Game, target: &str) {
+        if let Some(winner) = game.players.iter().position(|p| p.won) {
+            let id = if game.players[winner].wrong > 0 {
+                self.quoted_answer(winner, target).await
+            } else {
+                self.send(winner, &format!("정답 {target}")).await
+            };
+            let text = self.receive(&id).await;
+            assert!(text.contains("정답입니다!") && text.contains(target));
+        } else {
+            self.surrender(game.players.len().min(3), target).await;
+        }
+    }
+
+    async fn surrender(&mut self, votes: usize, target: &str) {
+        let commands = ["포기", "동의", "동의"];
+        for (actor, command) in commands.into_iter().take(votes).enumerate() {
+            let id = self.send(actor, command).await;
+            let reply = self.receive(&id).await;
+            let expected = if actor + 1 == votes {
+                format!("정답은 {target}입니다")
+            } else {
+                "동의".to_owned()
+            };
+            assert!(reply.contains(&expected));
+        }
+    }
+
+    async fn turns(&mut self, game: &Game, target: &str) {
+        let mut index = 0;
+        for (actor, player) in game.players.iter().enumerate() {
+            for _ in 0..player.questions {
+                index += 1;
+                self.question(actor, index, target).await;
+            }
+            for n in 0..player.wrong {
+                self.wrong(actor, usize::from(n), target).await;
+            }
+        }
+    }
+
+    async fn hint(&mut self) {
+        let id = self.send(0, "힌트").await;
+        serve_hint(&self.models).await;
+        check_wait_and_reply(&mut self.replies, "100", &id, "띠리링").await;
+    }
+
+    pub(super) async fn run(
+        mut self,
+        game: &Game,
+        target: &str,
+        checks: Option<&'a checks::Checks>,
+    ) -> Calls {
+        self.checks = checks;
+        self.start(game).await;
+        self.turns(game, target).await;
+        if game.hints == 1 {
+            self.hint().await;
+        }
+        self.finish(game, target).await;
+        self.client.client.close().await;
+        assert!(self.replies.try_recv().is_err());
+        self.calls
+    }
+}
+
+fn verify_input(input: &Value, target: &str, field: &str, text: &str) {
+    assert!(
+        input["target"] == target && input[field] == text,
+        "unexpected decision input"
+    );
+}
+
+fn generated_question(index: usize, target: &str) -> (String, bool) {
+    let length = target.chars().count();
+    match index {
+        1 => ("이름이 세 글자 이하인가요?".to_owned(), length <= 3),
+        2 => ("이름에 띄어쓰기가 있나요?".to_owned(), target.contains(' ')),
+        3 => (
+            "이름에 숫자가 들어가나요?".to_owned(),
+            target.contains(|c: char| c.is_ascii_digit()),
+        ),
+        4 => (
+            "이름에 영문자가 들어가나요?".to_owned(),
+            target.contains(|c: char| c.is_ascii_alphabetic()),
+        ),
+        5..=18 => {
+            let initial = "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ"
+                .chars()
+                .nth(index - 5)
+                .unwrap();
+            (
+                format!("첫 글자의 초성이 {initial}인가요?"),
+                first_initial(target) == Some(initial),
+            )
+        }
+        _ => (
+            format!("이름이 {}글자인가요?", index - 18),
+            length == index - 18,
+        ),
+    }
+}
+
+fn property_case(
+    index: usize,
+    target: &str,
+    checks: Option<&checks::Checks>,
+) -> (String, Value, &'static str) {
+    let (prompt, yes) = match checks {
+        Some(checks) => {
+            let question = &checks.questions[index - 1];
+            (question.text.clone(), question.yes)
+        }
+        None => generated_question(index, target),
+    };
+    let (selected, label) = if yes {
+        ("yes", "예")
+    } else {
+        ("no", "아니오")
+    };
+    let data = if checks.is_some() {
+        ambiguous_property(index, selected)
+    } else {
+        property(selected, if index == 1 { 0.58 } else { 0.98 })
+    };
+    (prompt, data, label)
+}
+
+fn first_initial(target: &str) -> Option<char> {
+    let syllable = target.chars().next()?;
+    if !('가'..='힣').contains(&syllable) {
+        return None;
+    }
+    let slot = (u32::from(syllable) - u32::from('가')) / (21 * 28);
+    "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+        .chars()
+        .nth(usize::try_from(slot).unwrap())
+}
+
+#[test]
+fn initials_keep_double_consonants_and_exclude_non_syllables() {
+    assert_eq!(first_initial("기린"), Some('ㄱ'));
+    assert_eq!(first_initial("빵"), Some('ㅃ'));
+    assert_eq!(first_initial("힣"), Some('ㅎ'));
+    assert_eq!(first_initial("TV"), None);
+}
+
+fn wrong_case(index: usize) -> Value {
+    let mut data = guess("REJECT", "REJECT", "REJECT");
+    if index == 0 {
+        data["answers"]["alias"] = answer("REJECT", 0.61, &["ACCEPT", "REJECT", "CLOSE", "other"]);
+    }
+    data
+}
+
+fn ambiguous_property(index: usize, selected: &str) -> Value {
+    match index {
+        1 => {
+            let mut data = property(selected, 0.98);
+            data["answers"]["scope"] = answer(
+                "play",
+                0.756,
+                &["play", "blocked", "invalid", "research", "other"],
+            );
+            data
+        }
+        2 => property(if selected == "yes" { "no" } else { "yes" }, 0.48),
+        3 => property("other", 0.95),
+        _ => unreachable!(),
+    }
+}
+
+fn winning_case(adjudicate: bool) -> Value {
+    let options = ["ACCEPT", "REJECT", "CLOSE", "other"];
+    if adjudicate {
+        let mut data = guess("REJECT", "CLOSE", "ACCEPT");
+        data["answers"]["identity"] = answer("REJECT", 0.522, &["ACCEPT", "REJECT", "other"]);
+        data["answers"]["alias"] = answer("CLOSE", 0.51, &options);
+        data["answers"]["boundary"] = answer("ACCEPT", 0.675, &options);
+        data
+    } else {
+        let mut data = guess("ACCEPT", "ACCEPT", "ACCEPT");
+        data["answers"]["alias"] = answer("ACCEPT", 0.84, &options);
+        data
+    }
+}

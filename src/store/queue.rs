@@ -511,6 +511,23 @@ impl Store {
         .await
     }
 
+    pub(crate) async fn check_review_lease(&self, claim: &Claim) -> Result<(), Error> {
+        let lease = claim.lease.clone();
+        self.write(Priority::High, move |tx, clock| {
+            let now = clock.now()?;
+            lease.check(tx, now)?;
+            let sql = match lease.lane {
+                Lane::Inbox => include_str!("queries/inbox_model_owned.sql"),
+                Lane::Pending => include_str!("queries/pending_model_owned.sql"),
+            };
+            let active: bool =
+                tx.prepare_cached(sql)?
+                    .exists(params![lease.id, lease.token, now])?;
+            if active { Ok(()) } else { Err(Error::Fenced) }
+        })
+        .await
+    }
+
     pub async fn renew(&self, claim: &Claim, duration: Duration) -> Result<(), Error> {
         let lease = claim.lease.clone();
         self.write(Priority::High, move |tx, clock| {

@@ -313,13 +313,22 @@ async fn interrupted_calls_are_quarantined_before_new_workers_can_issue_another_
     local(&store, &game, ("start", "/스자 시작"), "a").await;
     admit(&store, "q", "/스자 자주 보나요?", "b").await;
     let claim = store.claim_inbox(budget().lease).await.unwrap().unwrap();
+    assert!(matches!(
+        store.check_review_lease(&claim).await,
+        Err(Error::Fenced)
+    ));
     store.begin_model(&claim).await.unwrap();
+    store.check_review_lease(&claim).await.unwrap();
     assert!(matches!(
         store.begin_model(&claim).await,
         Err(Error::Fenced)
     ));
-    drop(claim);
     store.clock.millis.fetch_add(30_000, Ordering::Relaxed);
+    assert!(matches!(
+        store.check_review_lease(&claim).await,
+        Err(Error::Fenced)
+    ));
+    drop(claim);
     assert_eq!(
         game.inbox_once(budget()).await.unwrap(),
         Progress::Quarantined
@@ -551,6 +560,15 @@ async fn a_chain_with_a_cooling_guess_is_released_with_all_remaining_steps() {
     assert_eq!(claim.attempts(), 1);
     assert_eq!(turn.content, "정답 고양이");
     assert_eq!(turn.lane, crate::turn::Lane::Chain { more: true });
+    verify_pending_lease(&store, &claim).await;
+}
+
+async fn verify_pending_lease(store: &Store, claim: &crate::store::Claim) {
+    std::assert_matches!(store.check_review_lease(claim).await, Err(Error::Fenced));
+    store.begin_model(claim).await.unwrap();
+    store.check_review_lease(claim).await.unwrap();
+    store.clock.millis.fetch_add(30_000, Ordering::Relaxed);
+    std::assert_matches!(store.check_review_lease(claim).await, Err(Error::Fenced));
 }
 
 #[tokio::test]
@@ -685,4 +703,388 @@ async fn room_report_groups_accounts_and_uses_their_latest_display_name() {
     let report = reply(&store, "roster", "reply").await;
     assert!(report.contains("참여자 2명"), "{report}");
     assert_eq!(report.matches("동명: 2판").count(), 2, "{report}");
+}
+
+async fn review_bot(store: &Arc<Store>) -> (Bot, TcpListener, TcpListener) {
+    let env = Env::from_pairs([
+        ("TWENTYQ_COMMAND_PREFIX", "/스자"),
+        ("TWENTYQ_DECISION_REVIEW_ENABLED", "true"),
+    ]);
+    let (decisions, first) = local_client().await;
+    let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let vertex = Vertex::local_gemini(&env, &decisions, &second);
+    let queue = QueueLimits {
+        capacity: 5_u32.try_into().unwrap(),
+        ttl: Duration::from_secs(300),
+        lifetime: Lifetime::Row,
+    };
+    let game = Bot::new(Arc::clone(store), &env, Models { decisions, vertex }, queue).unwrap();
+    (game, first, second)
+}
+
+fn weak_alias() -> Value {
+    let mut data = guess("ACCEPT", "ACCEPT", "ACCEPT");
+    data["answers"]["alias"] =
+        crate::decisions::tests::answer("ACCEPT", 0.84, &["ACCEPT", "CLOSE", "REJECT", "other"]);
+    data
+}
+
+async fn reviewed(
+    store: &Arc<Store>,
+    (id, command): (&str, &str),
+    first: &Value,
+    second: &str,
+) -> String {
+    let (game, primary, reviewer) = review_bot(store).await;
+    admit(store, id, command, "b").await;
+    let event = serde_json::json!({"candidates":[{"content":{"parts":[{"text":second}]},"finishReason":"STOP"}]});
+    let bytes = format!("data: {event}\n\n");
+    let (input, (headers, request)) = tokio::time::timeout(Duration::from_secs(6), async {
+        tokio::join!(
+            evaluate(&game, primary, first, false),
+            crate::test_http::serve_json(&reviewer, 200, "text/event-stream", &bytes)
+        )
+    })
+    .await
+    .unwrap();
+    verify_request(&headers, &request, &input);
+    let mut metrics = String::new();
+    game.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_review_requests_total 1\n"));
+    assert!(metrics.contains("twentyq_decisions_requests_total 1\n"));
+    assert_eq!(game.inbox_once(budget()).await.unwrap(), Progress::Idle);
+    metrics
+}
+
+fn verify_request(headers: &str, request: &Value, input: &Value) {
+    assert!(headers.contains("x-goog-api-key: test-only"));
+    assert_eq!(request["generationConfig"]["maxOutputTokens"], 1024);
+    assert!(request.get("tools").is_none());
+    assert_eq!(
+        serde_json::from_str::<Value>(request["contents"][0]["parts"][0]["text"].as_str().unwrap())
+            .unwrap(),
+        *input
+    );
+}
+
+#[tokio::test]
+async fn independent_review_rejects_conflicts_and_records_both_models() {
+    let (_temp, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, listener) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let command = "/스자 정답 다른표기후보";
+    admit(&store, "disabled", command, "b").await;
+    evaluate(&game, listener, &weak_alias(), false).await;
+    assert!(
+        reply(&store, "disabled", "reply")
+            .await
+            .contains("판정하기 어렵습니다")
+    );
+    verify_disagreements(&store, command).await;
+    let metrics = reviewed(
+        &store,
+        ("winner", command),
+        &weak_alias(),
+        r#"{"playable":true,"identity":"ACCEPT","alias":"ACCEPT","boundary":"ACCEPT"}"#,
+    )
+    .await;
+    assert!(metrics.contains("twentyq_review_results_total{outcome=\"confirmed\"} 1\n"));
+    assert!(
+        reply(&store, "winner", "reply")
+            .await
+            .contains("정답입니다")
+    );
+    assert!(
+        store
+            .round(SCOPE.into(), "b".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let raw = store
+        .db
+        .read(|db| -> Result<String, Error> {
+            Ok(db.query_one(
+                "SELECT consensus FROM game_runtime_judge_consensus",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    let saved: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(saved["review"]["model"], "gemini-3.8-flash");
+    assert_eq!(saved["review"]["confirmed"], "ACCEPT");
+    assert_eq!(saved["judges"]["alias"]["confidence"], 0.84);
+}
+
+#[tokio::test]
+async fn property_review_never_overrides_a_block_or_judges_unplayable_input() {
+    let (_temp, store) = setup().await;
+    let (game, listener, _unused) = review_bot(&store).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let mut data = property("no", 0.53);
+    data["answers"]["scope"] = scope("blocked");
+    let command = "/스자 하늘을 날 수 있나요?";
+    admit(&store, "stop", command, "b").await;
+    evaluate(&game, listener, &data, false).await;
+    let mut metrics = String::new();
+    game.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_review_requests_total 0\n"));
+    let first = property("no", 0.53);
+    reviewed(
+        &store,
+        ("uncertain", command),
+        &first,
+        r#"{"playable":false,"decision":"아마도 아니오"}"#,
+    )
+    .await;
+    assert!(
+        store
+            .round(SCOPE.into(), "b".into())
+            .await
+            .unwrap()
+            .unwrap()
+            .questions
+            .is_empty()
+    );
+    reviewed(
+        &store,
+        ("agreed", command),
+        &first,
+        r#"{"playable":true,"decision":"아니오"}"#,
+    )
+    .await;
+    let round = store
+        .round(SCOPE.into(), "b".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 1);
+    assert_eq!(round.questions[0].answer, crate::game::Scale::No);
+}
+
+type InvalidReview = (&'static str, &'static str, &'static str);
+const INVALID_REVIEWS: &[InvalidReview] = &[
+    (
+        "wrapped",
+        r#"{"playable":true,"identity":{"ACCEPT":null},"alias":"ACCEPT","boundary":"ACCEPT"}"#,
+        "failed",
+    ),
+    ("array", r#"[true,"ACCEPT","ACCEPT","ACCEPT"]"#, "failed"),
+    (
+        "not_playable",
+        r#"{"playable":false,"identity":"ACCEPT","alias":"ACCEPT","boundary":"ACCEPT"}"#,
+        "abstained",
+    ),
+    (
+        "unsupported",
+        r#"{"playable":true,"identity":"CLOSE","alias":"ACCEPT","boundary":"ACCEPT"}"#,
+        "failed",
+    ),
+    (
+        "not_unanimous",
+        r#"{"playable":true,"identity":"ACCEPT","alias":"ACCEPT","boundary":"CLOSE"}"#,
+        "disagreed",
+    ),
+    (
+        "conflict",
+        r#"{"playable":true,"identity":"REJECT","alias":"REJECT","boundary":"REJECT"}"#,
+        "disagreed",
+    ),
+    (
+        "unsafe",
+        r#"{"playable":true,"identity":"ACCEPT","alias":"ABSTAIN","boundary":"ACCEPT"}"#,
+        "abstained",
+    ),
+    (
+        "invalid",
+        r#"{"playable":true,"identity":"ACCEPT","alias":"ACCEPT","boundary":"ACCEPT","text":"unexpected"}"#,
+        "failed",
+    ),
+    (
+        "duplicate",
+        r#"{"playable":true,"identity":"REJECT","identity":"ACCEPT","alias":"ACCEPT","boundary":"ACCEPT"}"#,
+        "failed",
+    ),
+    (
+        "wrong_kind",
+        r#"{"playable":true,"decision":"예"}"#,
+        "failed",
+    ),
+];
+
+async fn verify_disagreements(store: &Arc<Store>, command: &str) {
+    for &(id, output, outcome) in INVALID_REVIEWS {
+        let metrics = reviewed(store, (id, command), &weak_alias(), output).await;
+        assert!(metrics.contains(&format!(
+            "twentyq_review_results_total{{outcome=\"{outcome}\"}} 1\n"
+        )));
+        assert!(
+            reply(store, id, "reply")
+                .await
+                .contains("판정하기 어렵습니다")
+        );
+        verify_unchanged_round(store).await;
+    }
+}
+
+async fn verify_unchanged_round(store: &Store) {
+    let round = store
+        .round(SCOPE.into(), "b".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.guess_wait, 0);
+    assert_eq!(round.wrong, Vec::<String>::new());
+    assert!(round.questions.is_empty());
+}
+
+#[tokio::test]
+async fn interrupted_review_is_not_reissued_by_the_next_worker() {
+    let (_temp, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, primary, reviewer) = review_bot(&store).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    admit(&store, "lost", "/스자 정답 다른표기후보", "b").await;
+    let response = weak_alias().to_string();
+    let wait_for_review = async {
+        serve(primary, 200, &response).await;
+        reviewer.accept().await.unwrap()
+    };
+    tokio::select! {
+        result=game.inbox_once(budget())=>panic!("unexpected settlement: {result:?}"),
+        socket=tokio::time::timeout(Duration::from_secs(4),wait_for_review)=>drop(socket.unwrap()),
+    }
+    store.clock.millis.fetch_add(30_000, Ordering::Relaxed);
+    assert_eq!(
+        game.inbox_once(budget()).await.unwrap(),
+        Progress::Quarantined
+    );
+    assert_eq!(game.inbox_once(budget()).await.unwrap(), Progress::Idle);
+    verify_unchanged_round(&store).await;
+    let mut metrics = String::new();
+    game.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_review_requests_total 1\n"));
+    assert!(metrics.contains("twentyq_decisions_requests_total 1\n"));
+}
+
+#[tokio::test]
+async fn a_question_with_no_candidate_can_open_a_chain_and_the_next_answer_can_change() {
+    let (_temp, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let stats = reviewed(
+        &store,
+        ("chain", "/스자 if 뿌리가 있나요, 꽃이 피나요"),
+        &property("other", 0.96),
+        r#"{"playable":true,"decision":"예"}"#,
+    )
+    .await;
+    assert!(stats.contains("twentyq_review_results_total{outcome=\"decided\"} 1\n"));
+    assert!(
+        reply(&store, "chain", "notice")
+            .await
+            .contains("꽃이 피나요")
+    );
+    let (next, primary, reviewer) = review_bot(&store).await;
+    let output = serde_json::json!({"playable":true,"decision":"아마도 아니오"});
+    let response = serde_json::json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
+    let message = format!("data: {response}\n\n");
+    let weak = property("yes", 0.57);
+    let (input, (headers, request)) = tokio::time::timeout(Duration::from_secs(6), async {
+        tokio::join!(
+            evaluate(&next, primary, &weak, true),
+            crate::test_http::serve_json(&reviewer, 200, "text/event-stream", &message)
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(input["history"][0]["answer"], "예");
+    verify_request(&headers, &request, &input);
+    let round = store
+        .round(SCOPE.into(), "b".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 2);
+    assert_eq!(round.questions[1].answer, crate::game::Scale::UsuallyNo);
+}
+
+#[tokio::test]
+async fn uncertain_scope_cannot_invert_a_reliable_answer_or_bypass_a_policy_block() {
+    let (_temp, store) = setup().await;
+    let (game, listener, unused) = review_bot(&store).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let mut value = property("no", 0.99);
+    let options = ["play", "blocked", "research", "invalid", "other"];
+    let command = "/스자 빛을 내나요?";
+    value["answers"]["scope"] = crate::decisions::tests::answer("blocked", 0.6, &options);
+    admit(&store, "blocked", command, "b").await;
+    evaluate(&game, listener, &value, false).await;
+    drop(unused);
+    let mut stats = String::new();
+    game.write_metrics(&mut stats).unwrap();
+    assert!(stats.contains("twentyq_review_requests_total 0\n"));
+    value["answers"]["scope"] = crate::decisions::tests::answer("play", 0.756, &options);
+    let conflict = reviewed(
+        &store,
+        ("bad", command),
+        &value,
+        r#"{"playable":true,"decision":"예"}"#,
+    )
+    .await;
+    assert!(conflict.contains("twentyq_review_results_total{outcome=\"disagreed\"} 1\n"));
+    verify_unchanged_round(&store).await;
+    reviewed(
+        &store,
+        ("good", command),
+        &value,
+        r#"{"playable":true,"decision":"아니오"}"#,
+    )
+    .await;
+    assert!(reply(&store, "good", "reply").await.contains("아니오"));
+}
+
+#[tokio::test]
+async fn a_missing_judge_is_not_fabricated_when_the_llm_decides() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let data = guess("REJECT", "other", "CLOSE");
+    let stats = reviewed(
+        &store,
+        ("near", "/스자 정답 근접후보"),
+        &data,
+        r#"{"playable":true,"identity":"REJECT","alias":"CLOSE","boundary":"CLOSE"}"#,
+    )
+    .await;
+    assert!(stats.contains("twentyq_review_results_total{outcome=\"decided\"} 1\n"));
+    let row = store
+        .db
+        .read(|db| -> Result<_, Error> {
+            Ok(db.query_one(
+                "SELECT result,consensus,votes FROM game_runtime_judge_consensus",
+                [],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(row.0, "CLOSE");
+    let consensus: Value = serde_json::from_str(&row.1).unwrap();
+    let votes: Value = serde_json::from_str(&row.2).unwrap();
+    assert!(votes[1].is_null());
+    assert_eq!(consensus["review"]["judges"]["alias"], "CLOSE");
+    assert_eq!(consensus["review"]["decided"], "CLOSE");
+    assert!(consensus["review"].get("confirmed").is_none());
+    assert_eq!(consensus["judges"]["identity"]["confidence"], 0.94);
 }

@@ -122,6 +122,49 @@ pub fn eligible(topic: &Topic) -> bool {
 mod tests {
     use super::*;
 
+    fn archived_topic(category: Category, hash: &str) -> Option<Topic> {
+        for source in SOURCES {
+            let mut groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source).unwrap();
+            let Some(entries) = groups.remove(&category) else {
+                continue;
+            };
+            if let Some(entry) = entries
+                .into_iter()
+                .find(|entry| crate::scope::digest(entry.name.trim().as_bytes()) == hash)
+            {
+                return Some(Topic {
+                    category,
+                    name: entry.name.trim().to_owned(),
+                    details: entry.details,
+                });
+            }
+        }
+        None
+    }
+
+    impl Catalog {
+        pub(crate) fn pin_replay_topic(
+            &mut self,
+            category: Category,
+            reference: Option<&str>,
+        ) -> String {
+            let topic = match reference {
+                Some(hash) => {
+                    archived_topic(category, hash).expect("topic is absent from the public catalog")
+                }
+                None => self
+                    .0
+                    .iter()
+                    .find(|topic| topic.category == category)
+                    .unwrap()
+                    .clone(),
+            };
+            let target = topic.name.clone();
+            self.0 = vec![topic];
+            target
+        }
+    }
+
     #[test]
     fn all_categories_have_eligible_local_choices_and_respect_exhaustion() {
         let catalog = Catalog::load().unwrap();

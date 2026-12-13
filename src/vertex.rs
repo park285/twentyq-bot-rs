@@ -14,6 +14,7 @@ use crate::topics;
 
 mod auth;
 mod metrics;
+mod review;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -155,6 +156,7 @@ pub struct Vertex {
     endpoint: String,
     model: String,
     totals: metrics::Totals,
+    reviews: review::Totals,
 }
 
 impl Vertex {
@@ -186,6 +188,7 @@ impl Vertex {
             endpoint,
             model,
             totals: metrics::Totals::default(),
+            reviews: review::Totals::default(),
         })
     }
 
@@ -233,6 +236,7 @@ impl Vertex {
             endpoint,
             model,
             totals: metrics::Totals::default(),
+            reviews: review::Totals::default(),
         })
     }
 
@@ -241,24 +245,38 @@ impl Vertex {
             Backend::Developer { .. } => "gemini",
             Backend::Vertex(_) => "vertex",
         };
-        self.totals.render(text, provider)
+        self.totals.render(text, provider)?;
+        self.reviews.render(text)
     }
 
     pub fn model(&self) -> &str {
         &self.model
     }
 
-    async fn generate(&self, system: &str, input: &Value, schema: Value) -> Result<Value, Error> {
-        let request = json!({
+    fn request(&self, system: &str, input: &str, schema: &Value) -> Value {
+        json!({
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": input.to_string()}]}],
+            "contents": [{"role": "user", "parts": [{"text": input}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
                 "responseJsonSchema": schema,
                 "thinkingConfig": {"thinkingLevel": self.backend.thinking(), "includeThoughts": false}
             }
-        });
-        let raw = tokio::time::timeout(self.timeout, self.send(request))
+        })
+    }
+
+    async fn generate(&self, system: &str, input: &Value, schema: &Value) -> Result<Value, Error> {
+        let request = self.request(system, &input.to_string(), schema);
+        self.output(system, request, self.timeout).await
+    }
+
+    async fn output(
+        &self,
+        system: &str,
+        request: Value,
+        timeout: Duration,
+    ) -> Result<Value, Error> {
+        let raw = tokio::time::timeout(timeout, self.send(request))
             .await
             .map_err(|_| Error::Timeout)??;
         let value = jsonv::from_str::<Value>(&raw).map_err(|_| Error::InvalidOutput)?;
@@ -310,7 +328,7 @@ impl Vertex {
         });
         let input = json!({"target": topic.name, "category": topic.category, "details": topic.model_details(true)});
         let value = self
-            .generate(&instructions(&PROMPTS.generate_hints), &input, schema)
+            .generate(&instructions(&PROMPTS.generate_hints), &input, &schema)
             .await?;
         hint_from(value, topic)
     }
@@ -331,7 +349,7 @@ impl Vertex {
         let system = instructions(&PROMPTS.select_topic);
         for _ in 0..4 {
             let input = json!({"requested_category": category, "excluded_categories":excluded, "banned_topics":banned});
-            let value = self.generate(&system, &input, topic_schema()).await?;
+            let value = self.generate(&system, &input, &topic_schema()).await?;
             let topic = topic_from(value)?;
             if request.allows(topic.category)
                 && topics::eligible(&topic)

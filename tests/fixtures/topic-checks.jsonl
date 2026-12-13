@@ -1,0 +1,6 @@
+{"category":"food","target":"우유","questions":[["이 게임의 분류가 음식인가요?","예"],["이름이 한글 2글자인가요?","예"],["이름이 한글 3글자인가요?","아니오"]]}
+{"category":"food","target":"우유","guess":"비행기","expected":"REJECT"}
+{"category":"food","target":"우유","guess":"「우유」","expected":"ACCEPT"}
+{"category":"organism","target":"토끼","guess":"「토끼」","expected":"ACCEPT"}
+{"category":"organism","target":"토끼","guess":"비행기","expected":"REJECT"}
+{"category":"organism","target":"토끼","questions":[["이 게임의 분류가 생물인가요?","예"],["이름이 한글 3글자인가요?","아니오"],["이름이 한글 2글자인가요?","예"]]}

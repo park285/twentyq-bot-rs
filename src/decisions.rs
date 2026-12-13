@@ -61,7 +61,7 @@ impl From<reqwest::Error> for Error {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub struct Thresholds {
     scope: f64,
     answer: f64,
@@ -90,14 +90,18 @@ impl Thresholds {
 
     pub fn from_env(env: &Env) -> Result<Self, Error> {
         let required = |name| env.parse::<f64>(name)?.ok_or(Error::Threshold);
-        let mut thresholds = Self::new(
+        Self::new(
             required("TWENTYQ_DECISION_SCOPE_MIN")?,
             required("TWENTYQ_DECISION_ANSWER_MIN")?,
             required("TWENTYQ_DECISION_ACCEPT_MIN")?,
             required("TWENTYQ_DECISION_VERDICT_MIN")?,
-        )?;
-        thresholds.consensus = Consensus::load(env)?;
-        Ok(thresholds)
+        )?
+        .with_consensus_from_env(env)
+    }
+
+    pub fn with_consensus_from_env(mut self, env: &Env) -> Result<Self, Error> {
+        self.consensus = Consensus::load(env)?;
+        Ok(self)
     }
 }
 
@@ -109,6 +113,18 @@ pub enum Assessment<T> {
     PolicyViolation,
     ResearchRequired,
     Abstained,
+}
+
+impl<T> Assessment<T> {
+    pub(crate) fn map<U>(self, convert: impl FnOnce(T) -> U) -> Assessment<U> {
+        match self {
+            Self::Judged(value) => Assessment::Judged(convert(value)),
+            Self::Invalid => Assessment::Invalid,
+            Self::PolicyViolation => Assessment::PolicyViolation,
+            Self::ResearchRequired => Assessment::ResearchRequired,
+            Self::Abstained => Assessment::Abstained,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -174,28 +190,34 @@ impl Consensus {
     }
 }
 
-impl Panel {
-    pub fn verdict(&self) -> Verdict {
-        let votes = [self.identity, self.alias, self.boundary];
-        let accepted = votes
-            .iter()
-            .filter(|v| v.verdict == Verdict::Accept)
-            .count();
-        let near = votes
-            .iter()
-            .filter(|v| v.verdict != Verdict::Reject)
-            .count();
-        if accepted >= self.consensus.accept {
+impl Consensus {
+    fn verdict(self, votes: [Verdict; 3]) -> Verdict {
+        let accepted = votes.iter().filter(|&&v| v == Verdict::Accept).count();
+        let near = votes.iter().filter(|&&v| v != Verdict::Reject).count();
+        if accepted >= self.accept {
             Verdict::Accept
-        } else if near >= self.consensus.close {
+        } else if near >= self.close {
             Verdict::Close
         } else if near < 2 {
             Verdict::Reject
         } else {
-            self.consensus.dispute
+            self.dispute
         }
     }
 }
+
+impl Panel {
+    pub fn verdict(&self) -> Verdict {
+        self.consensus.verdict([
+            self.identity.verdict,
+            self.alias.verdict,
+            self.boundary.verdict,
+        ])
+    }
+}
+
+mod review;
+pub(crate) use review::{GuessEvidence, PropertyEvidence, ReviewVotes, ReviewedGuess};
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
 pub struct Usage {
@@ -208,6 +230,14 @@ pub struct Usage {
 pub struct Evaluation<T> {
     pub result: Assessment<T>,
     pub usage: Option<Usage>,
+}
+
+type Classifier<T, E> =
+    fn(&response::Validated, Thresholds) -> Result<response::Route<T, E>, Error>;
+
+pub(crate) struct Screening<T, E> {
+    pub evaluation: Evaluation<T>,
+    pub review: Option<(E, String)>,
 }
 
 pub struct Decisions {
@@ -270,23 +300,57 @@ impl Decisions {
         question: &str,
         history: &[Exchange<'_>],
     ) -> Result<Evaluation<Scale>, Error> {
-        let batch = Batch::property(topic, question, history)?;
-        let result = self
-            .evaluate(&batch)
-            .await
-            .and_then(|response| response.answer(self.thresholds));
-        self.totals.observe(&result);
-        result
+        Ok(self
+            .screen_property(topic, question, history)
+            .await?
+            .evaluation)
     }
 
     pub async fn verify(&self, topic: &Topic, guess: &str) -> Result<Evaluation<Panel>, Error> {
-        let batch = Batch::guess(topic, guess)?;
-        let result = self
-            .evaluate(&batch)
-            .await
-            .and_then(|response| response.guess(self.thresholds));
-        self.totals.observe(&result);
-        result
+        Ok(self.screen_guess(topic, guess).await?.evaluation)
+    }
+
+    pub(crate) async fn screen_property(
+        &self,
+        topic: &Topic,
+        question: &str,
+        history: &[Exchange<'_>],
+    ) -> Result<Screening<Scale, PropertyEvidence>, Error> {
+        self.screen(
+            Batch::property(topic, question, history)?,
+            response::Validated::property_route,
+        )
+        .await
+    }
+
+    pub(crate) async fn screen_guess(
+        &self,
+        topic: &Topic,
+        guess: &str,
+    ) -> Result<Screening<Panel, GuessEvidence>, Error> {
+        self.screen(
+            Batch::guess(topic, guess)?,
+            response::Validated::guess_route,
+        )
+        .await
+    }
+
+    async fn screen<T, E>(
+        &self,
+        batch: Batch,
+        route: Classifier<T, E>,
+    ) -> Result<Screening<T, E>, Error> {
+        let mut candidate = None;
+        let evaluation = self.evaluate(&batch).await.and_then(|response| {
+            let (result, proposed) = route(&response, self.thresholds)?.split();
+            candidate = proposed;
+            Ok(response.evaluation(result))
+        });
+        self.totals.observe(&evaluation);
+        Ok(Screening {
+            evaluation: evaluation?,
+            review: candidate.map(|value| (value, batch.input)),
+        })
     }
 
     pub fn write_metrics(&self, text: &mut String) -> std::fmt::Result {

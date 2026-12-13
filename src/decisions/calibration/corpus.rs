@@ -2,12 +2,13 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use super::{Error, MODEL, Sample, Scorecard, Task, Thresholds, questions::Batch};
+use super::{Error, LabeledResponse, Scorecard, Task, Thresholds, questions::Batch};
 use crate::category::Category;
 use crate::game::{Exchange, Scale, Topic};
 use crate::scope::digest;
 
 type Step = (String, String);
+type Previous = (String, Scale);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -15,6 +16,7 @@ struct Scenario {
     category: Category,
     target: String,
     questions: Option<Vec<Step>>,
+    history: Option<Vec<Previous>>,
     guess: Option<String>,
     expected: Option<String>,
 }
@@ -62,9 +64,13 @@ impl Corpus {
         };
         match (scenario.questions, scenario.guess, scenario.expected) {
             (Some(steps), None, None) if !steps.is_empty() => {
-                self.conversation(&topic, &steps)?;
+                self.conversation(
+                    &topic,
+                    scenario.history.as_deref().unwrap_or_default(),
+                    &steps,
+                )?;
             }
-            (None, Some(guess), Some(expected)) => {
+            (None, Some(guess), Some(expected)) if scenario.history.is_none() => {
                 self.insert(Task::Guess, &expected, Batch::guess(&topic, &guess))?;
             }
             _ => return Err(Error::InvalidInput),
@@ -72,8 +78,19 @@ impl Corpus {
         Ok(())
     }
 
-    fn conversation(&mut self, topic: &Topic, steps: &[Step]) -> Result<(), Error> {
-        let mut history = Vec::new();
+    fn conversation<'a>(
+        &mut self,
+        topic: &Topic,
+        prefix: &'a [Previous],
+        steps: &'a [Step],
+    ) -> Result<(), Error> {
+        let mut history: Vec<_> = prefix
+            .iter()
+            .map(|(question, answer)| Exchange {
+                question: question.as_str(),
+                answer: *answer,
+            })
+            .collect();
         for (text, expected) in steps {
             self.insert(
                 Task::Property,
@@ -129,8 +146,26 @@ impl Corpus {
             .map(|(id, item)| (id.as_str(), &item.request))
     }
 
+    #[cfg(test)]
+    pub(crate) fn labeled_inputs(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.pending.values().map(|entry| {
+            let input = entry.request["input"]
+                .as_str()
+                .expect("serialized decision input");
+            (input, entry.expected.as_str())
+        })
+    }
+
     pub const fn local(&self) -> usize {
         self.local
+    }
+
+    pub fn take_response(&mut self, line: &str) -> Result<LabeledResponse, Error> {
+        let Reply { id, response } = jsonv::from_str(line).map_err(|_| Error::InvalidInput)?;
+        let item = self.pending.get(&id).ok_or(Error::InvalidInput)?;
+        let sample = LabeledResponse::validate(item.task, &item.expected, &response)?;
+        self.pending.remove(&id);
+        Ok(sample)
     }
 
     pub fn evaluate(
@@ -139,19 +174,7 @@ impl Corpus {
         thresholds: Thresholds,
         card: &mut Scorecard,
     ) -> Result<bool, Error> {
-        let Reply { id, response } = jsonv::from_str(line).map_err(|_| Error::InvalidInput)?;
-        let item = self.pending.get(&id).ok_or(Error::InvalidInput)?;
-        let matched = card.add(
-            Sample {
-                model: MODEL.to_owned(),
-                task: item.task,
-                expected: item.expected.clone(),
-                response,
-            },
-            thresholds,
-        )?;
-        self.pending.remove(&id);
-        Ok(matched)
+        card.record_response(&self.take_response(line)?, thresholds)
     }
 
     pub fn complete(&self) -> Result<(), Error> {

@@ -25,6 +25,28 @@ pub(super) async fn setup() -> (TempDir, Arc<Store>) {
     (temp, Arc::new(store))
 }
 
+impl Store {
+    pub(crate) async fn wait_for_replay_delivery(&self) {
+        loop {
+            let ready = self.db.read(|db| -> Result<bool, Error> {
+                let sql = "SELECT NOT EXISTS (SELECT 1 FROM iris_reply_outbox WHERE status != 'accepted')";
+                Ok(db.query_one(sql, [], |row| row.get(0))?)
+            }).await.unwrap();
+            if ready {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    }
+
+    pub(crate) fn advance_replay_clock(&self) {
+        self.clock.millis.store(
+            self.now().unwrap() + 30_001,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+}
+
 fn handler(store: &Arc<Store>) -> Handler<Inbox, Inbox> {
     store
         .webhook("/스자", &SecretString::new(WEBHOOK_KEY.into()))
