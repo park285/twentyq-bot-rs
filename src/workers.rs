@@ -131,25 +131,12 @@ impl Workers {
     }
 
     pub fn validate_llm(&self, timeout: Duration) -> Result<(), Error> {
-        self.validate_model_budget(timeout, false)
-    }
-
-    pub(crate) fn validate_model_budget(
-        &self,
-        timeout: Duration,
-        review: bool,
-    ) -> Result<(), Error> {
-        let review_time = if review {
-            crate::vertex::REVIEW_TIMEOUT
-        } else {
-            Duration::ZERO
-        };
         if timeout < Duration::from_secs(60)
             || [self.inbox.budget, self.pending.budget]
                 .into_iter()
                 .any(|budget| {
                     timeout
-                        .saturating_add(review_time)
+                        .saturating_add(crate::vertex::REVIEW_TIMEOUT)
                         .saturating_add(budget.settlement.saturating_mul(2))
                         > budget.attempt
                 })
@@ -351,14 +338,7 @@ mod tests {
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
         workers.validate_llm(Duration::from_secs(60)).unwrap();
-        workers
-            .validate_model_budget(Duration::from_secs(60), true)
-            .unwrap();
-        assert!(
-            workers
-                .validate_model_budget(Duration::from_secs(64), true)
-                .is_err()
-        );
+        assert!(workers.validate_llm(Duration::from_secs(64)).is_err());
         assert!(workers.validate_llm(Duration::from_secs(59)).is_err());
         assert!(workers.validate_llm(Duration::from_secs(76)).is_err());
     }

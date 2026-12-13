@@ -9,6 +9,9 @@
 {"category":"object","target":"의자","questions":[["앉는 데 쓰나요?","예"],["모든 의자에 바퀴가 없나요?","아니오"],["바퀴가 달린 종류도 있나요?","예"]]}
 {"category":"object","target":"휴대폰","questions":[["전화 통화에 쓰나요?","예"],["음식인가요?","아니오"]]}
 {"category":"place","target":"서울","questions":[["대한민국의 도시인가요?","예"],["유럽에 있나요?","아니오"]]}
+{"category":"place","target":"공항","questions":[["집","아니오"]]}
+{"category":"place","target":"집","questions":[["집","예"]]}
+{"category":"place","target":"도서관","questions":[["집","아니오"],["실내","예"]]}
 {"category":"concept","target":"민주주의","questions":[["정치 제도와 관련된 개념인가요?","예"],["음식인가요?","아니오"]]}
 {"category":"movie","target":"기생충","questions":[["봉준호 감독의 영화인가요?","예"],["크리스토퍼 놀란 감독의 영화인가요?","아니오"]]}
 {"category":"idiom_proverb","target":"고진감래","questions":[["고생 끝에 즐거움이 온다는 뜻인가요?","예"],["동물 이름인가요?","아니오"]]}

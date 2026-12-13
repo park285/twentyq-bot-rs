@@ -1,6 +1,6 @@
 # TwentyQ
 
-Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 Gemini Decisions API로 판정합니다. 판정을 유보한 질문과 정답 시도는 설정에 따라 Gemini에 한 번 더 심사를 맡길 수 있습니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API를 사용합니다.
+Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 1차로 Gemini Decisions API로 판정하고, 1차에서 확정되지 않은 질문과 정답 시도는 2차로 `gemini-4-hydrogen` LLM으로 한 번 더 심사해 유보 없이 완결합니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API(`gemini-4-hydrogen`)를 사용합니다.
 
 [![CI](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml)
 
@@ -42,7 +42,7 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `/20q 전적`, `/20q 전적 룸 일간` | 개인 또는 방 전적 조회 |
 | `/20q 모델` | 모델과 전송 방식 조회 |
 
-생물·음식·사물·장소·개념·영화·사자성어/속담의 7개 분류를 제공합니다. 분류를 생략하면 영화는 제외합니다. 판정 근거가 부족하거나 외부 확인이 필요한 경우에는 점수와 정답 대기 시간을 바꾸지 않습니다. [판정 설계와 한국어 평가 방법](docs/decisions.md)에서 임계값을 정하는 절차를 확인하십시오.
+생물·음식·사물·장소·개념·영화·사자성어/속담의 7개 분류를 제공합니다. 분류를 생략하면 영화는 제외합니다. 형식 오류·정책 차단·외부 확인 필요 응답과 공급자 오류에서는 점수와 정답 대기 시간을 바꾸지 않습니다. [판정 설계와 한국어 평가 방법](docs/decisions.md)에서 임계값을 정하는 절차를 확인하십시오.
 
 연속 질문은 한 번에 5개까지, 질문과 정답은 문항당 250자까지 받습니다. `질문`, `ask`, `?`, `정답`으로 시작하는 문장의 쉼표는 문항을 나누지 않습니다. 한 게임의 속성 질문은 40개까지입니다. 정답 대기 중인 문항을 만나면 남은 연속 질문을 중단하고 현황을 알려 드립니다. 투표는 2분 뒤 종료되며 다시 요청해도 연장되지 않습니다.
 
@@ -60,12 +60,12 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_API_KEY`, `ADMIN_API_KEY` | 조회 및 관리용 `X-API-Key`. 서로 다른 값을 사용 |
 | `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
 | `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
-| `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `false`. `true`이면 질문과 정답 시도의 신뢰도 부족·동률·미분류를 Gemini로 한 번 심사. `LLM_PROVIDER=gemini`에서만 지원하며 별도 요금 발생 |
-| `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-3.8-flash`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
+| `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
+| `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-4-hydrogen`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
-| `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성 모델은 기본 `gemini-3.8-flash`, 위치는 `global`만 지원 |
-| `LLM_TIMEOUT_SECONDS` | 기본·최소 60초. 두 게임 워커의 시도 시간에 정산 제한 시간의 2배 여유와 추가 심사를 켠 경우 12초가 더 필요합니다. |
+| `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성·2차 심사 모델은 기본 `gemini-4-hydrogen`, 위치는 `global`만 지원 |
+| `LLM_TIMEOUT_SECONDS` | 기본·최소 60초. 두 게임 워커의 시도 시간에 정산 제한 시간의 2배 여유와 2차 심사 제한 시간 12초가 더 필요합니다. |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
 

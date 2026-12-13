@@ -105,6 +105,34 @@ impl Thresholds {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Resolved<T> {
+    Judged(T),
+    Invalid,
+    PolicyViolation,
+    ResearchRequired,
+}
+
+impl<T> Resolved<T> {
+    pub(crate) fn map<U>(self, convert: impl FnOnce(T) -> U) -> Resolved<U> {
+        match self {
+            Self::Judged(value) => Resolved::Judged(convert(value)),
+            Self::Invalid => Resolved::Invalid,
+            Self::PolicyViolation => Resolved::PolicyViolation,
+            Self::ResearchRequired => Resolved::ResearchRequired,
+        }
+    }
+
+    pub(crate) fn into_assessment(self) -> Assessment<T> {
+        match self {
+            Self::Judged(value) => Assessment::Judged(value),
+            Self::Invalid => Assessment::Invalid,
+            Self::PolicyViolation => Assessment::PolicyViolation,
+            Self::ResearchRequired => Assessment::ResearchRequired,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Assessment<T> {
@@ -113,18 +141,6 @@ pub enum Assessment<T> {
     PolicyViolation,
     ResearchRequired,
     Abstained,
-}
-
-impl<T> Assessment<T> {
-    pub(crate) fn map<U>(self, convert: impl FnOnce(T) -> U) -> Assessment<U> {
-        match self {
-            Self::Judged(value) => Assessment::Judged(convert(value)),
-            Self::Invalid => Assessment::Invalid,
-            Self::PolicyViolation => Assessment::PolicyViolation,
-            Self::ResearchRequired => Assessment::ResearchRequired,
-            Self::Abstained => Assessment::Abstained,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -268,9 +284,14 @@ pub struct Evaluation<T> {
 type Classifier<T, E> =
     fn(&response::Validated, Thresholds) -> Result<response::Route<T, E>, Error>;
 
+pub(crate) enum Outcome<T, E> {
+    Final(Resolved<T>),
+    Review(E, String),
+}
+
 pub(crate) struct Screening<T, E> {
     pub evaluation: Evaluation<T>,
-    pub review: Option<(E, String)>,
+    pub outcome: Outcome<T, E>,
 }
 
 pub struct Decisions {
@@ -387,21 +408,28 @@ impl Decisions {
         .await
     }
 
-    async fn screen<T, E>(
+    async fn screen<T: Copy, E>(
         &self,
         batch: Batch,
         route: Classifier<T, E>,
     ) -> Result<Screening<T, E>, Error> {
-        let mut candidate = None;
+        let mut routed = None;
         let evaluation = self.evaluate(&batch).await.and_then(|response| {
-            let (result, proposed) = route(&response, self.thresholds)?.split();
-            candidate = proposed;
-            Ok(response.evaluation(result))
+            let decision = route(&response, self.thresholds)?;
+            let assessment = decision.assessment();
+            routed = Some(decision);
+            Ok(response.evaluation(assessment))
         });
         self.totals.observe(&evaluation);
+        let evaluation = evaluation?;
+        let outcome = match routed {
+            Some(response::Route::Final(resolved)) => Outcome::Final(resolved),
+            Some(response::Route::Review(evidence)) => Outcome::Review(evidence, batch.input),
+            None => return Err(Error::InvalidResponse),
+        };
         Ok(Screening {
-            evaluation: evaluation?,
-            review: candidate.map(|value| (value, batch.input)),
+            evaluation,
+            outcome,
         })
     }
 

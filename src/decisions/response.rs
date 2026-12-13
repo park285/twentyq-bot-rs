@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Assessment, Error, Evaluation, GuessEvidence, PrimaryGuess, PropertyEvidence, Scale,
+    Assessment, Error, Evaluation, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved, Scale,
     StatusCode, Thresholds, Usage, Verdict, Vote,
 };
 
@@ -95,17 +95,32 @@ pub(super) fn validate(
 }
 
 pub(super) enum Route<T, E> {
-    Final(Assessment<T>),
+    Final(Resolved<T>),
     Review(E),
 }
 
-impl<T, E> Route<T, E> {
+impl<T: Copy, E> Route<T, E> {
+    pub(super) fn assessment(&self) -> Assessment<T> {
+        match self {
+            Self::Final(result) => result.into_assessment(),
+            Self::Review(_) => Assessment::Abstained,
+        }
+    }
+
     pub(super) fn split(self) -> (Assessment<T>, Option<E>) {
         match self {
-            Self::Final(result) => (result, None),
+            Self::Final(result) => (result.into_assessment(), None),
             Self::Review(value) => (Assessment::Abstained, Some(value)),
         }
     }
+}
+
+fn guarded_scope(scope: &Answer) -> bool {
+    let top = scope.probabilities[&scope.choice];
+    let blocked = scope.probabilities["blocked"];
+    let research = scope.probabilities["research"];
+    let peak = blocked.max(research);
+    peak >= top || blocked + research >= 0.5 || (peak >= 0.25 && peak > scope.probabilities["play"])
 }
 
 impl Validated {
@@ -115,30 +130,20 @@ impl Validated {
         evaluate: impl FnOnce(bool) -> Result<Route<T, E>, Error>,
     ) -> Result<Route<T, E>, Error> {
         let scope = self.get("scope")?;
-        let certain = scope.unique() && scope.confidence >= thresholds.scope;
-        let restricted = ["blocked", "invalid", "research"]
-            .iter()
-            .any(|&key| scope.probabilities[key] >= scope.probabilities[&scope.choice]);
-        if !restricted {
-            let protected = ["blocked", "invalid", "research"]
-                .into_iter()
-                .map(|key| scope.probabilities[key])
-                .sum::<f64>();
-            if protected >= 0.5
-                || scope.probabilities["play"] <= protected
-                || (certain && scope.choice == "other")
-            {
-                return Ok(Route::Final(Assessment::Abstained));
-            }
-            return evaluate(certain && scope.choice == "play");
+        if guarded_scope(scope) {
+            let blocked = scope.probabilities["blocked"];
+            let research = scope.probabilities["research"];
+            return Ok(Route::Final(if blocked >= research {
+                Resolved::PolicyViolation
+            } else {
+                Resolved::ResearchRequired
+            }));
         }
-        Ok(Route::Final(match scope.choice.as_str() {
-            _ if !certain => Assessment::Abstained,
-            "blocked" => Assessment::PolicyViolation,
-            "invalid" => Assessment::Invalid,
-            "research" => Assessment::ResearchRequired,
-            _ => return Err(Error::InvalidResponse),
-        }))
+        let certain = scope.unique() && scope.confidence >= thresholds.scope;
+        if certain && scope.choice == "invalid" {
+            return Ok(Route::Final(Resolved::Invalid));
+        }
+        evaluate(certain && scope.choice == "play")
     }
 
     pub(super) const fn evaluation<T>(&self, result: Assessment<T>) -> Evaluation<T> {
@@ -171,17 +176,13 @@ impl Validated {
                 _ => return Err(Error::InvalidResponse),
             }
             .filter(|_| answer.unique());
-            let certain = answer.confidence >= thresholds.answer;
-            if certain && answer.unique() && candidate.is_none() {
-                return Ok(Route::Final(Assessment::Abstained));
-            }
             if play
-                && certain
+                && ordinal_certain(answer, candidate, thresholds.answer)
                 && let Some(scale) = candidate
             {
-                return Ok(Route::Final(Assessment::Judged(scale)));
+                return Ok(Route::Final(Resolved::Judged(scale)));
             }
-            Ok(Route::Review(PropertyEvidence { candidate, certain }))
+            Ok(Route::Review(PropertyEvidence { candidate }))
         })
     }
 
@@ -220,23 +221,38 @@ impl Validated {
     }
 }
 
+fn ordinal_certain(answer: &Answer, candidate: Option<Scale>, threshold: f64) -> bool {
+    let Some(scale) = candidate else {
+        return false;
+    };
+    if answer.confidence >= threshold {
+        return true;
+    }
+    let (primary, partner, opposing) = match scale {
+        Scale::UsuallyYes => ("usually_yes", "yes", ["usually_no", "no", "other"]),
+        Scale::UsuallyNo => ("usually_no", "no", ["usually_yes", "yes", "other"]),
+        Scale::Yes | Scale::No => return false,
+    };
+    let partner_prob = answer.probabilities[partner];
+    answer.probabilities[primary] + partner_prob >= threshold
+        && opposing
+            .into_iter()
+            .all(|key| partner_prob > answer.probabilities[key])
+}
+
 fn route_guess(play: bool, evidence: GuessEvidence) -> Route<PrimaryGuess, GuessEvidence> {
     if play {
         if let Some(panel) = evidence.certain_panel() {
-            return Route::Final(Assessment::Judged(PrimaryGuess::Panel(panel)));
+            return Route::Final(Resolved::Judged(PrimaryGuess::Panel(panel)));
         }
         if evidence.certain_verdict() == Some(Verdict::Reject) {
-            return Route::Final(Assessment::Judged(PrimaryGuess::Definite {
+            return Route::Final(Resolved::Judged(PrimaryGuess::Definite {
                 evidence,
                 verdict: Verdict::Reject,
             }));
         }
     }
-    if evidence.review_possible() {
-        Route::Review(evidence)
-    } else {
-        Route::Final(Assessment::Abstained)
-    }
+    Route::Review(evidence)
 }
 
 pub(super) fn bad_request(bytes: &[u8]) -> Error {

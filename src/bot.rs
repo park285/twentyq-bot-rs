@@ -123,7 +123,6 @@ pub struct Bot {
     catalog: Catalog,
     decisions: Decisions,
     vertex: Vertex,
-    review_enabled: bool,
     queue: QueueLimits,
 }
 
@@ -135,12 +134,9 @@ impl Bot {
         queue: QueueLimits,
     ) -> Result<Self, Error> {
         let prefix = env.parse_or("TWENTYQ_COMMAND_PREFIX", String::from("/20q"))?;
-        let review_enabled = env
-            .bool("TWENTYQ_DECISION_REVIEW_ENABLED")?
-            .unwrap_or(false);
         if prefix.trim().is_empty()
             || queue.ttl.as_millis() == 0
-            || (review_enabled && !models.vertex.supports_review())
+            || env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")? == Some(false)
         {
             return Err(Error::Settings);
         }
@@ -152,7 +148,6 @@ impl Bot {
             catalog: Catalog::load()?,
             decisions: models.decisions,
             vertex: models.vertex,
-            review_enabled,
             queue,
         })
     }
