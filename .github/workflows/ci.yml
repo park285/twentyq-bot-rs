@@ -36,7 +36,7 @@ jobs:
       - name: Python runtime
         uses: ./.github/actions/python-runtime
       - name: Install ShellCheck
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02
         with:
           tool: shellcheck@0.11.0
       - name: Source and workflow checks
