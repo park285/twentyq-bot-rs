@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly AST_GREP_VERSION=0.51.3
+readonly AST_GREP_VERSION=0.51.4
 readonly TLA2TOOLS_VERSION=1.7.4
 readonly TLA2TOOLS_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 readonly ELAN_VERSION=4.5.0
@@ -40,8 +40,8 @@ machine() {
 
 ast_grep_sha256() {
   case "$1" in
-    x86_64) printf '%s\n' 22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47 ;;
-    aarch64) printf '%s\n' 5b44fd68e78744934b359b07badce347d4197ed50b341d50f1f99d056ecedb08 ;;
+    x86_64) printf '%s\n' d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1 ;;
+    aarch64) printf '%s\n' f69f77886e2facaf1ef953566f2dc50cbdc8a6ee0f491d77bbb213443fc7113b ;;
     *) return 1 ;;
   esac
 }
