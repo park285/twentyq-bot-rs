@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::Error;
-use crate::workers::{Workers, model_timeout};
+use crate::model::Timeout;
+use crate::workers::{self, Workers};
 use envutil::{Env, SecretString};
 use iris_client::{Client, TransportKind};
 use iris_h3::ServerOptions;
@@ -11,6 +12,7 @@ use iris_h3::ServerOptions;
 pub(super) struct Config {
     pub api: super::api::Api,
     pub workers: Workers,
+    pub model_timeout: Timeout,
     pub iris: Client,
     pub webhook: SecretString,
     pub database: PathBuf,
@@ -25,7 +27,8 @@ impl Config {
             return Err(Error::Config);
         }
         let workers = Workers::from_env(env)?;
-        workers.validate_llm(model_timeout(env)?)?;
+        let model_timeout = Timeout::load(env).ok_or(workers::Error::Settings)?;
+        workers.validate_llm(model_timeout.duration())?;
         let database = PathBuf::from(env.require("TWENTYQ_SQLITE_PATH")?);
         if !database.is_absolute() {
             return Err(Error::Config);
@@ -51,6 +54,7 @@ impl Config {
         Ok(Self {
             api,
             workers,
+            model_timeout,
             iris,
             webhook,
             database,

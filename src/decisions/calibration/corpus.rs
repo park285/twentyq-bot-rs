@@ -15,6 +15,8 @@ type Previous = (String, Scale);
 struct Scenario {
     category: Category,
     target: String,
+    #[serde(default)]
+    details: serde_json::Map<String, Value>,
     questions: Option<Vec<Step>>,
     history: Option<Vec<Previous>>,
     guess: Option<String>,
@@ -60,8 +62,11 @@ impl Corpus {
         let topic = Topic {
             name: scenario.target,
             category: scenario.category,
-            details: serde_json::Map::new(),
+            details: scenario.details,
         };
+        if topic.model_details(false).len() != topic.details.len() {
+            return Err(Error::InvalidInput);
+        }
         match (scenario.questions, scenario.guess, scenario.expected) {
             (Some(steps), None, None) if !steps.is_empty() => {
                 self.conversation(
@@ -84,10 +89,13 @@ impl Corpus {
         prefix: &'a [Previous],
         steps: &'a [Step],
     ) -> Result<(), Error> {
+        if prefix.iter().any(|(text, _)| text.trim().is_empty()) {
+            return Err(Error::InvalidInput);
+        }
         let mut history: Vec<_> = prefix
             .iter()
             .map(|(question, answer)| Exchange {
-                question: question.as_str(),
+                question: question.trim(),
                 answer: *answer,
             })
             .collect();
@@ -99,7 +107,7 @@ impl Corpus {
             )?;
             if let Ok(answer) = expected.parse::<Scale>() {
                 history.push(Exchange {
-                    question: text,
+                    question: text.trim(),
                     answer,
                 });
             }

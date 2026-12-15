@@ -18,17 +18,6 @@ impl Service {
         }
     }
 
-    fn contended(&self, err: &store::Error) -> bool {
-        if !err.is_contention() {
-            return false;
-        }
-        self.store
-            .activity
-            .contention
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        true
-    }
-
     pub(super) fn completed(&self, result: Result<Progress, bot::Error>) -> Result<bool, Error> {
         match result {
             Ok(Progress::Completed) => {
@@ -43,7 +32,7 @@ impl Service {
             }
             Ok(Progress::Idle) | Err(bot::Error::Timeout) => Ok(false),
             Err(bot::Error::State(ref error))
-                if error.is_fenced_or_stale() || self.contended(error) =>
+                if error.is_fenced_or_stale() || self.store.record_contention(error) =>
             {
                 Ok(false)
             }
@@ -84,7 +73,7 @@ impl Service {
             .claim_heads(worker.budget.lease, available, self.stop.clone())
             .await
         {
-            Err(ref err) if self.contended(err) => return Ok(()),
+            Err(ref err) if self.store.record_contention(err) => return Ok(()),
             result => result?,
         };
         for claim in claims {
@@ -149,17 +138,22 @@ impl Service {
         let settings = self.workers.replies;
         let _running = self.store.activity.outbox.tracker.start_workers(1);
         while !self.stop.is_cancelled() {
-            if self.reply_sweep().await? {
-                self.wait(&self.store.activity.reply_ready, settings.poll)
-                    .await;
-            } else {
-                tokio::task::yield_now().await;
+            match self.reply_sweep().await? {
+                ReplySweep::Idle => {
+                    self.wait(&self.store.activity.reply_ready, settings.poll)
+                        .await;
+                }
+                ReplySweep::Contended => {
+                    self.wait(&self.store.activity.reply_ready, self.workers.active)
+                        .await;
+                }
+                ReplySweep::Full => tokio::task::yield_now().await,
             }
         }
         Ok(())
     }
 
-    async fn reply_sweep(&self) -> Result<bool, Error> {
+    async fn reply_sweep(&self) -> Result<ReplySweep, Error> {
         let settings = self.workers.replies;
         let limit = store::Sweep {
             remaining: settings.batch.get(),
@@ -167,8 +161,11 @@ impl Service {
             stop: self.stop.clone(),
         };
         match self.publisher.sweep(&self.iris, limit).await {
-            Ok(idle) => Ok(idle),
-            Err(ref err) if err.is_fenced() || self.contended(err) => Ok(false),
+            Ok(true) => Ok(ReplySweep::Idle),
+            Ok(false) => Ok(ReplySweep::Full),
+            Err(ref err) if err.is_fenced() || self.store.record_contention(err) => {
+                Ok(ReplySweep::Contended)
+            }
             Err(err) => Err(err.into()),
         }
     }
@@ -179,7 +176,7 @@ impl Service {
     ) -> Result<bool, Error> {
         match result {
             Ok(report) => Ok(report.backlogged == 0),
-            Err(ref error) if self.contended(error) => Ok(false),
+            Err(ref error) if self.store.record_contention(error) => Ok(false),
             Err(error) => Err(error.into()),
         }
     }
@@ -202,6 +199,12 @@ impl Service {
         }
         Ok(())
     }
+}
+
+enum ReplySweep {
+    Idle,
+    Full,
+    Contended,
 }
 
 type CompletedScope = (String, Result<Progress, bot::Error>);
@@ -233,8 +236,16 @@ impl ScopePool {
 
     async fn fill(&mut self, service: &Arc<Service>, capacity: usize) -> Result<(), Error> {
         let limit = service.workers.scope_limit.get();
-        let scopes = match service.store.due_scopes(&self.after, limit).await {
-            Err(ref err) if service.contended(err) => return Ok(()),
+        let scopes = match service
+            .store
+            .dispatchable_scopes(
+                &self.after,
+                limit,
+                service.workers.pending.budget.failure_policy(),
+            )
+            .await
+        {
+            Err(ref err) if service.store.record_contention(err) => return Ok(()),
             result => result?,
         };
         let full_page = scopes.len() == limit as usize;

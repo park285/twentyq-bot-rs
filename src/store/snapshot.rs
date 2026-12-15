@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use sqlitedb::rusqlite::{Connection, OptionalExtension, params};
@@ -7,8 +8,9 @@ use super::{Error, Store};
 use crate::category::Category;
 use crate::command::TopicRequest;
 use crate::game::Topic;
-use crate::game::round::{Ballot, Hint, QuestionRecord, Round};
+use crate::game::round::{Ballot, Hint, MAX_WRONG_SHOWN, QuestionRecord, Round, WrongGuesses};
 
+const LOAD_ALIASES: &str = include_str!("queries/load_aliases.sql");
 const LOAD_ROUND: &str = include_str!("queries/load_round.sql");
 const LOAD_HISTORY: &str = include_str!("queries/load_history.sql");
 const LOAD_HINT_COUNT: &str = include_str!("queries/load_hint_count.sql");
@@ -61,7 +63,8 @@ pub(super) struct HistoryItem {
 pub(super) fn ballot(db: &Connection, id: &str, now: i64) -> Result<Option<Ballot>, Error> {
     let raw: Option<String> = db
         .query_row(LOAD_BALLOT, params![id, now], |row| row.get(0))
-        .optional()?;
+        .optional()
+        .map_err(Error::stored)?;
     raw.map(|data| {
         let vote: Ballot = jsonv::from_str(&data).map_err(|_| Error::InvalidData)?;
         if !vote.valid_stored() {
@@ -83,7 +86,7 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
     let mut questions = Vec::new();
     let mut hints = Vec::new();
     while let Some(row) = rows.next()? {
-        let raw: String = row.get(0)?;
+        let raw: String = row.get(0).map_err(Error::stored)?;
         let item: HistoryItem = jsonv::from_str(&raw).map_err(|_| Error::InvalidData)?;
         match item.question_number {
             1.. => questions.push(QuestionRecord {
@@ -99,11 +102,11 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
             _ => return Err(Error::InvalidData),
         }
     }
-    let count: u32 = db
+    let count: i64 = db
         .query_row(LOAD_HINT_COUNT, params![id, now], |row| row.get(0))
         .optional()?
         .unwrap_or(0);
-    if u32::try_from(hints.len()).map_err(|_| Error::InvalidData)? != count {
+    if i64::try_from(hints.len()).map_err(|_| Error::InvalidData)? != count {
         return Err(Error::InvalidData);
     }
     Ok(History { questions, hints })
@@ -114,45 +117,70 @@ pub(super) fn players(
     id: &str,
     now: i64,
 ) -> Result<BTreeMap<String, String>, Error> {
-    Ok(db
-        .prepare_cached(LOAD_PLAYERS)?
+    db.prepare_cached(LOAD_PLAYERS)?
         .query_map(params![id, now], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<Result<_, _>>()?)
+        .collect::<Result<_, _>>()
+        .map_err(Error::stored)
 }
 
 fn attach_aliases(db: &Connection, topic: &mut Topic) -> Result<(), Error> {
     let target_key = crate::game::literal_key(&topic.name);
-    let mut query = db.prepare_cached(include_str!("queries/load_aliases.sql"))?;
-    let rows = query.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for row in rows {
-        let (alias, canonical) = row?;
-        if crate::game::literal_key(&canonical) != target_key {
-            continue;
-        }
-        let alias_key = crate::game::literal_key(&alias);
-        let value = serde_json::Value::String(alias);
-        let Some(list) = topic
-            .details
-            .entry("aliases")
-            .or_insert_with(|| serde_json::Value::Array(Vec::new()))
-            .as_array_mut()
-        else {
-            continue;
-        };
-        if !list
-            .iter()
-            .filter_map(serde_json::Value::as_str)
-            .any(|existing| crate::game::literal_key(existing) == alias_key)
+    let mut query = db.prepare_cached(LOAD_ALIASES)?;
+    let mut seen = topic
+        .details
+        .get("aliases")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .map(crate::game::literal_key)
+        .collect::<HashSet<_>>();
+    let mut rows = query.query([target_key])?;
+    while let Some(row) = rows.next()? {
+        let alias = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
+        let key = row.get_ref(1)?.as_str().map_err(|_| Error::InvalidData)?;
+        if seen.insert(key.to_owned())
+            && let Some(list) = topic
+                .details
+                .entry("aliases")
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+                .as_array_mut()
         {
-            list.push(value);
+            list.push(serde_json::Value::from(alias));
         }
     }
     Ok(())
 }
 
-pub(super) fn load(
+fn wrong_guesses(db: &Connection, id: &str, now: i64) -> Result<WrongGuesses, Error> {
+    let mut query = db.prepare_cached(LOAD_WRONG)?;
+    let mut rows = query.query(params![id, now])?;
+    let mut latest = BinaryHeap::new();
+    let mut total = 0_usize;
+    while let Some(row) = rows.next()? {
+        let guess = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
+        let at: i64 = row.get(1)?;
+        total = total.checked_add(1).ok_or(Error::InvalidData)?;
+        if latest.len() < MAX_WRONG_SHOWN {
+            latest.push(Reverse((at, guess.to_owned())));
+        } else if let Some(mut oldest) = latest.peek_mut() {
+            let Reverse((when, word)) = &mut *oldest;
+            if (at, guess) > (*when, word.as_str()) {
+                *when = at;
+                guess.clone_into(word);
+            }
+        }
+    }
+    let recent = latest
+        .into_sorted_vec()
+        .into_iter()
+        .rev()
+        .map(|Reverse((_, guess))| guess)
+        .collect();
+    Ok(WrongGuesses { recent, total })
+}
+
+pub(super) fn state(
     db: &Connection,
     id: &str,
     user: &str,
@@ -162,18 +190,15 @@ pub(super) fn load(
         .query_row(LOAD_ROUND, params![id, now], |r| {
             Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?))
         })
-        .optional()?;
+        .optional()
+        .map_err(Error::stored)?;
     let Some((raw, created_at, expires_at)) = row else {
         return Ok(None);
     };
     let secret: Secret = jsonv::from_str(&raw).map_err(|_| Error::InvalidData)?;
-    let mut topic = secret.topic()?;
-    attach_aliases(db, &mut topic)?;
+    let topic = secret.topic()?;
     let History { questions, hints } = history(db, id, now)?;
-    let wrong = db
-        .prepare_cached(LOAD_WRONG)?
-        .query_map(params![id, now], |r| r.get(0))?
-        .collect::<Result<Vec<_>, _>>()?;
+    let wrong = wrong_guesses(db, id, now)?;
     let wait_ms: i64 = db
         .query_row(LOAD_COOLDOWN, params![id, user, now], |r| r.get(0))
         .optional()?
@@ -193,13 +218,45 @@ pub(super) fn load(
     }))
 }
 
+pub(super) fn load(
+    db: &Connection,
+    id: &str,
+    user: &str,
+    now: i64,
+) -> Result<Option<Round>, Error> {
+    let Some(mut round) = state(db, id, user, now)? else {
+        return Ok(None);
+    };
+    attach_aliases(db, &mut round.topic)?;
+    Ok(Some(round))
+}
+
+type RoundLoader = fn(&Connection, &str, &str, i64) -> Result<Option<Round>, Error>;
+
 impl Store {
     pub(crate) async fn round(&self, id: String, user: String) -> Result<Option<Round>, Error> {
+        self.read_round(id, user, load).await
+    }
+
+    pub(crate) async fn round_state(
+        &self,
+        id: String,
+        user: String,
+    ) -> Result<Option<Round>, Error> {
+        self.read_round(id, user, state).await
+    }
+
+    async fn read_round(
+        &self,
+        id: String,
+        user: String,
+        fetch: RoundLoader,
+    ) -> Result<Option<Round>, Error> {
         let clock = self.clock.clone();
         self.db
             .read(move |conn| {
                 let tx = conn.unchecked_transaction()?;
-                let snapshot = load(&tx, &id, &user, clock.now()?)?;
+                let snapshot = fetch(&tx, &id, &user, clock.now()?)?;
                 tx.commit()?;
                 Ok(snapshot)
             })
@@ -235,7 +292,7 @@ fn read_recent(
     let mut collect = |scope: &str, key: &str| -> Result<(), Error> {
         let rows = query.query_map(params![id, scope, key, now], |row| row.get::<_, String>(0))?;
         for row in rows {
-            recent.push(row?);
+            recent.push(row.map_err(Error::stored)?);
         }
         Ok(())
     };

@@ -3,9 +3,15 @@ use std::collections::HashSet;
 use envutil::Env;
 
 use crate::command::Command;
-use crate::game::round::Change;
-use crate::messages::{fixed, render};
-use crate::turn::{Plan, Turn};
+use crate::turn::Turn;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Denial {
+    Ignore,
+    NotAdmin,
+    BlockedUser,
+    BlockedRoom,
+}
 
 #[derive(Default)]
 pub struct Access {
@@ -46,28 +52,24 @@ impl Access {
         })
     }
 
-    pub(crate) fn denial(&self, turn: &Turn, command: &Command<'_>) -> Option<Plan> {
+    pub(crate) fn denial(&self, turn: &Turn, command: &Command<'_>) -> Option<Denial> {
         if !self.bypass
             && !self.allowed_rooms.is_empty()
             && !self.allowed_rooms.contains(turn.scope.room())
         {
-            return Some(Plan::new(Change::None, Vec::new()));
+            return Some(Denial::Ignore);
         }
         if matches!(command, Command::Admin(_)) {
-            return (!self.admins.contains(&turn.user_id))
-                .then(|| Plan::reply(fixed("error.no_permission")));
+            return (!self.admins.contains(&turn.user_id)).then_some(Denial::NotAdmin);
         }
         if self.bypass {
             return None;
         }
         if self.blocked_users.contains(&turn.user_id) {
-            return Some(Plan::reply(render(
-                "error.user_blocked",
-                &[("nickname", turn.display_name())],
-            )));
+            return Some(Denial::BlockedUser);
         }
         if self.blocked_rooms.contains(turn.scope.room()) {
-            return Some(Plan::reply(fixed("error.chat_blocked")));
+            return Some(Denial::BlockedRoom);
         }
         None
     }

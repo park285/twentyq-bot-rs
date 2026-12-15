@@ -1,10 +1,12 @@
-use std::time::Duration;
+use crate::model::Timeout;
 
 use envutil::{Env, SecretString};
 use reqwest::header::{CONTENT_TYPE, HeaderValue};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 
+use crate::game::judgment::{Consensus, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved};
+pub use crate::game::judgment::{GuessVerdict, Panel, Vote};
 use crate::game::{Exchange, Scale, Topic, Verdict};
 use questions::Batch;
 
@@ -16,7 +18,7 @@ mod response;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub const MODEL: &str = "gemini-decision-1";
+pub use crate::model::DECISION_MODEL as MODEL;
 const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/decisions";
 const MAX_REQUEST: usize = 240 * 1024;
 const MAX_RESPONSE: usize = 32 * 1024;
@@ -105,24 +107,7 @@ impl Thresholds {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Resolved<T> {
-    Judged(T),
-    Invalid,
-    PolicyViolation,
-    ResearchRequired,
-}
-
 impl<T> Resolved<T> {
-    pub(crate) fn map<U>(self, convert: impl FnOnce(T) -> U) -> Resolved<U> {
-        match self {
-            Self::Judged(value) => Resolved::Judged(convert(value)),
-            Self::Invalid => Resolved::Invalid,
-            Self::PolicyViolation => Resolved::PolicyViolation,
-            Self::ResearchRequired => Resolved::ResearchRequired,
-        }
-    }
-
     pub(crate) fn into_assessment(self) -> Assessment<T> {
         match self {
             Self::Judged(value) => Assessment::Judged(value),
@@ -141,37 +126,6 @@ pub enum Assessment<T> {
     PolicyViolation,
     ResearchRequired,
     Abstained,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct Vote {
-    pub verdict: Verdict,
-    pub confidence: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct Panel {
-    pub identity: Vote,
-    pub alias: Vote,
-    pub boundary: Vote,
-    consensus: Consensus,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
-struct Consensus {
-    accept: usize,
-    close: usize,
-    dispute: Verdict,
-}
-
-impl Default for Consensus {
-    fn default() -> Self {
-        Self {
-            accept: 2,
-            close: 2,
-            dispute: Verdict::Reject,
-        }
-    }
 }
 
 impl Consensus {
@@ -206,68 +160,6 @@ impl Consensus {
     }
 }
 
-impl Consensus {
-    fn verdict(self, votes: [Verdict; 3]) -> Verdict {
-        let accepted = votes.iter().filter(|&&v| v == Verdict::Accept).count();
-        let near = votes.iter().filter(|&&v| v != Verdict::Reject).count();
-        if accepted >= self.accept {
-            Verdict::Accept
-        } else if near >= self.close {
-            Verdict::Close
-        } else if near < 2 {
-            Verdict::Reject
-        } else {
-            self.dispute
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub enum GuessVerdict {
-    Panel(Panel),
-    Definite(Verdict),
-}
-
-impl GuessVerdict {
-    pub fn verdict(&self) -> Verdict {
-        match self {
-            Self::Panel(panel) => panel.verdict(),
-            Self::Definite(verdict) => *verdict,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub(crate) enum PrimaryGuess {
-    Panel(Panel),
-    Definite {
-        evidence: GuessEvidence,
-        verdict: Verdict,
-    },
-}
-
-impl PrimaryGuess {
-    pub(crate) fn verdict(&self) -> Verdict {
-        match self {
-            Self::Panel(panel) => panel.verdict(),
-            Self::Definite { verdict, .. } => *verdict,
-        }
-    }
-}
-
-impl Panel {
-    pub fn verdict(&self) -> Verdict {
-        self.consensus.verdict([
-            self.identity.verdict,
-            self.alias.verdict,
-            self.boundary.verdict,
-        ])
-    }
-}
-
-mod review;
-pub(crate) use review::{GuessEvidence, PropertyEvidence, ReviewVotes, ReviewedGuess};
-
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
 pub struct Usage {
     pub total_input_tokens: u64,
@@ -296,6 +188,7 @@ pub(crate) struct Screening<T, E> {
 
 pub struct Decisions {
     totals: metrics::Totals,
+    pub(crate) timeout: Timeout,
     client: Client,
     key: HeaderValue,
     thresholds: Thresholds,
@@ -305,12 +198,15 @@ pub struct Decisions {
 
 impl Decisions {
     pub fn from_env(env: &Env) -> Result<Self, Error> {
+        Self::configured(env, Timeout::load(env).ok_or(Error::InvalidTimeout)?)
+    }
+
+    pub(crate) fn configured(env: &Env, timeout: Timeout) -> Result<Self, Error> {
         let ((Some(key), None) | (None, Some(key))) =
             (env.secret(API_KEY)?, env.secret(GEMINI_KEY)?)
         else {
             return Err(Error::ApiKey);
         };
-        let timeout = crate::workers::model_timeout(env).map_err(|_| Error::InvalidTimeout)?;
         Self::with_timeout(&key, Thresholds::from_env(env)?, timeout)
     }
 
@@ -319,19 +215,19 @@ impl Decisions {
     }
 
     pub fn new(key: &SecretString, thresholds: Thresholds) -> Result<Self, Error> {
-        Self::with_timeout(key, thresholds, Duration::from_secs(60))
+        Self::with_timeout(key, thresholds, Timeout::DEFAULT)
     }
 
     fn with_timeout(
         key: &SecretString,
         thresholds: Thresholds,
-        timeout: Duration,
+        timeout: Timeout,
     ) -> Result<Self, Error> {
         let client = Client::builder()
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
-            .timeout(timeout)
+            .timeout(timeout.duration())
             .build()?;
         if key.is_empty() || key.expose().chars().any(char::is_whitespace) {
             return Err(Error::ApiKey);
@@ -340,6 +236,7 @@ impl Decisions {
         key.set_sensitive(true);
         Ok(Self {
             totals: metrics::Totals::default(),
+            timeout,
             client,
             key,
             thresholds,

@@ -1,11 +1,10 @@
 use base64ct::{Base64, Encoding};
 use bytes::Bytes;
 use iris_client::{ReplyMeta, ReplyPayload};
-use serde_json::Value;
 
 use super::Attempt;
-use crate::scope::digest;
 use crate::store::Error;
+use crate::store::fingerprint::matches_hash;
 use crate::store::outbox::{Fallback, Payload, Staged, request_id};
 
 const LIMIT: usize = 500;
@@ -70,29 +69,9 @@ pub(super) struct Prepared {
     pub fallback: Option<Staged>,
 }
 
-fn matches_hash(serialized: &str, expected: &str) -> bool {
-    digest(serialized.as_bytes()) == expected
-        || (serialized.contains(['&', '<', '>', '\u{2028}', '\u{2029}'])
-            && crate::store::statistics::escaped_hash(serialized) == expected)
-}
-
 impl Attempt {
     pub(super) fn prepare(&self) -> Result<Prepared, Error> {
-        let value: Value = jsonv::from_str(&self.payload).map_err(|_| Error::InvalidData)?;
-        let payload: Payload =
-            serde_json::from_value(value.clone()).map_err(|_| Error::InvalidData)?;
-        let serialized = serde_json::to_string(&payload).map_err(|_| Error::InvalidData)?;
-        if payload.chat_id != self.room
-            || payload.chat_id.trim().is_empty()
-            || payload
-                .thread_id
-                .as_ref()
-                .is_some_and(|s| s.trim().is_empty() || s.trim() != s)
-            || !matches_hash(&serialized, &self.hash)
-            || serde_json::to_value(&payload).map_err(|_| Error::InvalidData)? != value
-        {
-            return Err(Error::InvalidData);
-        }
+        let payload = Payload::verified(&self.payload, &self.room, &self.hash)?;
         let (content, more) = match (payload.kind.as_str(), payload.image) {
             ("final" | "waiting", None) if payload.fallback.is_none() => {
                 let mut parts = chunks(&payload.text);

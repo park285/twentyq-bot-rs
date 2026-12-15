@@ -64,7 +64,7 @@ struct Service {
 
 pub async fn serve(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
-    let decisions = Decisions::from_env(env)?;
+    let decisions = Decisions::configured(env, config.model_timeout)?;
     let vertex = Vertex::for_bot(env, &decisions)?;
     let mut term = signal(SignalKind::terminate()).map_err(|_| Error::Listener)?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| Error::Listener)?;

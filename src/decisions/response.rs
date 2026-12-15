@@ -211,10 +211,14 @@ impl Validated {
     ) -> Result<Route<PrimaryGuess, GuessEvidence>, Error> {
         self.assess(thresholds, |play| {
             let evidence = GuessEvidence::new(
-                self.vote("identity")?,
-                self.vote("alias")?,
-                self.vote("boundary")?,
-                thresholds,
+                [
+                    self.vote("identity")?,
+                    self.vote("alias")?,
+                    self.vote("boundary")?,
+                ],
+                thresholds.accept,
+                thresholds.other_verdict,
+                thresholds.consensus,
             );
             Ok(route_guess(play, evidence))
         })
@@ -234,7 +238,10 @@ fn ordinal_certain(answer: &Answer, candidate: Option<Scale>, threshold: f64) ->
         Scale::Yes | Scale::No => return false,
     };
     let partner_prob = answer.probabilities[partner];
-    answer.probabilities[primary] + partner_prob >= threshold
+    let leading = answer.probabilities[primary];
+    let combined = leading + partner_prob;
+    let rounded_down = partner_prob > combined - leading;
+    (combined >= threshold || (rounded_down && combined.next_up() >= threshold))
         && opposing
             .into_iter()
             .all(|key| partner_prob > answer.probabilities[key])

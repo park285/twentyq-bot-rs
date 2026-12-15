@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rand::seq::IteratorRandom;
 use serde::Deserialize;
@@ -25,7 +25,10 @@ struct Entry {
     details: serde_json::Map<String, serde_json::Value>,
 }
 
-pub struct Catalog(Vec<Topic>);
+pub struct Catalog {
+    topics: Vec<Topic>,
+    names: HashMap<String, usize>,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
@@ -59,22 +62,24 @@ impl Catalog {
         {
             return Err(CatalogError::MissingCategory);
         }
-        Ok(Self(topics))
+        Ok(Self::index(topics))
+    }
+
+    fn index(topics: Vec<Topic>) -> Self {
+        let mut names = HashMap::with_capacity(topics.len());
+        for (index, topic) in topics.iter().enumerate() {
+            let key = crate::game::literal_key(&topic.name);
+            if !key.is_empty() {
+                names.entry(key).or_insert(index);
+            }
+        }
+        Self { topics, names }
     }
 
     pub(crate) fn canonical_name(&self, name: &str) -> Option<&str> {
-        let target = crate::game::literal_key(name);
-        if target.is_empty() {
-            return None;
-        }
-        self.0
-            .iter()
-            .find(|topic| crate::game::literal_key(&topic.name) == target)
-            .map(|topic| topic.name.as_str())
-    }
-
-    pub(crate) fn has_name(&self, name: &str) -> bool {
-        self.canonical_name(name).is_some()
+        self.names
+            .get(&crate::game::literal_key(name))
+            .map(|&index| self.topics[index].name.as_str())
     }
 
     pub fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
@@ -82,7 +87,7 @@ impl Catalog {
             .iter()
             .map(|name| name.trim().to_lowercase())
             .collect::<HashSet<_>>();
-        self.0
+        self.topics
             .iter()
             .filter(|topic| {
                 request.allows(topic.category) && !banned.contains(&topic.name.to_lowercase())
@@ -137,45 +142,59 @@ pub fn eligible(topic: &Topic) -> bool {
 mod tests {
     use super::*;
 
-    fn archived_topic(category: Category, hash: &str) -> Option<Topic> {
+    type Archive = BTreeMap<Category, BTreeMap<String, Topic>>;
+
+    fn archive() -> Archive {
+        let mut archive = Archive::new();
         for source in SOURCES {
-            let mut groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source).unwrap();
-            let Some(entries) = groups.remove(&category) else {
-                continue;
-            };
-            if let Some(entry) = entries
-                .into_iter()
-                .find(|entry| crate::scope::digest(entry.name.trim().as_bytes()) == hash)
-            {
-                return Some(Topic {
-                    category,
-                    name: entry.name.trim().to_owned(),
-                    details: entry.details,
-                });
+            let groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source).unwrap();
+            for (category, entries) in groups {
+                index_archive(archive.entry(category).or_default(), category, entries);
             }
         }
-        None
+        archive
+    }
+
+    fn index_archive(
+        topics: &mut BTreeMap<String, Topic>,
+        category: Category,
+        entries: Vec<Entry>,
+    ) {
+        for entry in entries {
+            let name = entry.name.trim();
+            let key = crate::scope::digest(name.as_bytes());
+            topics.entry(key).or_insert_with(|| Topic {
+                category,
+                name: name.to_owned(),
+                details: entry.details,
+            });
+        }
     }
 
     impl Catalog {
+        pub(crate) fn archived_topic(category: Category, hash: &str) -> Option<&'static Topic> {
+            static ARCHIVE: std::sync::LazyLock<Archive> = std::sync::LazyLock::new(archive);
+            ARCHIVE.get(&category)?.get(hash)
+        }
+
         pub(crate) fn pin_replay_topic(
             &mut self,
             category: Category,
             reference: Option<&str>,
         ) -> String {
             let topic = match reference {
-                Some(hash) => {
-                    archived_topic(category, hash).expect("topic is absent from the public catalog")
-                }
+                Some(hash) => Self::archived_topic(category, hash)
+                    .expect("validated replay topic")
+                    .clone(),
                 None => self
-                    .0
+                    .topics
                     .iter()
                     .find(|topic| topic.category == category)
                     .unwrap()
                     .clone(),
             };
             let target = topic.name.clone();
-            self.0 = vec![topic];
+            *self = Self::index(vec![topic]);
             target
         }
     }
@@ -188,7 +207,7 @@ mod tests {
             let first = catalog.select(request, &[]).unwrap();
             assert_eq!(first.category, category);
             let banned: Vec<_> = catalog
-                .0
+                .topics
                 .iter()
                 .filter(|topic| topic.category == category)
                 .map(|topic| topic.name.to_uppercase())

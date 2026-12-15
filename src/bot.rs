@@ -5,14 +5,14 @@ use envutil::Env;
 use tokio::time::{Instant, MissedTickBehavior};
 use workercontract::AttemptOutcome;
 
-use crate::access::Access;
+use crate::access::{Access, Denial};
 use crate::command::{Admin, Command, Participation, TopicRequest};
 use crate::decisions::{self, Decisions};
 use crate::game::round::{Change, Round, VoteResult};
-use crate::messages::{fixed, help, render};
+use crate::messages::{fixed, help, render, reports};
 use crate::store::{self, Claim, Failure, FailurePolicy, GameCommit, Incoming, QueueLimits, Store};
 use crate::topics::{self, Catalog};
-use crate::turn::{Plan, Reply, Turn};
+use crate::turn::{Plan, Reply, Session, Turn};
 use crate::vertex::{self, Vertex};
 
 mod answer;
@@ -83,7 +83,7 @@ impl Budget {
         Ok(())
     }
 
-    const fn failure_policy(self) -> FailurePolicy {
+    pub(crate) const fn failure_policy(self) -> FailurePolicy {
         FailurePolicy {
             timeout: self.settlement,
             dead_retention: self.dead_retention,
@@ -93,14 +93,14 @@ impl Budget {
     const fn ineligible(self, claim: &Claim) -> Option<Failure> {
         if claim.model_started() {
             Some(Failure::CallbackTimeout)
-        } else if claim.attempts() > self.max_attempts.get() {
+        } else if claim.exhausted(self.max_attempts.get()) {
             Some(Failure::Exhausted)
         } else {
             None
         }
     }
 
-    fn failed(self, attempt: u32) -> Failure {
+    fn retry_or_exhaust(self, attempt: u32) -> Failure {
         if attempt >= self.max_attempts.get() {
             return Failure::Exhausted;
         }
@@ -163,10 +163,6 @@ impl Bot {
 
     pub(crate) fn canonical_topic(&self, name: &str) -> Option<&str> {
         self.catalog.canonical_name(name)
-    }
-
-    pub(crate) fn has_topic(&self, name: &str) -> bool {
-        self.catalog.has_name(name)
     }
 
     pub fn prefix(&self) -> &str {
@@ -243,8 +239,8 @@ impl Bot {
         let Some(command) = turn.command(&self.prefix) else {
             return self.ignore(claim, None).await;
         };
-        let priority =
-            matches!(command, Command::Admin(_)) && self.access.denial(&turn, &command).is_none();
+        let denial = self.access.denial(&turn, &command);
+        let priority = matches!(command, Command::Admin(_)) && denial.is_none();
         if !priority && self.store.defer_behind_pending(&claim, &turn).await? {
             return Ok(Progress::Deferred);
         }
@@ -252,33 +248,22 @@ impl Bot {
             claim: &claim,
             turn: &turn,
         };
-        let prepared = self.prepare_with_lease(action, &command, budget).await;
-        let (round, plan) = match prepared {
-            Ok(prepared) => prepared,
-            Err(error @ Error::State(_)) => return Err(error),
-            Err(error) => {
-                let failure = match &error {
-                    Error::Timeout => Failure::CallbackTimeout,
-                    _ => budget.failed(claim.attempts()),
-                };
-                self.store
-                    .fail(claim, failure, budget.failure_policy())
-                    .await?;
-                return Err(error);
-            }
+        let (session, plan) = match denial {
+            Some(reason) => (Session::Independent, denied(&turn, reason)),
+            None => match self.prepare_with_lease(action, &command, budget).await {
+                Ok(prepared) => prepared,
+                Err(error) => return self.preparation_failed(claim, error, budget).await,
+            },
+        };
+        let game = GameCommit {
+            claim,
+            turn,
+            session,
+            plan,
         };
         let result = self
             .writer
-            .commit(
-                GameCommit {
-                    claim,
-                    turn,
-                    round,
-                    plan,
-                },
-                self.queue,
-                budget.failure_policy(),
-            )
+            .commit(game, self.queue, budget.failure_policy())
             .await?;
         Ok(match result {
             store::CommitOutcome::Applied => Progress::Completed,
@@ -286,23 +271,75 @@ impl Bot {
         })
     }
 
+    async fn preparation_failed(
+        &self,
+        claim: Claim,
+        error: Error,
+        budget: Budget,
+    ) -> Result<Progress, Error> {
+        let policy = budget.failure_policy();
+        let failure = match error {
+            Error::State(store::Error::CompletionConflict | store::Error::InvalidData) => {
+                self.store.quarantine_conflict(claim, policy).await?;
+                return Ok(Progress::Quarantined);
+            }
+            Error::State(store::Error::Identity) => {
+                self.store
+                    .fail(claim, Failure::InconsistentIdentity, policy)
+                    .await?;
+                return Ok(Progress::Quarantined);
+            }
+            Error::Timeout => budget.retry_or_exhaust(claim.attempts()),
+            Error::State(ref source) if source.is_contention() => {
+                budget.retry_or_exhaust(claim.attempts())
+            }
+            Error::State(_)
+            | Error::Decisions(_)
+            | Error::Generation(_)
+            | Error::Topics(_)
+            | Error::Config(_)
+            | Error::Settings => return Err(error),
+        };
+        self.store.fail(claim, failure, policy).await?;
+        Err(error)
+    }
+
     async fn ignore(&self, claim: Claim, reason: Option<&'static str>) -> Result<Progress, Error> {
         self.store.ignore(claim, reason).await?;
         Ok(Progress::Completed)
     }
 
-    async fn renew_lease(&self, claim: &Claim, lease: Duration) -> Result<(), Error> {
-        for attempt in 0..2 {
-            match self.store.renew(claim, lease).await {
-                Ok(()) => return Ok(()),
-                Err(error) if error.is_contention() && attempt == 0 => {
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                }
-                Err(error) if error.is_contention() => return Ok(()),
-                Err(error) => return Err(error.into()),
+    async fn keep_lease(&self, claim: &Claim, budget: Budget, end: Instant) -> Error {
+        let interval = budget.lease / 3;
+        let mut renewal = tokio::time::interval_at(Instant::now() + interval, interval);
+        renewal.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            renewal.tick().await;
+            if let Err(error) = self.renew_lease(claim, budget, end).await
+                && !self.store.record_contention(&error)
+            {
+                return error.into();
             }
         }
-        Ok(())
+    }
+
+    async fn renew_lease(
+        &self,
+        claim: &Claim,
+        budget: Budget,
+        end: Instant,
+    ) -> Result<(), store::Error> {
+        let renew = || {
+            let by = end.min(Instant::now() + budget.settlement);
+            self.store.renew_until(claim, budget.lease, Some(by))
+        };
+        match renew().await {
+            Err(error) if error.is_contention() => {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                renew().await
+            }
+            result => result,
+        }
     }
 
     async fn prepare_with_lease(
@@ -310,17 +347,13 @@ impl Bot {
         action: Action<'_>,
         command: &Command<'_>,
         budget: Budget,
-    ) -> Result<(Option<Round>, Plan), Error> {
-        let interval = budget.lease / 3;
-        let mut renewal = tokio::time::interval_at(Instant::now() + interval, interval);
-        renewal.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let work = tokio::time::timeout(budget.attempt, self.prepare(action, command));
-        tokio::pin!(work);
-        loop {
-            tokio::select! {
-                result = &mut work => return result.map_err(|_| Error::Timeout)?,
-                _ = renewal.tick() => self.renew_lease(action.claim, budget.lease).await?,
-            }
+    ) -> Result<(Session, Plan), Error> {
+        let end = Instant::now() + budget.attempt;
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep_until(end) => Err(Error::Timeout),
+            error = self.keep_lease(action.claim, budget, end) => Err(error),
+            result = self.prepare(action, command) => result,
         }
     }
 
@@ -328,33 +361,44 @@ impl Bot {
         &self,
         action: Action<'_>,
         command: &Command<'_>,
-    ) -> Result<(Option<Round>, Plan), Error> {
+    ) -> Result<(Session, Plan), Error> {
         let turn = action.turn;
-        let round = self
-            .store
-            .round(turn.scope.id(), turn.user_id.clone())
-            .await?;
-        if let Some(denied) = self.access.denial(turn, command) {
-            return Ok((round, denied));
-        }
+        let session = self.session(turn, command).await?;
+        let round = session.round();
         if command.requires_session() && round.is_none() {
-            return Ok((None, Plan::reply(self.with_prefix("error.no_session"))));
+            return Ok((session, Plan::reply(self.with_prefix("error.no_session"))));
         }
-        let action = self
-            .dispatch_with_waiting(action, command, round.as_ref())
-            .await;
+        let action = self.dispatch_with_waiting(action, command, round).await;
         let mut plan = Self::response_plan(action, command)?;
-        plan.participation = match (&plan.change, command.participation()) {
+        plan.mutation.participation = match (&plan.mutation.change, command.participation()) {
             (Change::None, Participation::Register) => Participation::UpdateNickname,
             (_, participation) => participation,
         };
         if matches!(turn.lane, crate::turn::Lane::Chain { .. })
-            && matches!(plan.change, Change::None)
-            && let Some(active) = &round
+            && matches!(plan.mutation.change, Change::None)
+            && let Some(active) = round
         {
             plan.replies.extend(active.status(None));
         }
-        Ok((round, plan))
+        Ok((session, plan))
+    }
+
+    async fn session(&self, turn: &Turn, command: &Command<'_>) -> Result<Session, Error> {
+        if !command.reads_round() {
+            return Ok(Session::Independent);
+        }
+        let id = turn.scope.id();
+        let user = turn.user_id.clone();
+        let loaded = match command {
+            Command::Hint(_) | Command::Ask(_) | Command::Chain { .. } => {
+                self.store.round(id, user).await
+            }
+            _ => self.store.round_state(id, user).await,
+        };
+        match loaded {
+            Err(store::Error::InvalidData) => Err(store::Error::CompletionConflict.into()),
+            result => Ok(Session::observed(result?)),
+        }
     }
 
     fn response_plan(action: Result<Plan, Error>, command: &Command<'_>) -> Result<Plan, Error> {
@@ -460,10 +504,12 @@ impl Bot {
             Command::Unknown => Plan::reply(fixed("error.unknown_command")),
             Command::TooManyQuestions => Plan::reply(fixed("error.chain_limit")),
             Command::Admin(command) => admin_plan(*command, round),
-            Command::RoomStats(period) => {
-                Plan::reply(self.store.room_stats(turn.scope.room(), *period).await?)
+            Command::RoomStats(period) => Plan::reply(reports::room(
+                self.store.room_stats(turn.scope.room(), *period).await?,
+            )),
+            Command::UserStats(target) => {
+                Plan::reply(reports::player(self.store.user_stats(turn, *target).await?))
             }
-            Command::UserStats(target) => Plan::reply(self.store.user_stats(turn, *target).await?),
             Command::Model => Plan::reply(self.model_info()),
         })
     }
@@ -514,14 +560,15 @@ impl Bot {
             )));
         }
         self.store.begin_model(claim).await?;
-        let hint = match self.vertex.hint_once(&round.topic).await {
-            Ok(hint) => hint,
-            Err(vertex::Error::InvalidOutput) => {
-                self.store.check_review_lease(claim).await?;
-                self.vertex.hint_once(&round.topic).await?
-            }
-            Err(error) => return Err(error.into()),
-        };
+        let hint = self
+            .vertex
+            .hint(&round.topic, async || {
+                self.store
+                    .check_review_lease(claim)
+                    .await
+                    .map_err(Error::from)
+            })
+            .await?;
         let message = render("hint.generated", &[("hintNumber", "1"), ("content", &hint)]);
         Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))
     }
@@ -568,6 +615,18 @@ impl Bot {
             render("model_info.transport", &[("mode", self.vertex.transport())]),
         ]
         .join("\n")
+    }
+}
+
+fn denied(turn: &Turn, reason: Denial) -> Plan {
+    match reason {
+        Denial::Ignore => Plan::new(Change::None, Vec::new()),
+        Denial::NotAdmin => Plan::reply(fixed("error.no_permission")),
+        Denial::BlockedUser => Plan::reply(render(
+            "error.user_blocked",
+            &[("nickname", turn.display_name())],
+        )),
+        Denial::BlockedRoom => Plan::reply(fixed("error.chat_blocked")),
     }
 }
 

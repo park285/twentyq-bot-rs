@@ -92,7 +92,10 @@ async fn hint_uses_vertex_stream_and_only_returns_indirect_korean_text() {
     topic
         .details
         .insert("source".into(), json!("private-sentinel"));
-    let (hint, request) = tokio::join!(client.hint(&topic), serve(&listener, &response));
+    let (hint, request) = tokio::join!(
+        client.hint(&topic, async || Ok::<_, Error>(())),
+        serve(&listener, &response)
+    );
     assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
     assert!(!request.to_string().contains("private-sentinel"));
     assert!(request.to_string().contains("수염"));
@@ -258,7 +261,7 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
     let body = format!("data: {value}\n\n");
     let cat = topic();
     let (hint, (headers, request)) = tokio::join!(
-        generator.hint(&cat),
+        generator.hint(&cat, async || Ok::<_, Error>(())),
         serve_json(&listener, 200, "text/event-stream", &body)
     );
     assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
@@ -309,7 +312,7 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
 async fn review_declines_quota_errors_without_retry_or_provider_switch() {
     let (decisions, listener) = crate::decisions::tests::local_client().await;
     let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
-    let check = crate::decisions::PropertyEvidence { candidate: None };
+    let check = crate::game::judgment::PropertyEvidence { candidate: None };
     let (confirmed, _) = tokio::join!(
         generator.review_property(check, "{}"),
         serve_json(&listener, 429, "application/json", "{}")
@@ -330,7 +333,10 @@ async fn review_times_out_before_the_model_deadline() {
     let mut generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
     generator.timeout = Duration::from_millis(30);
     let confirmed = generator
-        .review_property(crate::decisions::PropertyEvidence { candidate: None }, "{}")
+        .review_property(
+            crate::game::judgment::PropertyEvidence { candidate: None },
+            "{}",
+        )
         .await;
     assert!(matches!(confirmed, Err(Error::Timeout)));
     let mut stats = String::new();
@@ -348,7 +354,7 @@ async fn hint_retries_once_when_first_output_leaks_the_target() {
         serve(&listener, &first).await;
         serve(&listener, &second).await;
     };
-    let (result, ()) = tokio::join!(client.hint(&cat), serve_both);
+    let (result, ()) = tokio::join!(client.hint(&cat, async || Ok::<_, Error>(())), serve_both);
     assert_eq!(result.unwrap(), "밤에 활동합니다.");
 }
 
@@ -364,12 +370,15 @@ async fn review_scales_max_output_tokens_with_thinking_level() {
             json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]})
         );
         let (answer, (_, request)) = tokio::join!(
-            generator.review_property(crate::decisions::PropertyEvidence { candidate: None }, "{}"),
+            generator.review_property(
+                crate::game::judgment::PropertyEvidence { candidate: None },
+                "{}"
+            ),
             serve_json(&listener, 200, "text/event-stream", &body)
         );
         assert_eq!(
             answer.unwrap(),
-            crate::decisions::Resolved::Judged(crate::game::Scale::Yes)
+            crate::game::judgment::Resolved::Judged(crate::game::Scale::Yes)
         );
         assert_eq!(request["generationConfig"]["maxOutputTokens"], expected);
     }
@@ -378,23 +387,25 @@ async fn review_scales_max_output_tokens_with_thinking_level() {
 #[tokio::test]
 async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
     let (client, listener) = local().await;
-    let check = crate::decisions::PropertyEvidence { candidate: None };
+    let check = crate::game::judgment::PropertyEvidence { candidate: None };
     for (payload, expected) in [
         (
             json!({"status":"invalid","decision":"아니오"}),
-            Ok(crate::decisions::Resolved::Invalid),
+            Ok(crate::game::judgment::Resolved::Invalid),
         ),
         (
             json!({"status":"blocked","decision":"아니오"}),
-            Ok(crate::decisions::Resolved::PolicyViolation),
+            Ok(crate::game::judgment::Resolved::PolicyViolation),
         ),
         (
             json!({"status":"research","decision":"아니오"}),
-            Ok(crate::decisions::Resolved::ResearchRequired),
+            Ok(crate::game::judgment::Resolved::ResearchRequired),
         ),
         (
             json!({"status":"play","decision":"아니오"}),
-            Ok(crate::decisions::Resolved::Judged(crate::game::Scale::No)),
+            Ok(crate::game::judgment::Resolved::Judged(
+                crate::game::Scale::No,
+            )),
         ),
         (json!({"status":"play","decision":"ABSTAIN"}), Err(())),
     ] {
@@ -403,5 +414,72 @@ async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
             serve(&listener, &payload)
         );
         assert_eq!(result.map_err(|_| ()), expected);
+    }
+}
+
+#[tokio::test]
+async fn malformed_stream_records_only_the_latest_reported_usage() {
+    let (client, listener) = local().await;
+    let data = "data: {\"usageMetadata\":{\"totalTokenCount\":7}}\n\ndata: {\"usageMetadata\":{\"totalTokenCount\":11}}\n\ndata: invalid\n\n";
+    let (result, _) = tokio::join!(
+        client.send(json!({})),
+        serve_json(&listener, 200, "text/event-stream", data),
+    );
+    assert!(matches!(result, Err(Error::InvalidStream)));
+    let mut text = String::new();
+    client.totals.render(&mut text, "vertex").unwrap();
+    assert!(text.contains("twentyq_vertex_observed_usage_total 1\n"));
+    assert!(text.contains("twentyq_vertex_tokens_total 11\n"));
+}
+
+#[tokio::test]
+async fn hint_deadline_includes_the_ownership_check_before_retry() {
+    let (client, listener) = local().await;
+    let first = json!({"hints":["고양이는 귀엽습니다."],"thought_signature":""});
+    let cat = topic();
+    let wait = async || {
+        tokio::time::pause();
+        tokio::time::advance(client.timeout).await;
+        Ok::<_, Error>(())
+    };
+    let (result, _) = tokio::join!(client.hint(&cat, wait), serve(&listener, &first));
+    assert!(matches!(result, Err(Error::Timeout)));
+    let mut text = String::new();
+    client.totals.render(&mut text, "vertex").unwrap();
+    assert!(text.contains("twentyq_vertex_requests_total 1\n"));
+}
+
+#[tokio::test]
+async fn failed_responses_count_reported_usage_only_for_the_same_response() {
+    for (event, expected) in [
+        (
+            json!({"responseId":"one","promptFeedback":{"blockReason":"SAFETY"},"usageMetadata":{"totalTokenCount":8}}),
+            8,
+        ),
+        (
+            json!({"responseId":"one","candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"totalTokenCount":9}}),
+            9,
+        ),
+        (
+            json!({"responseId":"other","usageMetadata":{"totalTokenCount":10}}),
+            7,
+        ),
+        (
+            json!({"responseId":"one","usageMetadata":{"totalTokenCount":11}}),
+            11,
+        ),
+    ] {
+        let (client, listener) = local().await;
+        let first = json!({"responseId":"one","usageMetadata":{"totalTokenCount":7}});
+        let data = format!("data: {first}\n\ndata: {event}\n\n");
+        let (result, _) = tokio::join!(
+            client.send(json!({})),
+            serve_json(&listener, 200, "text/event-stream", &data)
+        );
+        assert!(matches!(result, Err(Error::InvalidStream)));
+        let mut text = String::new();
+        client.totals.render(&mut text, "vertex").unwrap();
+        assert!(text.contains("twentyq_vertex_observed_usage_total 1\n"));
+        assert!(text.contains(&format!("twentyq_vertex_tokens_total {expected}\n")));
     }
 }

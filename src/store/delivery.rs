@@ -85,6 +85,7 @@ struct Attempt {
     uncertain: bool,
     superseded: bool,
     number: u32,
+    generation: Option<u32>,
     first: Option<i64>,
     expires: i64,
     cursor: u32,
@@ -95,21 +96,30 @@ struct Attempt {
 
 impl Attempt {
     fn load(row: &Row<'_>, began: i64, until: i64) -> sqlitedb::rusqlite::Result<Self> {
-        let previous: String = row.get(8)?;
+        let history = outbox::History::read(row)?;
+        let message_id: String = row.get(1)?;
+        let phase: String = row.get(2)?;
+        let ordinal = row.get(3)?;
+        let cursor = row.get(12)?;
+        let base = outbox::request_id(&message_id, &phase, ordinal, cursor);
+        let generation = history.generation(&base);
         Ok(Self {
             id: row.get(0)?,
-            message_id: row.get(1)?,
-            phase: row.get(2)?,
-            ordinal: row.get(3)?,
+            message_id,
+            phase,
+            ordinal,
             room: row.get(4)?,
-            request_id: row.get(5)?,
+            uncertain: history.uncertain(),
+            request_id: history.request_id,
             payload: row.get(6)?,
-            hash: row.get(7)?,
-            uncertain: matches!(previous.as_str(), "submitting" | "outcome_unknown"),
-            number: row.get::<_, u32>(9)?.saturating_add(1),
-            first: row.get(10)?,
-            expires: row.get(11)?,
-            cursor: row.get(12)?,
+            hash: history.hash,
+            generation,
+            number: history.attempts.checked_add(1).ok_or(
+                sqlitedb::rusqlite::Error::IntegralValueOutOfRange(9, i64::from(u32::MAX)),
+            )?,
+            first: history.first,
+            expires: history.expires,
+            cursor,
             superseded: row.get(13)?,
             token: Uuid::new_v4().to_string(),
             began,
@@ -131,33 +141,62 @@ impl Sweep {
     }
 }
 
-type Step = (Delivery, Result<Option<Attempt>, Error>);
+enum Selected {
+    Ready(Box<Attempt>),
+    Reviewed,
+}
 
-fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<Attempt>, Error> {
+type Step = (Delivery, Result<Option<Selected>, Error>);
+
+fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<Selected>, Error> {
     let until = deadline(now, lease)?;
-    let Some(attempt) = tx
+    let Some((id, attempt)) = tx
         .prepare_cached(DUE)?
-        .query_row([now], |row| Attempt::load(row, now, until))
+        .query_row([now], |row| {
+            Ok((row.get::<_, i64>(0)?, Attempt::load(row, now, until)))
+        })
         .optional()?
     else {
         return Ok(None);
     };
-    if tx
-        .prepare_cached(BEGIN)?
-        .execute(params![attempt.id, attempt.token, until, now])?
-        != 1
+    let reason = match attempt.map_err(Error::stored) {
+        Ok(attempt) if attempt.generation.is_some() => {
+            return begin(tx, attempt).map(Some);
+        }
+        Ok(attempt) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
+        Ok(_) => "unmatched_request_id",
+        Err(Error::InvalidData) => "invalid_stored_payload",
+        Err(error) => return Err(error),
+    };
+    if tx.execute(
+        include_str!("queries/reply_review.sql"),
+        params![id, now, reason],
+    )? != 1
     {
         return Err(Error::Fenced);
     }
-    Ok(Some(attempt))
+    Ok(Some(Selected::Reviewed))
+}
+
+fn begin(tx: &Transaction<'_>, attempt: Attempt) -> Result<Selected, Error> {
+    if tx.prepare_cached(BEGIN)?.execute(params![
+        attempt.id,
+        attempt.token,
+        attempt.until,
+        attempt.began
+    ])? != 1
+    {
+        return Err(Error::Fenced);
+    }
+    Ok(Selected::Ready(Box::new(attempt)))
 }
 
 pub(super) fn validate_pending(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
     let mut query = tx.prepare(include_str!("queries/check_replies.sql"))?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
-        let attempt = Attempt::load(row, now, now)?;
-        if attempt.generation().is_none() || (attempt.uncertain && attempt.first.is_none()) {
+        let attempt = Attempt::load(row, now, now).map_err(Error::stored)?;
+        if attempt.generation.is_none() {
             return Err(Error::InvalidData);
         }
         attempt.prepare()?;
@@ -176,7 +215,7 @@ impl Publisher {
         Ok(Self { store, policy })
     }
 
-    async fn claim(&self, sweep: Option<Sweep>) -> Result<Option<Attempt>, Error> {
+    async fn claim(&self, sweep: Option<Sweep>) -> Result<Option<Selected>, Error> {
         let lease = self.policy.lease;
         self.store
             .write(Priority::Normal, move |tx, clock| {
@@ -238,13 +277,22 @@ impl Publisher {
 
     async fn deliver_claimed(
         &self,
-        attempt: Attempt,
+        selected: Selected,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
         next: Option<Sweep>,
     ) -> Result<Step, Error> {
         let meter = &self.store.activity.outbox;
         let _active = meter.tracker.begin_attempt(std::time::Instant::now());
-        let result = self.dispatch(attempt, send, next).await;
+        let result = match selected {
+            Selected::Ready(attempt) => self.dispatch(*attempt, send, next).await,
+            Selected::Reviewed => {
+                let claimed = match next {
+                    Some(limit) => self.claim(Some(limit)).await,
+                    None => Ok(None),
+                };
+                Ok((Delivery::ManualReview, claimed))
+            }
+        };
         meter.totals.record_attempt(match result {
             Ok((Delivery::Accepted | Delivery::Advanced, _)) => AttemptOutcome::Success,
             Ok((Delivery::Unknown | Delivery::ManualReview, _)) | Err(Error::CommitUnknown(_)) => {
@@ -300,21 +348,9 @@ impl Publisher {
             .store
             .write_with(options, move |tx, clock| {
                 let now = clock.now()?;
-                let result = attempt.finish(outcome, policy, now)?;
+                let mut result = attempt.finish(outcome, policy, now)?;
+                let added = attempt.add_fallback(tx, &mut result, fallback)?;
                 attempt.advance(tx, result.outcome, now)?;
-                let added = if let Some((reply, window)) = fallback.zip(result.fallback) {
-                    Some(outbox::insert(
-                        tx,
-                        outbox::Source {
-                            id: &attempt.message_id,
-                            room: &attempt.room,
-                        },
-                        &reply,
-                        window,
-                    )?)
-                } else {
-                    None
-                };
                 attempt.save(tx, &result, clock.now()?)?;
                 let claimed = if next.is_some_and(|limit| limit.permits_claim()) {
                     clock
@@ -334,6 +370,29 @@ impl Publisher {
 }
 
 impl Attempt {
+    fn add_fallback(
+        &self,
+        tx: &Transaction<'_>,
+        result: &mut outcome::Settlement,
+        fallback: Option<outbox::Staged>,
+    ) -> Result<Option<workercontract::AdmissionResult>, Error> {
+        let Some((reply, window)) = fallback.zip(result.fallback) else {
+            return Ok(None);
+        };
+        let source = outbox::Source {
+            id: &self.message_id,
+            room: &self.room,
+        };
+        match outbox::insert(tx, source, &reply, window) {
+            Ok(admission) => Ok(Some(admission)),
+            Err(Error::Identity | Error::CompletionConflict) => {
+                result.review("fallback_conflict");
+                Ok(Some(workercontract::AdmissionResult::Failed))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn advance(&self, tx: &Transaction<'_>, delivery: Delivery, now: i64) -> Result<(), Error> {
         if matches!(delivery, Delivery::Accepted | Delivery::Advanced) {
             let cursor = self.cursor.checked_add(1).ok_or(Error::InvalidData)?;

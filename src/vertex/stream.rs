@@ -99,16 +99,6 @@ impl Stream {
     }
 
     fn push(&mut self, event: &Event) -> Result<(), Error> {
-        if event.error.is_some()
-            || event.prompt_feedback.as_ref().is_some_and(|feedback| {
-                feedback
-                    .block_reason
-                    .as_deref()
-                    .is_some_and(|v| !matches!(v, "" | "BLOCK_REASON_UNSPECIFIED"))
-            })
-        {
-            return Err(Error::InvalidStream);
-        }
         if let Some(id) = &event.response_id
             && !id.is_empty()
         {
@@ -119,6 +109,16 @@ impl Stream {
         }
         if let Some(usage) = event.usage_metadata {
             self.usage = Some(usage);
+        }
+        if event.error.is_some()
+            || event.prompt_feedback.as_ref().is_some_and(|feedback| {
+                feedback
+                    .block_reason
+                    .as_deref()
+                    .is_some_and(|v| !matches!(v, "" | "BLOCK_REASON_UNSPECIFIED"))
+            })
+        {
+            return Err(Error::InvalidStream);
         }
         let candidate = match event.candidates.as_slice() {
             [] if event.usage_metadata.is_some()
@@ -155,7 +155,7 @@ impl Stream {
         Ok(())
     }
 
-    pub fn finish(self) -> Result<String, Error> {
+    pub fn finish(&mut self) -> Result<String, Error> {
         if !self.line.is_empty()
             || !self.event.is_empty()
             || !self.stopped
@@ -163,7 +163,7 @@ impl Stream {
         {
             return Err(Error::InvalidStream);
         }
-        Ok(self.text)
+        Ok(std::mem::take(&mut self.text))
     }
 }
 

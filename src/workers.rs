@@ -8,17 +8,6 @@ use workercontract::{CapacityMode, DurationMode, Identity, LoadedProfile, Worker
 use crate::bot::Budget;
 use crate::store::{DeliveryPolicy, Lifetime, QueueLimits};
 
-pub(crate) fn model_timeout(env: &Env) -> Result<Duration, Error> {
-    let seconds = env
-        .parse_or("LLM_TIMEOUT_SECONDS", 60u64)
-        .map_err(|_| Error::Settings)?;
-    let timeout = Duration::from_secs(seconds);
-    if seconds < 60 || timeout.as_nanos() > i64::MAX.unsigned_abs().into() {
-        return Err(Error::Settings);
-    }
-    Ok(timeout)
-}
-
 const INBOX: &str = "webhook_inbox";
 const PENDING: &str = "pending_queue";
 const REPLY: &str = "reply_outbox";
@@ -131,12 +120,12 @@ impl Workers {
     }
 
     pub fn validate_llm(&self, timeout: Duration) -> Result<(), Error> {
-        if timeout < Duration::from_secs(60)
+        if timeout < crate::model::MIN_TIMEOUT
             || [self.inbox.budget, self.pending.budget]
                 .into_iter()
                 .any(|budget| {
                     timeout
-                        .saturating_add(crate::vertex::REVIEW_TIMEOUT)
+                        .saturating_add(crate::model::REVIEW_TIMEOUT)
                         .saturating_add(budget.settlement.saturating_mul(2))
                         > budget.attempt
                 })

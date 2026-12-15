@@ -21,22 +21,12 @@ impl Attempt {
         request_id(&self.message_id, &self.phase, self.ordinal, cursor)
     }
 
-    pub(super) fn generation(&self) -> Option<u32> {
-        let base = self.base(self.cursor);
-        if base == self.request_id {
-            return Some(0);
-        }
-        (1..=sdk::REPLY_REISSUE_MAX_GENERATIONS).find(|&n| {
-            sdk::reissued_client_request_id(&base, n).is_ok_and(|id| id == self.request_id)
-        })
-    }
-
     pub(super) fn permit(
         &self,
         now: i64,
         policy: DeliveryPolicy,
     ) -> Result<Option<ResultKind>, Error> {
-        if self.generation().is_none() {
+        if self.generation.is_none() {
             return Ok(Some(ResultKind::Review("unmatched_request_id")));
         }
         if self.uncertain && self.first.is_none() {
@@ -92,7 +82,7 @@ impl Attempt {
         match error {
             error if error.is_not_sent() => ResultKind::Retry(None),
             error if error.is_pre_handoff_client_request_id_conflict() => self
-                .generation()
+                .generation
                 .and_then(|n| sdk::reissued_client_request_id(&self.base(self.cursor), n + 1).ok())
                 .map_or(ResultKind::Stop, ResultKind::Reissue),
             error
@@ -224,7 +214,7 @@ pub(super) struct Settlement {
 }
 
 impl Settlement {
-    const fn review(&mut self, reason: &'static str) {
+    pub(super) const fn review(&mut self, reason: &'static str) {
         self.outcome = Delivery::ManualReview;
         self.reason = Some(reason);
     }

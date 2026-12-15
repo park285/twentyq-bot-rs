@@ -289,8 +289,11 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(summary["totalGamesPlayed"], 0);
-        assert_eq!(summary["totalParticipants"], 0);
+        let crate::store::api::View::Summary(summary) = summary else {
+            panic!()
+        };
+        assert_eq!(summary.games_played, 0);
+        assert_eq!(summary.participants, 0);
         assert_eq!(
             store.retain_statistics().await.unwrap(),
             Cleanup {

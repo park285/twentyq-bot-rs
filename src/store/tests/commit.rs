@@ -7,7 +7,7 @@ use crate::store::{
     Claim, CommitOutcome, Error, GameCommit, GameWriter, Incoming, Lifetime, QueueLimits, Store,
     statistics,
 };
-use crate::turn::{Plan, Reply, Turn};
+use crate::turn::{Plan, Reply, Session, Turn};
 use http::StatusCode;
 use sqlitedb::Priority;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ fn start() -> Plan {
         }),
         vec![Reply::Text("준비 완료!".to_owned())],
     );
-    plan.participation = Participation::Register;
+    plan.mutation.participation = Participation::Register;
     plan
 }
 
@@ -135,7 +135,7 @@ async fn automatic_rollback_preserves_the_first_sqlite_failure() {
             GameCommit {
                 claim,
                 turn,
-                round: None,
+                session: Session::Absent,
                 plan: start(),
             },
             limits(),
@@ -171,7 +171,7 @@ async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
             GameCommit {
                 claim: job,
                 turn,
-                round: None,
+                session: Session::Absent,
                 plan: start(),
             },
             limits(),
@@ -198,7 +198,7 @@ async fn a_failed_thread_rolls_back_only_its_own_work_in_a_group_commit() {
         GameCommit {
             claim,
             turn,
-            round: None,
+            session: Session::Absent,
             plan: start(),
         }
     };
@@ -275,7 +275,7 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
             GameCommit {
                 claim: job,
                 turn,
-                round: None,
+                session: Session::Absent,
                 plan: start(),
             },
             limits(),
@@ -296,7 +296,7 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
         GameCommit {
             claim: job,
             turn,
-            round: Some(round),
+            session: Session::Active(Box::new(round)),
             plan,
         },
     )
@@ -310,7 +310,7 @@ fn win(response: String) -> Plan {
         },
         vec![Reply::Text(response)],
     );
-    plan.participation = Participation::Register;
+    plan.mutation.participation = Participation::Register;
     plan
 }
 
@@ -347,7 +347,7 @@ async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
             [r#"{"ORGANISM":{"unknown":true},"FOOD":{"precise":90071992547409931234.788}}"#])?;
                 let finish = || statistics::Finish {
                     turn: &game.turn,
-                    round: game.round.as_ref().unwrap(),
+                    round: game.session.round().unwrap(),
                     correct: true,
                     now: NOW,
                 };
@@ -434,7 +434,9 @@ async fn assert_rolled_back(store: &Store) {
 async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
     for vote in [false, true] {
         let (_temp, store, mut game) = winning().await;
-        let round = game.round.as_mut().unwrap();
+        let Session::Active(round) = &mut game.session else {
+            panic!()
+        };
         round.ballot = Some(crate::game::round::Ballot {
             initiator: "user".into(),
             eligible_players: vec!["user".into(), "other".into()],
@@ -535,13 +537,13 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
     let bad = GameCommit {
         claim: bad_claim,
         turn: bad_turn,
-        round: None,
+        session: Session::Absent,
         plan: start(),
     };
     let good = GameCommit {
         claim: good_claim,
         turn: good_turn,
-        round: None,
+        session: Session::Absent,
         plan: start(),
     };
     let (left, right) = tokio::join!(
@@ -564,4 +566,77 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
             .unwrap()
             .is_none()
     );
+}
+
+#[tokio::test]
+async fn a_foreign_final_reply_quarantines_only_its_game_in_a_group_commit() {
+    conflicting_final_reply("twentyq:v1:other:reply:0", "inconsistent_identity").await;
+}
+
+#[tokio::test]
+async fn a_divergent_final_reply_rolls_back_the_game_even_when_the_request_id_matches() {
+    conflicting_final_reply(
+        "twentyq:v1:bad-final:reply:0",
+        "completion_payload_conflict",
+    )
+    .await;
+}
+
+async fn conflicting_final_reply(request: &'static str, reason: &'static str) {
+    let (_temp, store) = setup().await;
+    let game = async |id, thread| {
+        let (claim, turn) = claim_thread(&store, id, "/스자 시작", thread).await;
+        GameCommit {
+            claim,
+            turn,
+            session: Session::Absent,
+            plan: start(),
+        }
+    };
+    let bad = game("bad-final", "100").await;
+    let good = game("good-final", "200").await;
+    insert_existing_reply(&store, request).await;
+    let writer = GameWriter::new(&store);
+    let (failed, applied) = tokio::join!(
+        writer.commit(bad, limits(), POLICY),
+        writer.commit(good, limits(), POLICY),
+    );
+    assert_eq!(
+        (failed.unwrap(), applied.unwrap()),
+        (CommitOutcome::Conflict, CommitOutcome::Applied)
+    );
+    check_isolation(&store, request, reason).await;
+}
+
+async fn check_isolation(store: &Store, request: &'static str, reason: &'static str) {
+    store.db.read(move |db| -> Result<(), Error> {
+        let isolated: bool = db.query_one("SELECT
+            (SELECT count(*) FROM game_runtime_sessions) = 1
+            AND (SELECT total_games_started FROM user_stats) = 1
+            AND NOT EXISTS (SELECT 1 FROM scope_leases)
+            AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id='good-final' AND payload ->> 'threadId'='200')
+            AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id='bad-final' AND status='accepted'
+                AND client_request_id=?1 AND payload_divergence_seen=0)
+            AND EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE status='manual_review' AND terminal_reason=?2
+                AND payload ->> 'messageId'='bad-final')",
+            [request, reason], |r| r.get(0))?;
+        assert!(isolated);
+        Ok(())
+    }).await.unwrap();
+    assert!(
+        store
+            .claim_inbox(Duration::from_secs(30))
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+async fn insert_existing_reply(store: &Store, request: &'static str) {
+    store.write(Priority::Normal, move |tx, _| {
+        tx.execute("INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,
+        client_request_id,payload_hash,status,available_at,created_at,updated_at,expires_at)
+        VALUES('twentyq','bad-final','reply',0,'',?1,printf('%064x',42),'accepted',1,1,1,9999999999999)", [request])?;
+        Ok(())
+    }).await.unwrap();
 }

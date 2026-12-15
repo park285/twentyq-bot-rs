@@ -6,6 +6,7 @@ pub mod decisions;
 pub mod game;
 mod guard;
 mod messages;
+mod model;
 pub mod runtime;
 pub mod scope;
 pub mod store;

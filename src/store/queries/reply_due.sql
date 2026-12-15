@@ -11,7 +11,7 @@ SELECT o.id, o.message_id, o.phase, o.ordinal, o.room_id, o.client_request_id, o
                      ELSE 'chain_reply' END
                  AND final.ordinal = 0 AND final.status = 'accepted'
            )
-       ELSE FALSE END
+       ELSE FALSE END, o.created_at, o.updated_at
 FROM iris_reply_outbox AS o
 LEFT JOIN game_reply_chunk_cursor AS cursor ON cursor.reply_id = o.id
 WHERE o.status IN ('pending', 'submitting', 'retryable_pre_dispatch', 'outcome_unknown')
@@ -19,8 +19,9 @@ WHERE o.status IN ('pending', 'submitting', 'retryable_pre_dispatch', 'outcome_u
   AND (o.lease_until IS NULL OR o.lease_until <= ?1)
   AND NOT EXISTS (
       SELECT 1 FROM iris_reply_outbox AS prior
-      WHERE prior.scope = o.scope AND prior.message_id = o.message_id AND prior.phase = o.phase
-        AND prior.ordinal < o.ordinal
+      WHERE prior.scope = o.scope AND prior.message_id = o.message_id
+        AND ((prior.phase = o.phase AND prior.ordinal < o.ordinal)
+          OR (o.phase = 'chain_reply' AND prior.phase IN ('reply', 'queued_reply')))
         AND prior.status IN ('pending', 'submitting', 'retryable_pre_dispatch', 'outcome_unknown')
   )
 ORDER BY o.available_at, o.created_at, o.id LIMIT 1

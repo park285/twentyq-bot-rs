@@ -102,7 +102,7 @@ fn categories_prefer_recognized_labels() {
 
 #[test]
 fn chain_limits_and_explicit_questions_preserve_the_input_boundary() {
-    assert_matches!(parse("/스자 하나,둘,셋,넷,다섯"), Command::Chain { rest, .. } if rest.len() == 4);
+    assert_matches!(parse("/스자 if 하나,둘,셋,넷,다섯"), Command::Chain { rest, .. } if rest.len() == 4);
     assert_eq!(
         parse("/스자 if 하나,둘,셋,넷,다섯,여섯"),
         Command::TooManyQuestions
@@ -204,4 +204,70 @@ fn participation_and_active_session_requirements_are_independent() {
     );
     assert!(parse("/스자 현황").requires_session());
     assert!(!parse("/스자 시작").requires_session());
+}
+
+#[test]
+fn direct_and_chained_guess_lengths_count_only_the_question_body() {
+    for length in [247, 248, 249, 250, 251] {
+        let body = "글".repeat(length);
+        let direct = format!("/스자 정답 {body}");
+        let chain = format!("/스자 if 질문인가요, 정답 {body}");
+        let Command::Ask(single) = parse(&direct) else {
+            panic!()
+        };
+        let Command::Chain { rest, .. } = parse(&chain) else {
+            panic!()
+        };
+        let next = Question::parse(rest[0]);
+        assert_eq!(single, next);
+        assert_eq!(single.checked_body(|_| false, None).is_none(), length > 250);
+        assert_eq!(next.checked_body(|_| false, None).is_none(), length > 250);
+    }
+}
+
+#[test]
+fn body_length_excludes_one_ending_for_formal_and_informal_guesses() {
+    for (noun, ending) in [("나", "야"), ("글", "이야"), ("글", "인가요")] {
+        for length in [250, 251] {
+            let guess = format!("정답 {}{ending}?", noun.repeat(length));
+            assert_eq!(
+                Question::raw(&guess)
+                    .checked_body(|_| false, None)
+                    .is_none(),
+                length > 250
+            );
+        }
+    }
+    let nested = format!("정답 {}이야인가요?", "글".repeat(250));
+    assert!(
+        Question::raw(&nested)
+            .checked_body(|_| false, None)
+            .is_none()
+    );
+}
+
+#[test]
+fn only_an_explicit_if_splits_questions() {
+    for text in [
+        "하나, 둘",
+        "가,나,다,라,마,바",
+        "동물인가요, 정답 고양이",
+        "iffy a,b",
+    ] {
+        assert_eq!(
+            parse(&format!("/스자 {text}")),
+            Command::Ask(Question::Property(text))
+        );
+    }
+    assert_eq!(
+        parse("/스자 정답 하나, 둘"),
+        Command::Ask(Question::Guess("하나, 둘"))
+    );
+    assert_matches!(
+        parse("/스자 If 하나, 둘"),
+        Command::Chain {
+            condition: Condition::IfYes,
+            ..
+        }
+    );
 }

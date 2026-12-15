@@ -1,6 +1,6 @@
 use std::fmt::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use workercontract::{
@@ -61,6 +61,7 @@ impl Meter {
             latest.snapshot = QueueSnapshot::current(values, at);
             latest.counts = counts;
         } else {
+            latest.counts.clear();
             latest.snapshot = QueueSnapshot::unavailable(
                 QueueSnapshotErrorCode::Failed,
                 latest.snapshot.last_success_at_epoch_ms(),
@@ -91,6 +92,7 @@ impl Meter {
 
 #[derive(Default)]
 pub struct Activity {
+    sample: RwLock<()>,
     pub contention: AtomicU64,
     pub reply_ready: tokio::sync::Notify,
     pub inbox: Arc<Meter>,
@@ -105,6 +107,11 @@ struct Queue {
 }
 
 impl Activity {
+    pub(crate) fn with_sample<T>(&self, read: impl FnOnce() -> T) -> T {
+        let _guard = self.sample.read().unwrap_or_else(PoisonError::into_inner);
+        read()
+    }
+
     fn queues(&self) -> [Queue; 3] {
         [
             Queue {
@@ -159,11 +166,39 @@ struct Total {
     oldest: i64,
 }
 
+impl Total {
+    fn pending(tx: &sqlitedb::rusqlite::Transaction<'_>, now: i64) -> Result<Self, Error> {
+        let mut pending = Self {
+            worker: "pending_queue".into(),
+            state: "ready".into(),
+            count: 0,
+            oldest: now,
+        };
+        super::due::visit(tx, now, "", |head| {
+            if let super::due::Head::Ready { enqueued, .. } = head {
+                pending.count += 1;
+                pending.oldest = pending.oldest.min(enqueued);
+            }
+            true
+        })?;
+        Ok(pending)
+    }
+}
+
 impl Store {
+    pub(crate) fn record_contention(&self, error: &Error) -> bool {
+        if !error.is_contention() {
+            return false;
+        }
+        self.activity.contention.fetch_add(1, Ordering::Relaxed);
+        true
+    }
+
     async fn totals(&self, now: i64) -> Result<Vec<Total>, Error> {
         self.db
             .read(move |db| {
-                let mut query = db.prepare_cached(include_str!("queries/backlog.sql"))?;
+                let tx = db.unchecked_transaction()?;
+                let mut query = tx.prepare_cached(include_str!("queries/backlog.sql"))?;
                 let rows = query.query_map([now], |row| {
                     Ok(Total {
                         worker: row.get(0)?,
@@ -172,7 +207,11 @@ impl Store {
                         oldest: row.get(3)?,
                     })
                 })?;
-                Ok(rows.collect::<Result<_, _>>()?)
+                let mut items = rows.collect::<Result<Vec<_>, _>>()?;
+                drop(query);
+                items.push(Total::pending(&tx, now)?);
+                tx.commit()?;
+                Ok(items)
             })
             .await
     }
@@ -184,6 +223,11 @@ impl Store {
             self.totals(now).await.map(|items| (now, items))
         })
         .await;
+        let _guard = self
+            .activity
+            .sample
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
         for queue in self.activity.queues() {
             let Ok(Ok((now, items))) = &data else {
                 queue.meter.update(None, at);

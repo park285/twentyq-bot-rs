@@ -72,11 +72,11 @@ impl<'a> Driver<'a> {
         text
     }
 
-    async fn start(&mut self, game: &Game) {
+    async fn start(&mut self, game: &Game, starter: usize) {
         let request = format!("시작 {}", game.category.key());
-        let id = self.send(0, &request).await;
+        let id = self.send(starter, &request).await;
         check_wait_and_reply(&mut self.replies, "100", &id, game.category.label()).await;
-        for n in 1..game.players.len() {
+        for n in (0..game.players.len()).filter(|&n| n != starter) {
             let id = self.send(n, &request).await;
             assert!(self.receive(&id).await.contains("게임 재개"));
         }
@@ -126,7 +126,6 @@ impl<'a> Driver<'a> {
         if index == 0 {
             self.check_cooldown(actor).await;
         }
-        self.store.advance_replay_clock();
     }
 
     async fn reject(&mut self, name: &str, index: usize, target: &str) {
@@ -240,14 +239,17 @@ impl<'a> Driver<'a> {
                 index += 1;
                 self.question(actor, index, target).await;
             }
-            for n in 0..player.wrong {
-                self.wrong(actor, usize::from(n), target).await;
+        }
+        for (index, players) in game.guess_rounds().enumerate() {
+            for actor in players {
+                self.wrong(actor, index, target).await;
             }
+            self.store.advance_replay_clock();
         }
     }
 
-    async fn hint(&mut self) {
-        let id = self.send(0, "힌트").await;
+    async fn hint(&mut self, actor: usize) {
+        let id = self.send(actor, "힌트").await;
         serve_hint(&self.models).await;
         check_wait_and_reply(&mut self.replies, "100", &id, "띠리링").await;
     }
@@ -259,10 +261,11 @@ impl<'a> Driver<'a> {
         checks: Option<&'a checks::Checks>,
     ) -> Calls {
         self.checks = checks;
-        self.start(game).await;
+        let roles = game.roles().unwrap();
+        self.start(game, roles.starter).await;
         self.turns(game, target).await;
-        if game.hints == 1 {
-            self.hint().await;
+        if let Some(actor) = roles.hint {
+            self.hint(actor).await;
         }
         self.finish(game, target).await;
         self.client.client.close().await;

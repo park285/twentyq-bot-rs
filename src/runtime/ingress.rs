@@ -35,6 +35,17 @@ pub(super) fn response(status: StatusCode, text: &'static str) -> Reply {
     reply
 }
 
+async fn available(
+    stop: &tokio_util::sync::CancellationToken,
+    read: impl Future<Output = Result<crate::store::Origin, crate::store::Error>>,
+) -> bool {
+    matches!(
+        stop.run_until_cancelled(timeout(Duration::from_secs(2), read))
+            .await,
+        Some(Ok(Ok(_)))
+    ) && !stop.is_cancelled()
+}
+
 impl Service {
     pub(super) async fn request(
         self: Arc<Self>,
@@ -62,12 +73,7 @@ impl Service {
     }
 
     pub(super) async fn ready(&self) -> Reply {
-        let live = !self.stop.is_cancelled()
-            && matches!(
-                timeout(Duration::from_secs(2), self.store.origin()).await,
-                Ok(Ok(_))
-            );
-        if live {
+        if available(&self.stop, self.store.origin()).await {
             response(StatusCode::OK, r#"{"status":"ready"}"#)
         } else {
             response(
@@ -146,5 +152,26 @@ impl Service {
             .max_buf_size(16 * 1024)
             .serve_connection(TokioIo::new(stream), handler);
         let _ = timeout(Duration::from_secs(15), connection).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::available;
+    use crate::store::{Error, Origin};
+    use tokio_util::sync::CancellationToken;
+
+    #[tokio::test(start_paused = true)]
+    async fn readiness_is_revoked_even_if_the_last_database_read_succeeds() {
+        let stop = CancellationToken::new();
+        assert!(available(&stop, async { Ok(Origin::Fresh) }).await);
+        assert!(!available(&stop, async { Err(Error::MissingOrigin) }).await);
+        assert!(!available(&stop, std::future::pending()).await);
+        let shutdown = async {
+            stop.cancel();
+            Ok(Origin::Imported)
+        };
+        assert!(!available(&stop, shutdown).await);
+        assert!(!available(&stop, async { panic!() }).await);
     }
 }

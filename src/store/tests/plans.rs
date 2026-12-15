@@ -4,7 +4,7 @@ use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, Params, params};
 
 const REPLY: &str = include_str!("../queries/reply_due.sql");
-const CLAIM: &str = include_str!("../queries/inbox_claim.sql");
+const HEADS: &str = include_str!("../queries/inbox_heads.sql");
 const PENDING: &str = include_str!("../queries/pending_claim.sql");
 const DUE: &str = include_str!("../queries/pending_due.sql");
 const HISTORY: &str = include_str!("../queries/load_history.sql");
@@ -42,17 +42,40 @@ fn expiration(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+fn game_reads(db: &Connection) -> Result<(), Error> {
+    let origin = explain(
+        db,
+        include_str!("../queries/chain_received_at.sql"),
+        params!["message", "thread", 5000],
+    )?;
+    assert!(
+        origin.contains("SEARCH iris_webhook_inbox") && origin.contains("message_id=?"),
+        "{origin}"
+    );
+    let wrong = explain(
+        db,
+        include_str!("../queries/load_wrong.sql"),
+        params!["room-7", 4000],
+    )?;
+    assert!(
+        wrong.contains("wrong_guesses_by_scope") && !wrong.contains("TEMP B-TREE"),
+        "{wrong}"
+    );
+    Ok(())
+}
+
 fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     expiration(db)?;
+    game_reads(db)?;
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, [cutoff])?;
-        let inbox = explain(db, CLAIM, params![cutoff, "lease", cutoff + 15])?;
+        let inbox = explain(db, HEADS, [cutoff, 16])?;
         let pending = explain(
             db,
             PENDING,
             params!["room-7", cutoff, "lease", cutoff + 15, "hash"],
         )?;
-        let due = explain(db, DUE, params!["", cutoff, 32])?;
+        let due = explain(db, DUE, params!["", cutoff])?;
         let capacity = explain(db, CAPACITY, params!["room-7", "user-11"])?;
         let history = explain(db, HISTORY, params!["room-7", cutoff])?;
         let recent = explain(db, RECENT, params!["room-7", "category", "food", cutoff])?;
@@ -112,5 +135,98 @@ async fn active_fifo_and_history_queries_stay_indexed_after_backlog_changes() {
         hot_paths(tx, "idle statistics")?;
         tx.execute_batch("ANALYZE")?;
         hot_paths(tx, "active statistics")
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn all_due_inbox_heads_keep_their_order_without_a_full_sort() {
+    let (_temp, store) = setup().await;
+    store.write(Priority::Normal, |tx, _| {
+        tx.execute_batch("
+            WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 10016)
+            INSERT INTO iris_webhook_inbox(scope,message_id,ordering_key,payload,status,available_at,created_at,updated_at)
+            SELECT 'twentyq',format('sha256:%064x',i),format('sha256:%064x',i),'{}','pending',i/2,i,i FROM ids;
+            INSERT INTO scope_leases VALUES(format('sha256:%064x',0),'locked',200000);
+            ANALYZE;
+        ")?;
+        let plan = explain(tx, HEADS, [100_000, 16])?;
+        assert!(plan.contains("inbox_due") && !plan.contains("TEMP B-TREE"), "{plan}");
+        Ok(())
+    }).await.unwrap();
+}
+
+fn synonym_lookups(db: &Connection) -> Result<(), Error> {
+    for sql in [
+        include_str!("../queries/load_aliases.sql"),
+        include_str!("../queries/synonym_canonical.sql"),
+    ] {
+        let plan = explain(db, sql, ["단일"])?;
+        assert!(
+            plan.contains("synonym_canonical_keys") && !plan.contains("TEMP B-TREE"),
+            "{plan}"
+        );
+    }
+    let pending = explain(db, include_str!("../queries/synonym_unindexed.sql"), [256])?;
+    assert!(
+        pending.contains("synonym_canonical_keys")
+            && pending.contains("alias=?")
+            && !pending.contains("TEMP B-TREE"),
+        "{pending}"
+    );
+    let target = explain(db, include_str!("../queries/synonym_target.sql"), ["단일"])?;
+    assert!(target.contains("synonym_alias_keys"), "{target}");
+    let conflict = explain(
+        db,
+        include_str!("../queries/synonym_conflict.sql"),
+        ["단일", "별칭"],
+    )?;
+    assert!(
+        conflict.contains("synonym_canonical_keys") && conflict.contains("synonym_alias_keys"),
+        "{conflict}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn skewed_dictionary_still_uses_indexes_for_selective_lookups() {
+    let (_temp, store) = setup().await;
+    store
+        .write(Priority::Normal, |tx, _| {
+            synonym_lookups(tx)?;
+            tx.execute_batch(
+                "
+            WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<8192)
+            INSERT INTO game_synonyms SELECT 'twentyq','a'||i,'공통',i FROM ids;
+            INSERT INTO game_synonyms VALUES('twentyq','별칭','단일',1);
+            ANALYZE;",
+            )?;
+            synonym_lookups(tx)?;
+            tx.execute_batch(
+                "
+            UPDATE twentyq_synonym_keys SET alias_key=alias,
+                canonical_key=CASE WHEN alias='별칭' THEN '단일' ELSE '공통' END;
+            ANALYZE;",
+            )?;
+            synonym_lookups(tx)
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn room_activity_starts_at_the_session_window_and_looks_up_each_log() {
+    let (_temp, store) = setup().await;
+    store.write(Priority::Normal, |tx,_| {
+        tx.execute_batch("
+            WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<2048)
+            INSERT INTO game_sessions SELECT i,'s'||i,'room-'||(i%32),'food','item','CORRECT',1,0,0,i,i FROM ids;
+            INSERT INTO game_logs SELECT id,chat_id,'u'||id,'name',category,0,0,0,result,target,completed_at,created_at,session_id FROM game_sessions;
+            ANALYZE;")?;
+        let plan=explain(tx,include_str!("../queries/room_activity.sql"),params!["room-7", 100, 1100])?;
+        for search in ["sessions_room_stats", "completed_at>?", "SEARCH l ", "session_id=?", "SEARCH n "] {
+            assert!(plan.contains(search),"{plan}");
+        }
+        assert!(!plan.contains("AUTOMATIC"),"{plan}");
+        Ok(())
     }).await.unwrap();
 }

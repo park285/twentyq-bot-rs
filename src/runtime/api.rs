@@ -23,6 +23,7 @@ use gate::Gate;
 
 mod gate;
 mod input;
+mod output;
 
 const MIN_REMOTE_KEY_BYTES: usize = 32;
 
@@ -87,6 +88,13 @@ impl Fault {
             message: None,
         }
     }
+    const fn internal() -> Self {
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "INTERNAL_ERROR",
+            "operation failed",
+        )
+    }
     const fn invalid() -> Self {
         Self::new(
             StatusCode::BAD_REQUEST,
@@ -114,11 +122,7 @@ impl From<store::Error> for Fault {
         if matches!(error, store::Error::Fenced) {
             return Self::plain(StatusCode::CONFLICT, "SESSION_BUSY");
         }
-        Self::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "INTERNAL_ERROR",
-            "operation failed",
-        )
+        Self::internal()
     }
 }
 
@@ -167,29 +171,6 @@ fn page(uri: &Uri) -> Page {
     }
 }
 
-fn public_read(path: &[&str], headers: &HeaderMap) -> Result<Read, Fault> {
-    match path {
-        ["riddles"] => {
-            let scope = identity(headers, "x-session-id")
-                .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
-            Ok(Read::Status(scope.to_owned()))
-        }
-        ["stats", "rooms", room, "users", user] => {
-            if identity(headers, "x-user-id") != Some(user) {
-                return Err(Fault::plain(
-                    StatusCode::FORBIDDEN,
-                    "forbidden: caller may only read its own stats",
-                ));
-            }
-            Ok(Read::Personal {
-                room: crate::scope::Scope::room_id(room),
-                user: (*user).into(),
-            })
-        }
-        _ => Err(Fault::missing()),
-    }
-}
-
 fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
     let page = page(uri);
     Ok(match path {
@@ -233,7 +214,6 @@ const fn missing(query: &Read) -> Fault {
             "user stats not found",
         ),
         Read::Game(_) => Fault::new(StatusCode::NOT_FOUND, "GAME_NOT_FOUND", "game not found"),
-        Read::Status(_) => Fault::plain(StatusCode::NOT_FOUND, "session_not_found"),
         Read::Personal { .. } => Fault::plain(StatusCode::NOT_FOUND, "user stats not found"),
         _ => Fault::missing(),
     }
@@ -285,14 +265,11 @@ impl Service {
                     "request body timed out",
                 )
             })??;
-        let synonyms = matches!(action, Write::Upsert { .. });
-        if let Write::Upsert { canonical, aliases } = &mut action {
-            if aliases.iter().any(|alias| self.bot.has_topic(alias)) {
-                return Err(Fault::invalid());
-            }
-            if let Some(name) = self.bot.canonical_topic(canonical) {
-                *canonical = name.to_owned();
-            }
+        let synonyms = matches!(action, Write::Upsert(_));
+        if let Write::Upsert(batch) = &mut action
+            && !batch.resolve(|name| self.bot.canonical_topic(name))
+        {
+            return Err(Fault::invalid());
         }
         let result = self.store.update(action).await.map_err(|error| {
             if synonyms && matches!(error, store::Error::InvalidData) {
@@ -301,7 +278,45 @@ impl Service {
                 error.into()
             }
         })?;
-        Ok(json_response(StatusCode::OK, &result))
+        Ok(json_response(StatusCode::OK, &output::updated(result)))
+    }
+
+    async fn read(&self, read: Read) -> Result<Reply, Fault> {
+        let absent = missing(&read);
+        let answer = self.store.view(read).await?.ok_or(absent)?;
+        Ok(json_response(StatusCode::OK, &output::view(answer)?))
+    }
+
+    async fn public_read(&self, path: &[&str], headers: &HeaderMap) -> Result<Reply, Fault> {
+        match path {
+            ["riddles"] => {
+                let scope = identity(headers, "x-session-id")
+                    .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
+                let round = self
+                    .store
+                    .round_state(scope.to_owned(), String::new())
+                    .await?
+                    .ok_or_else(|| Fault::plain(StatusCode::NOT_FOUND, "session_not_found"))?;
+                Ok(json_response(
+                    StatusCode::OK,
+                    &json!({"status":round.status_text()}),
+                ))
+            }
+            ["stats", "rooms", room, "users", user] => {
+                if identity(headers, "x-user-id") != Some(user) {
+                    return Err(Fault::plain(
+                        StatusCode::FORBIDDEN,
+                        "forbidden: caller may only read its own stats",
+                    ));
+                }
+                self.read(Read::Personal {
+                    room: crate::scope::Scope::room_id(room),
+                    user: (*user).into(),
+                })
+                .await
+            }
+            _ => Err(Fault::missing()),
+        }
     }
 
     async fn route<B: Body<Data = Bytes> + Send>(
@@ -334,7 +349,7 @@ impl Service {
                     return Err(Fault::method());
                 }
                 self.api.public.authorize(&parts.headers, remote)?;
-                public_read(tail, &parts.headers)?
+                return self.public_read(tail, &parts.headers).await;
             }
             ["admin", tail @ ..] if self.api.admin_h3 || parts.version != http::Version::HTTP_3 => {
                 self.api.admin.authorize(&parts.headers, remote)?;
@@ -348,9 +363,7 @@ impl Service {
             }
             _ => return Err(Fault::missing()),
         };
-        let absent = missing(&read);
-        let answer = self.store.view(read).await?.ok_or(absent)?;
-        Ok(json_response(StatusCode::OK, &answer))
+        self.read(read).await
     }
 }
 

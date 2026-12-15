@@ -97,6 +97,35 @@ async fn external_h3_cannot_read_admin_sessions_even_with_a_valid_key() {
 }
 
 #[tokio::test]
+async fn public_status_counts_distinct_omitted_guesses_and_keeps_the_error_contract() {
+    let (_dir, service) = setup().await;
+    let route = "/api/twentyq/riddles";
+    let absent = request(&service, "GET", route, API)
+        .send("", &[("x-session-id", "no-game")], 404)
+        .await;
+    assert_eq!(absent, json!({"error":"session_not_found"}));
+    service
+        .store
+        .test_execute(
+            "WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<11)
+         INSERT INTO game_runtime_wrong_guesses
+         SELECT 'twentyq','room','u2',format('보기%02d',i),4083955200000,1794395534000 FROM ids;
+         INSERT INTO game_runtime_wrong_guesses VALUES
+         ('twentyq','room','u3','보기11',4083955200000,1794395534000),
+         ('twentyq','room','u1','만료',1,0)",
+        )
+        .await;
+    let data = request(&service, "GET", route, API)
+        .send("", &[("x-session-id", "room")], 200)
+        .await;
+    let status = data["status"].as_str().unwrap();
+    assert!(status.contains("보기11 외 2개"), "{status}");
+    assert!(!status.contains("보기01") && !status.contains("만료"));
+    assert!(status.contains("야행성입니다"));
+    assert_eq!(data, json!({"status":status}));
+}
+
+#[tokio::test]
 async fn external_h3_admin_requires_explicit_opt_in_and_strong_key() {
     let (_dir, mut service) = setup().await;
     let strong = "synthetic-admin-key-with-at-least-32-bytes";
@@ -242,6 +271,26 @@ async fn historical_admin_views_preserve_field_names_filters_and_order() {
         assert_eq!(denied["error"], "UNAUTHORIZED");
         assert!(admin(&service, route).await.get(field).is_some(), "{route}");
     }
+}
+
+#[tokio::test]
+async fn admin_summary_includes_the_upper_boundary_and_excludes_future_records() {
+    let (_dir, service) = setup().await;
+    service
+        .store
+        .test_execute(
+            "INSERT INTO game_sessions VALUES
+         (2,'at','room','food','배','SURRENDER',1,1,0,1794399140000,1794399140000),
+         (3,'after','room','food','감','CORRECT',1,1,0,1794399140001,1794399140001);
+         INSERT INTO game_logs VALUES
+         (2,'room','at','현재','food',1,0,0,'SURRENDER','배',1794399140001,1794399140000,'at'),
+         (3,'room','u1','미래','food',1,0,0,'CORRECT','감',1794399140000,1794399140001,'after')",
+        )
+        .await;
+    assert_eq!(
+        admin(&service, "/admin/stats").await,
+        json!({"status":"ok","totalGamesPlayed":2,"totalGamesCompleted":1,"totalSurrenders":1,"totalParticipants":2,"last24HoursGames":2})
+    );
 }
 
 #[tokio::test]
@@ -580,4 +629,61 @@ async fn category_stats_merge_legacy_korean_and_english_keys() {
             .unwrap(),
         crate::category::Category::IdiomProverb
     );
+}
+
+#[tokio::test]
+async fn synonym_batches_validate_before_updating_and_filter_before_paging() {
+    let (_dir, service) = setup().await;
+    let path = "/admin/synonyms";
+    service
+        .store
+        .test_execute(
+            "INSERT INTO game_synonyms(game,alias,canonical,updated_at) VALUES
+        ('twentyq','P u rr 2','고 양 이',1), ('twentyq','ＰＵＲＲ1','고양이',2)",
+        )
+        .await;
+    request(&service, "POST", path, ADMIN)
+        .send(
+            r#"{"canonical":"고양이","aliases":["purr0","purr2"]}"#,
+            &[],
+            400,
+        )
+        .await;
+    let all = admin(&service, "/admin/synonyms?q=purr").await;
+    let matches = all["synonyms"].as_array().unwrap();
+    assert_eq!(matches.len(), 2);
+    let page = admin(&service, "/admin/synonyms?q=purr&limit=1&offset=1").await;
+    assert_eq!(page["synonyms"], json!([matches[1]]));
+    let all = admin(&service, path).await;
+    let page = admin(&service, "/admin/synonyms?limit=1&offset=1").await;
+    assert_eq!(page["synonyms"], json!([all["synonyms"][1]]));
+}
+
+#[tokio::test]
+async fn synonym_field_validation_and_post_normalization_spacing_remain_compatible() {
+    let (_dir, service) = setup().await;
+    let path = "/admin/synonyms";
+    for payload in [
+        r#"{"canonical":"고양이","aliases":["고 양 이"]}"#,
+        r#"{"canonical":"고양이","aliases":["Cat","c a t"]}"#,
+    ] {
+        let error = request(&service, "POST", path, ADMIN)
+            .send(payload, &[], 400)
+            .await;
+        assert_eq!(
+            error,
+            json!({"error":"VALIDATION_ERROR","message":"invalid field value"})
+        );
+    }
+    service
+        .store
+        .test_execute("INSERT INTO game_synonyms VALUES('twentyq','̈cat','고양이',1)")
+        .await;
+    let result = request(&service, "POST", path, ADMIN)
+        .send(r#"{"canonical":"고양이","aliases":["¨cat"]}"#, &[], 200)
+        .await;
+    assert_eq!(result, json!({"status":"ok"}));
+    let view = admin(&service, "/admin/synonyms?q=cat").await;
+    assert_eq!(view["synonyms"].as_array().unwrap().len(), 1);
+    assert_eq!(view["synonyms"][0]["alias"], "\u{308}cat");
 }

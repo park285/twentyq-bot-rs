@@ -40,9 +40,14 @@ struct Game {
     hints: u8,
 }
 
+struct Roles {
+    starter: usize,
+    hint: Option<usize>,
+}
+
 impl Game {
-    fn parse(line: &str) -> Option<Self> {
-        let game: Self = jsonv::from_str(line).ok()?;
+    fn parse(line: &str) -> Result<Self, &'static str> {
+        let game: Self = jsonv::from_str(line).map_err(|_| "invalid fields")?;
         let won = game.result == ResultKind::Correct;
         let valid = game.hints <= 1
             && (1..=32).contains(&game.players.len())
@@ -53,11 +58,53 @@ impl Game {
                     && s.bytes()
                         .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
             });
-        valid.then_some(game)
+        if !valid {
+            return Err("inconsistent player, result or topic data");
+        }
+        if game.questions() > crate::game::round::MAX_QUESTIONS {
+            return Err("more than 40 property questions");
+        }
+        if let Some(hash) = &game.topic_sha256
+            && crate::topics::Catalog::archived_topic(game.category, hash).is_none()
+        {
+            return Err("topic is absent from the public catalog for this category");
+        }
+        game.roles()?;
+        Ok(game)
+    }
+
+    fn roles(&self) -> Result<Roles, &'static str> {
+        let mut unregistered = self
+            .players
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.questions == 0 && p.wrong == 0 && !p.won)
+            .map(|(index, _)| index);
+        let starter = unregistered.next().unwrap_or(0);
+        let hint = (self.hints == 1).then(|| unregistered.next().unwrap_or(starter));
+        if unregistered.next().is_some() {
+            return Err("too few actions to register all players");
+        }
+        Ok(Roles { starter, hint })
     }
 
     fn questions(&self) -> usize {
         self.players.iter().map(|p| usize::from(p.questions)).sum()
+    }
+
+    fn guess_rounds(&self) -> impl Iterator<Item = impl Iterator<Item = usize>> {
+        let rounds = self
+            .players
+            .iter()
+            .map(|p| p.wrong)
+            .max()
+            .unwrap_or_default();
+        (0..rounds).map(|turn| {
+            self.players
+                .iter()
+                .enumerate()
+                .filter_map(move |(actor, p)| (p.wrong > turn).then_some(actor))
+        })
     }
 
     fn wrong(&self) -> usize {
@@ -193,7 +240,8 @@ fn parse_games(fixture: &str) -> Vec<Game> {
         .lines()
         .enumerate()
         .map(|(n, line)| {
-            Game::parse(line).unwrap_or_else(|| panic!("invalid game at line {}", n + 1))
+            Game::parse(line)
+                .unwrap_or_else(|reason| panic!("invalid game at line {} ({reason})", n + 1))
         })
         .collect();
     assert!(!games.is_empty());
@@ -231,7 +279,9 @@ async fn archived_games() {
 }
 
 async fn run_game(n: usize, game: &Game, checks: Option<&checks::Checks>) -> Calls {
-    let calls = timeout(Duration::from_secs(60), play(game, checks))
+    let budget =
+        Duration::from_secs(60) + Duration::from_secs(u64::try_from(game.wrong()).unwrap());
+    let calls = timeout(budget, play(game, checks))
         .await
         .unwrap_or_else(|_| panic!("game {} did not settle", n + 1));
     calls.check(game, checks.is_some());
@@ -368,7 +418,7 @@ fn rejects_impossible_or_identifying_replays() {
         .lines()
         .next()
         .unwrap();
-    assert!(Game::parse(sample).is_some());
+    assert!(Game::parse(sample).is_ok());
     for invalid in [
         sample.replace("CORRECT", "SURRENDER"),
         sample.replace("\"won\":true", "\"won\":false"),
@@ -377,6 +427,68 @@ fn rejects_impossible_or_identifying_replays() {
         sample.replace("\"wrong\":1", "\"wrong\":-1"),
         sample.replace("\"category\":", "\"category\":\"food\",\"category\":"),
     ] {
-        assert!(Game::parse(&invalid).is_none());
+        assert!(Game::parse(&invalid).is_err());
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn replay_registers_players_with_only_a_start_or_hint_in_any_order() {
+    for (n, record) in [
+        r#"{"category":"object","result":"SURRENDER","players":[{"questions":0,"wrong":0,"won":false},{"questions":0,"wrong":0,"won":false}],"hints":1}"#,
+        r#"{"category":"object","result":"SURRENDER","players":[{"questions":1,"wrong":0,"won":false},{"questions":0,"wrong":0,"won":false}],"hints":0}"#,
+    ].into_iter().enumerate() {
+        let game = Game::parse(record).unwrap();
+        run_game(n, &game, None).await;
+    }
+}
+
+#[test]
+fn replay_rejects_unplayable_totals_before_opening_a_game() {
+    let row = r#"{"category":"object","result":"SURRENDER","players":[{"questions":19,"wrong":0,"won":false},{"questions":21,"wrong":0,"won":false}],"hints":0}"#;
+    assert!(Game::parse(row).is_ok());
+    let over = row.replace("21", "22");
+    assert_eq!(
+        Game::parse(&over).err(),
+        Some("more than 40 property questions")
+    );
+    let idle = row.replace("19", "0").replace("21", "0");
+    assert_eq!(
+        Game::parse(&idle).err(),
+        Some("too few actions to register all players")
+    );
+}
+
+#[test]
+fn replay_rejects_unknown_catalog_hashes_at_the_input_line() {
+    let mut row: Value = serde_json::from_str(GAMES.lines().next().unwrap()).unwrap();
+    row["topic_sha256"] = "0".repeat(64).into();
+    assert_eq!(
+        Game::parse(&row.to_string()).err(),
+        Some("topic is absent from the public catalog for this category")
+    );
+}
+
+#[test]
+fn replay_shares_each_cooldown_window_across_players() {
+    let mut game = Game::parse(GAMES.lines().nth(1).unwrap()).unwrap();
+    game.players = (0..32)
+        .map(|_| Player {
+            questions: 0,
+            wrong: u8::MAX,
+            won: false,
+        })
+        .collect();
+    let rounds: Vec<_> = game.guess_rounds().map(Iterator::count).collect();
+    assert_eq!(rounds, vec![32; 255]);
+    assert_eq!(rounds.iter().sum::<usize>(), game.wrong());
+    game.players.truncate(3);
+    for (p, n) in game.players.iter_mut().zip([1, 0, 3]) {
+        p.wrong = n;
+    }
+    assert_eq!(
+        game.guess_rounds()
+            .map(Iterator::collect::<Vec<_>>)
+            .collect::<Vec<_>>(),
+        [vec![0, 2], vec![2], vec![2]]
+    );
 }
