@@ -2,11 +2,12 @@
 EXTENDS Naturals
 
 CONSTANTS MaxGeneration, Mutation
-VARIABLES head, followup, generation, issued, claimsForQuestion, authorizedWrite, command
-vars == <<head, followup, generation, issued, claimsForQuestion, authorizedWrite, command>>
+VARIABLES head, followup, generation, issued, claimsForQuestion, authorizedWrite, command, inboxLive
+vars == <<head, followup, generation, issued, claimsForQuestion, authorizedWrite, command, inboxLive>>
 
 Init ==
-    /\ head = [owned |-> FALSE, status |-> "queued", token |-> 0, marker |-> 0, live |-> FALSE,
+    /\ inboxLive = FALSE
+    /\ head = [bad |-> FALSE, owned |-> FALSE, status |-> "queued", token |-> 0, marker |-> 0, live |-> FALSE,
                question |-> 1, attempts |-> 0, cooling |-> FALSE]
     /\ followup = "absent"
     /\ generation = 0
@@ -19,6 +20,7 @@ Waiting == head.status = "queued" \/ (head.status = "claimed" /\ head.marker = h
 Running == head.status = "claimed" /\ head.marker # head.token
 Active == Waiting \/ Running
 Due == Active /\ ~head.live
+Ready == Due /\ (~inboxLive \/ Mutation = "OfferBusyScope") /\ (~head.bad \/ Mutation = "OfferInvalid")
 TokenMatches(t) == head.status = "claimed" /\ head.token = t
 CurrentHandle(t) == claimsForQuestion > 0 /\ t = generation
 MayRelease == head.owned /\ head.live
@@ -29,7 +31,8 @@ EnqueueFollowup ==
     /\ UNCHANGED <<head, generation, issued, claimsForQuestion, authorizedWrite, command>>
 
 ClaimHead ==
-    /\ command.locked = 0 /\ Active /\ Due /\ generation < MaxGeneration
+    /\ command.locked = 0 /\ Active /\ Due /\ ~head.bad /\ generation < MaxGeneration
+    /\ (~inboxLive \/ Mutation = "IgnoreScopeOwner")
     /\ generation' = generation + 1
     /\ head' = [head EXCEPT !.owned = TRUE, !.status = "claimed", !.token = generation', !.marker = 0, !.cooling = FALSE,
                     !.live = TRUE, !.attempts = IF Mutation # "CarryAttempts" /\ head.marker # 0 /\ head.marker = head.token
@@ -39,6 +42,7 @@ ClaimHead ==
     /\ UNCHANGED <<followup, authorizedWrite, command>>
 
 ClaimFollowup ==
+    /\ ~inboxLive
     /\ followup = "queued" /\ (~Active \/ (Mutation = "SkipHead" /\ ~Due))
     /\ followup' = "claimed"
     /\ UNCHANGED <<head, generation, issued, claimsForQuestion, authorizedWrite, command>>
@@ -96,7 +100,24 @@ SettleCommandPendingSource(t) ==
     /\ command' = [locked |-> 0, usedLiveLease |-> head.live]
     /\ UNCHANGED <<followup, generation, issued, claimsForQuestion>>
 
-Next == EnqueueFollowup \/ ClaimHead \/ ClaimFollowup \/ LeaseExpires \/ RollbackCommand
+InboxLease ==
+    /\ command.locked = 0 /\ ~(head.owned /\ head.live) /\ followup # "claimed"
+    /\ inboxLive' = ~inboxLive
+    /\ UNCHANGED <<head, followup, generation, issued, claimsForQuestion, authorizedWrite, command>>
+
+CorruptScope ==
+    /\ Active /\ ~head.bad /\ command.locked = 0
+    /\ head' = [head EXCEPT !.bad = TRUE]
+    /\ UNCHANGED <<followup, generation, issued, claimsForQuestion, authorizedWrite, command>>
+
+IsolateScope ==
+    /\ Active /\ head.bad /\ command.locked = 0
+    /\ (Due \/ Mutation = "QuarantineLive")
+    /\ head' = [head EXCEPT !.owned = FALSE, !.live = FALSE, !.status = "dead"]
+    /\ authorizedWrite' = Due
+    /\ UNCHANGED <<followup, generation, issued, claimsForQuestion, command>>
+
+QueueStep == CorruptScope \/ IsolateScope \/ EnqueueFollowup \/ ClaimHead \/ ClaimFollowup \/ LeaseExpires \/ RollbackCommand
         \/ (\E t \in issued : ReleaseClaim(t))
         \/ (\E t \in issued : EndOnCooldown(t))
         \/ (\E t \in issued : DeadLetterClaim(t))
@@ -104,12 +125,16 @@ Next == EnqueueFollowup \/ ClaimHead \/ ClaimFollowup \/ LeaseExpires \/ Rollbac
         \/ (\E t \in issued : ContinueCommandPendingSource(t))
         \/ (\E t \in issued : SettleCommandPendingSource(t))
 
+Next == InboxLease \/ (QueueStep /\ UNCHANGED inboxLive)
+ScopeReadable == Ready => ~head.bad
+ReadyExcludesOwnedScope == Ready => ~inboxLive
+ExclusiveScopeOwner == inboxLive => ~(head.owned /\ head.live) /\ followup # "claimed"
 StrictFIFO == followup # "claimed" \/ head.status \in {"deleted", "dead"}
 TokenFencedWrites == authorizedWrite
 LiveCommandSettlement == command.usedLiveLease
 QuestionAttemptBudget == Running => head.attempts = claimsForQuestion
 ContinuationReady ==
-    head.question = 2 /\ claimsForQuestion = 0 =>
+    head.question = 2 /\ claimsForQuestion = 0 /\ ~head.bad =>
         /\ head.status = "claimed" /\ head.marker = head.token
         /\ head.token \notin issued /\ ~head.live
 CooldownEndsChain == head.cooling => ~Active

@@ -14,9 +14,11 @@ Init ==
     /\ calls = {} /\ response = "none" /\ awarded = FALSE /\ replies = 0 /\ valid = TRUE
 
 Claim ==
-    /\ phase = "due" /\ owner < 3
+    /\ phase = "due" /\ owner <= 3
     /\ owner' = owner + 1 /\ live' = TRUE
-    /\ phase' = IF marker /\ Mutation # "ReplayUnknown" THEN "review" ELSE "claimed"
+    /\ phase' = IF (marker /\ Mutation # "ReplayUnknown")
+                    \/ (owner = 3 /\ Mutation # "ReuseBudget")
+                THEN "review" ELSE "claimed"
     /\ replies' = IF phase' = "review" /\ Mutation = "ReplyOnReview" THEN 1 ELSE replies
     /\ UNCHANGED <<reviews, checkResult, marker, calls, response, awarded, valid>>
 
@@ -73,10 +75,18 @@ Recover ==
     /\ phase' = "due" /\ response' = "none"
     /\ UNCHANGED <<reviews, checkResult, owner, live, marker, calls, awarded, replies, valid>>
 
-AttemptTimeout ==
-    /\ live /\ marker /\ phase \in {"reserved","waiting","checked","checking"}
-    /\ phase' = "review" /\ live' = FALSE
+PreparationFailure ==
+    /\ live /\ phase \in {"claimed","reserved","waiting","checked","checking"}
+    /\ phase' = IF (marker /\ Mutation # "ReleaseReserved")
+                    \/ (owner = 3 /\ Mutation # "ExceedBudget")
+                THEN "review" ELSE "deferred"
+    /\ live' = FALSE
     /\ UNCHANGED <<owner, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
+
+BackoffElapsed ==
+    /\ phase = "deferred"
+    /\ phase' = "due"
+    /\ UNCHANGED <<owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
 
 SettlementRollback ==
     /\ phase = "result" /\ live /\ response \notin Tentative
@@ -97,8 +107,19 @@ Settle ==
     /\ replies' = replies + 1
     /\ UNCHANGED <<reviews, checkResult, owner, marker, calls, response>>
 
+ForceEnd ==
+    /\ phase = "due" /\ ~live
+    /\ phase' = IF marker /\ Mutation # "EraseUncertainCall" THEN "review" ELSE "cancelled"
+    /\ UNCHANGED <<owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
+
+ReplyConflict ==
+    /\ live /\ phase = "result" /\ response \notin Tentative
+    /\ phase' = "review" /\ live' = FALSE
+    /\ awarded' = (Mutation = "KeepConflictingWin" /\ response = "accept")
+    /\ UNCHANGED <<owner, marker, calls, response, replies, valid, reviews, checkResult>>
+
 Next == Claim \/ Reserve \/ Invoke \/ Return \/ ReviewLease \/ ReviewInvoke \/ ReviewReturn
-        \/ Expire \/ Recover \/ Settle \/ AttemptTimeout \/ SettlementRollback \/ RetrySettlement
+        \/ Expire \/ Recover \/ Settle \/ PreparationFailure \/ BackoffElapsed \/ SettlementRollback \/ RetrySettlement \/ ForceEnd \/ ReplyConflict
 ReviewOnlyEligible == phase \in {"checked", "checking"} => marker /\ owner \in calls /\ response \in Tentative
 AtMostOneReview == reviews <= 1
 OnlyAgreedReview == reviews > 0 /\ checkResult = "conflict" => response # "accept"
@@ -108,5 +129,10 @@ AtMostOneDecision == Cardinality(calls) <= 1
 DecisionReserved == calls # {} => marker
 LiveSettlement == valid
 OnlyVerifiedWin == awarded => response = "accept" /\ replies = 1
+PreserveUncertainCall == phase = "cancelled" => ~marker
+OnlyUnreservedRetries == phase = "deferred" => ~marker /\ calls = {} /\ ~live
+BoundedRetries ==
+    /\ (phase = "deferred" => owner < 3)
+    /\ (owner > 3 => phase = "review")
 NoEffectOnReview == phase = "review" => ~awarded /\ replies = 0
 ====
