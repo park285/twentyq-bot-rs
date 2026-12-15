@@ -1,6 +1,8 @@
 # Gemini Decisions 중단 복구
 
-동기화 커밋: fc6b82bb77c45f21a97ab4b477a0845834e5f183
+동기화 커밋: ec4e1fce3dd2396c71bd386246f5b31fe762e064
+
+`iris-shared-sqlitedb` 0.3.2는 읽기 풀의 유휴 연결 정리를 변경했습니다. 쓰기 트랜잭션을 시작하는 시점, 기한 만료와 커밋 결과 불명 처리는 동일합니다.
 
 질문 하나에 준비 시도를 세 번 허용합니다. 세 번째 임대까지 만료되면 다음 인수는 검토로 끝납니다. 정상 설정의 고유 상태는 363개입니다. `Reserve`는 `inbox_begin_model.sql` 또는 `pending_begin_model.sql`의 커밋이며 `Invoke`는 `src/bot/answer.rs`에서 한 번 보내는 Decisions 요청이다. 질문 하나의 여러 기준은 같은 요청에 담는다.
 
