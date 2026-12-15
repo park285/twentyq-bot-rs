@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlitedb::Priority;
-use sqlitedb::rusqlite::{OptionalExtension, Transaction, params};
+use sqlitedb::rusqlite::{Transaction, params};
 use uuid::Uuid;
 
 use super::{Clock, Error, Store, deadline, outbox};
@@ -10,9 +10,12 @@ use crate::command::Condition;
 use crate::scope;
 use crate::turn::{Reply, Turn};
 
+mod admission;
+mod claim;
+pub(super) use admission::{Admission, Submission, enqueue};
+
 const INBOX_BEGIN: &str = include_str!("queries/inbox_begin_model.sql");
 const PENDING_BEGIN: &str = include_str!("queries/pending_begin_model.sql");
-const INBOX_CLAIM: &str = include_str!("queries/inbox_claim.sql");
 const INBOX_RENEW: &str = include_str!("queries/inbox_renew.sql");
 const INBOX_COMPLETE: &str = include_str!("queries/inbox_complete.sql");
 const INBOX_RELEASE: &str = include_str!("queries/inbox_release.sql");
@@ -21,11 +24,6 @@ const ACQUIRE: &str = include_str!("queries/scope_acquire.sql");
 const RENEW: &str = include_str!("queries/scope_renew.sql");
 const RELEASE: &str = include_str!("queries/scope_release.sql");
 const REMOVE_EXPIRED: &str = include_str!("queries/pending_remove_expired.sql");
-const CAPACITY: &str = include_str!("queries/pending_capacity.sql");
-const INSERT: &str = include_str!("queries/pending_insert.sql");
-const REFRESH: &str = include_str!("queries/pending_refresh.sql");
-const PENDING_CLAIM: &str = include_str!("queries/pending_claim.sql");
-const PENDING_DUE: &str = include_str!("queries/pending_due.sql");
 const PENDING_RENEW: &str = include_str!("queries/pending_renew.sql");
 const CONTINUE: &str = include_str!("queries/pending_continue.sql");
 const PENDING_COMPLETE: &str = include_str!("queries/pending_complete.sql");
@@ -97,6 +95,15 @@ impl Pending {
     }
 
     fn validate(&self) -> Result<(), Error> {
+        if self.is_chain_batch {
+            let remaining = u32::try_from(self.batch_questions.len().saturating_sub(1))
+                .map_err(|_| Error::InvalidData)?;
+            outbox::chain_base(
+                self.chain_step
+                    .checked_add(remaining)
+                    .ok_or(Error::InvalidData)?,
+            )?;
+        }
         if self.user_id.trim().is_empty()
             || self.message_id.trim().is_empty()
             || self.is_chain_batch == self.batch_questions.is_empty()
@@ -112,11 +119,12 @@ impl Pending {
 pub(super) enum Source {
     Inbox { message_token: String, body: String },
     Pending { scope_id: String, item: Pending },
-    InvalidPending,
+    InvalidRow,
 }
 
 pub struct Claim {
     pub(super) source: Source,
+    admitted_at: i64,
     lease: Lease,
 }
 
@@ -125,7 +133,7 @@ struct Lease {
     id: i64,
     token: String,
     ordering_key: String,
-    attempts: u32,
+    attempts: Option<u32>,
     model_started: bool,
     lane: Lane,
 }
@@ -134,13 +142,6 @@ struct Lease {
 enum Lane {
     Inbox,
     Pending,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Admission {
-    Queued(i64),
-    Duplicate,
-    Full,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -172,22 +173,51 @@ const fn owned(affected: usize) -> Result<(), Error> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Conflict {
+    Identity,
+    Payload,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Review {
+    pub reason: Conflict,
+    pub retention: Duration,
+}
+
+pub(super) const MODEL_UNCERTAIN: &str = "callback_timeout_uncertain";
+
+pub(super) fn cancel_pending(
+    tx: &Transaction<'_>,
+    id: &str,
+    now: i64,
+    retention: Duration,
+) -> Result<(), Error> {
+    tx.execute(
+        include_str!("queries/review_interrupted.sql"),
+        params![id, now, MODEL_UNCERTAIN, deadline(now, retention)?],
+    )?;
+    tx.execute(include_str!("queries/clear_pending.sql"), [id])?;
+    Ok(())
+}
+
 impl Claim {
     pub(super) fn conflict(
         &self,
         tx: &Transaction<'_>,
         clock: &Clock,
-        retention: Duration,
+        review: Review,
     ) -> Result<(), Error> {
         let now = clock.now()?;
         let expiry = Expiry {
             now,
-            until: deadline(now, retention)?,
+            until: deadline(now, review.retention)?,
         };
-        owned(
-            self.lease
-                .quarantine(tx, "completion_payload_conflict", expiry)?,
-        )?;
+        let reason = match review.reason {
+            Conflict::Identity => "inconsistent_identity",
+            Conflict::Payload => "completion_payload_conflict",
+        };
+        owned(self.lease.quarantine(tx, reason, expiry)?)?;
         self.lease.unlock(tx, clock.now()?)
     }
 
@@ -196,7 +226,17 @@ impl Claim {
     }
 
     pub const fn attempts(&self) -> u32 {
-        self.lease.attempts
+        match self.lease.attempts {
+            Some(n) => n,
+            None => u32::MAX,
+        }
+    }
+
+    pub(crate) const fn exhausted(&self, limit: u32) -> bool {
+        match self.lease.attempts {
+            Some(n) => n > limit,
+            None => true,
+        }
     }
 
     pub(super) fn ordering_key(&self) -> &str {
@@ -228,7 +268,7 @@ impl Claim {
                 ])?
             }
             Source::Pending { .. } => self.settle_pending(tx, now, action)?,
-            Source::InvalidPending => return Err(Error::InvalidData),
+            Source::InvalidRow => return Err(Error::InvalidData),
         };
         owned(rows)?;
         lease.unlock(tx, clock.now()?)
@@ -254,7 +294,10 @@ impl Claim {
             Settlement::Continue if item.batch_questions.len() > 1 => {
                 let mut remaining = item.clone();
                 remaining.batch_questions.remove(0);
-                remaining.chain_step = remaining.chain_step.saturating_add(1);
+                remaining.chain_step = remaining
+                    .chain_step
+                    .checked_add(1)
+                    .ok_or(Error::InvalidData)?;
                 let payload = serde_json::to_string(&remaining).map_err(|_| Error::InvalidData)?;
                 Ok(tx.execute(
                     CONTINUE,
@@ -281,6 +324,16 @@ struct Expiry {
 }
 
 impl Lease {
+    fn has_model_reservation(&self, tx: &Transaction<'_>, now: i64) -> Result<bool, Error> {
+        let sql = match self.lane {
+            Lane::Inbox => include_str!("queries/inbox_model_owned.sql"),
+            Lane::Pending => include_str!("queries/pending_model_owned.sql"),
+        };
+        Ok(tx
+            .prepare_cached(sql)?
+            .exists(params![self.id, self.token, now])?)
+    }
+
     fn quarantine(
         &self,
         tx: &Transaction<'_>,
@@ -323,176 +376,7 @@ impl Lease {
     }
 }
 
-pub(super) fn enqueue(
-    tx: &Transaction<'_>,
-    item: &Pending,
-    limits: QueueLimits,
-    now: i64,
-) -> Result<Admission, Error> {
-    item.validate()?;
-    let scope_id = scope::Scope::new(&item.room_id, item.thread_id.as_deref())
-        .map_err(|_| Error::Identity)?
-        .id();
-    let expires = deadline(now, limits.ttl)?;
-    tx.execute(REMOVE_EXPIRED, params![scope_id, now])?;
-    let (count, duplicates): (u32, u32) =
-        tx.query_row(CAPACITY, params![scope_id, item.user_id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
-    if duplicates > 0 {
-        return Ok(Admission::Duplicate);
-    }
-    if count >= limits.capacity.get() {
-        return Ok(Admission::Full);
-    }
-    let payload = serde_json::to_string(item).map_err(|_| Error::InvalidData)?;
-    let id = tx.query_row(
-        INSERT,
-        params![scope_id, item.user_id, payload, now, expires],
-        |row| row.get(0),
-    )?;
-    if limits.lifetime == Lifetime::Queue {
-        tx.execute(REFRESH, params![scope_id, expires])?;
-    }
-    Ok(Admission::Queued(id))
-}
-
-fn claim_head(
-    tx: &Transaction<'_>,
-    clock: &Clock,
-    duration: Duration,
-) -> Result<Option<Claim>, Error> {
-    let now = clock.now()?;
-    let until = deadline(now, duration)?;
-    let token = Uuid::new_v4().to_string();
-    let row = tx
-        .prepare_cached(INBOX_CLAIM)?
-        .query_row(params![now, token, until], |r| {
-            Ok((
-                r.get(0)?,
-                r.get(1)?,
-                r.get(2)?,
-                r.get(3)?,
-                r.get(4)?,
-                r.get(5)?,
-            ))
-        })
-        .optional()?;
-    let Some((id, ordering_key, message_token, body, attempts, model_started)) = row else {
-        return Ok(None);
-    };
-    let lease = Lease {
-        id,
-        token,
-        ordering_key,
-        attempts,
-        model_started,
-        lane: Lane::Inbox,
-    };
-    lease.lock(tx, now, until)?;
-    Ok(Some(Claim {
-        source: Source::Inbox {
-            message_token,
-            body,
-        },
-        lease,
-    }))
-}
-
 impl Store {
-    pub async fn claim_inbox(&self, duration: Duration) -> Result<Option<Claim>, Error> {
-        self.write(Priority::Normal, move |tx, clock| {
-            claim_head(tx, clock, duration)
-        })
-        .await
-    }
-
-    pub(crate) async fn claim_heads(
-        &self,
-        duration: Duration,
-        limit: usize,
-        stop: tokio_util::sync::CancellationToken,
-    ) -> Result<Vec<Claim>, Error> {
-        self.write(Priority::Normal, move |tx, clock| {
-            let mut claims = Vec::new();
-            while claims.len() < limit
-                && !stop.is_cancelled()
-                && let Some(claim) = claim_head(tx, clock, duration)?
-            {
-                claims.push(claim);
-            }
-            Ok(claims)
-        })
-        .await
-    }
-
-    pub async fn claim_pending(
-        &self,
-        scope_id: &str,
-        duration: Duration,
-    ) -> Result<Option<Claim>, Error> {
-        let scope_id = scope_id.to_owned();
-        let row = self
-            .write(Priority::Normal, move |tx, clock| {
-                let now = clock.now()?;
-                let until = deadline(now, duration)?;
-                let token = Uuid::new_v4().to_string();
-                let ordering_key = scope::token(&scope_id);
-                tx.execute(REMOVE_EXPIRED, params![scope_id, now])?;
-                let candidate = tx
-                    .query_row(
-                        PENDING_CLAIM,
-                        params![scope_id, now, token, until, ordering_key],
-                        |r| {
-                            Ok((
-                                r.get(0)?,
-                                r.get::<_, String>(1)?,
-                                r.get::<_, String>(2)?,
-                                r.get(3)?,
-                                r.get(4)?,
-                            ))
-                        },
-                    )
-                    .optional()?;
-                let Some((id, user, payload, attempts, model_started)) = candidate else {
-                    return Ok(None);
-                };
-                let lease = Lease {
-                    id,
-                    token,
-                    ordering_key,
-                    attempts,
-                    model_started,
-                    lane: Lane::Pending,
-                };
-                lease.lock(tx, now, until)?;
-                Ok(Some((lease, scope_id, user, payload)))
-            })
-            .await?;
-        let Some((lease, scope_id, user, payload)) = row else {
-            return Ok(None);
-        };
-        let source = match Pending::decode(&scope_id, user, &payload) {
-            Ok(item) => Source::Pending { scope_id, item },
-            Err(Error::InvalidData | Error::Identity) => Source::InvalidPending,
-            Err(error) => return Err(error),
-        };
-        Ok(Some(Claim { source, lease }))
-    }
-
-    pub async fn due_scopes(&self, after: &str, limit: u32) -> Result<Vec<String>, Error> {
-        let clock = self.clock.clone();
-        let after = after.to_owned();
-        self.db
-            .read(move |conn| {
-                let mut query = conn.prepare_cached(PENDING_DUE)?;
-                let rows =
-                    query.query_map(params![after, clock.now()?, limit], |row| row.get(0))?;
-                Ok(rows.collect::<Result<_, _>>()?)
-            })
-            .await
-    }
-
     pub(crate) async fn waiting(
         &self,
         claim: &Claim,
@@ -545,21 +429,28 @@ impl Store {
         self.write(Priority::High, move |tx, clock| {
             let now = clock.now()?;
             lease.check(tx, now)?;
-            let sql = match lease.lane {
-                Lane::Inbox => include_str!("queries/inbox_model_owned.sql"),
-                Lane::Pending => include_str!("queries/pending_model_owned.sql"),
-            };
-            let active: bool =
-                tx.prepare_cached(sql)?
-                    .exists(params![lease.id, lease.token, now])?;
+            let active = lease.has_model_reservation(tx, now)?;
             if active { Ok(()) } else { Err(Error::Fenced) }
         })
         .await
     }
 
     pub async fn renew(&self, claim: &Claim, duration: Duration) -> Result<(), Error> {
+        self.renew_until(claim, duration, None).await
+    }
+
+    pub(crate) async fn renew_until(
+        &self,
+        claim: &Claim,
+        duration: Duration,
+        by: Option<tokio::time::Instant>,
+    ) -> Result<(), Error> {
         let lease = claim.lease.clone();
-        self.write(Priority::High, move |tx, clock| {
+        let options = sqlitedb::WriteOptions {
+            priority: Priority::High,
+            deadline: by,
+        };
+        self.write_with(options, move |tx, clock| {
             let now = clock.now()?;
             let until = deadline(now, duration)?;
             let sql = match lease.lane {
@@ -568,6 +459,24 @@ impl Store {
             };
             owned(tx.execute(sql, params![lease.id, lease.token, now, until])?)?;
             owned(tx.execute(RENEW, params![lease.ordering_key, lease.token, now, until])?)
+        })
+        .await
+    }
+
+    pub(crate) async fn quarantine_conflict(
+        &self,
+        claim: Claim,
+        policy: FailurePolicy,
+    ) -> Result<(), Error> {
+        self.write_with(super::settlement(policy.timeout)?, move |tx, clock| {
+            claim.conflict(
+                tx,
+                clock,
+                Review {
+                    reason: Conflict::Payload,
+                    retention: policy.dead_retention,
+                },
+            )
         })
         .await
     }
@@ -585,6 +494,13 @@ impl Store {
         let lease = claim.lease;
         self.write_with(super::settlement(timeout)?, move |tx, clock| {
             let now = clock.now()?;
+            let reason = if matches!(reason, Failure::RetryAfter(_) | Failure::Exhausted)
+                && lease.has_model_reservation(tx, now)?
+            {
+                Failure::CallbackTimeout
+            } else {
+                reason
+            };
             let rows = match (lease.lane, reason) {
                 (lane, Failure::RetryAfter(delay)) => {
                     let sql = match lane {
@@ -598,7 +514,7 @@ impl Store {
                 }
                 (_, terminal) => {
                     let reason = match terminal {
-                        Failure::CallbackTimeout => "callback_timeout_uncertain",
+                        Failure::CallbackTimeout => MODEL_UNCERTAIN,
                         Failure::InconsistentIdentity => "inconsistent_identity",
                         Failure::Exhausted => "attempts_exhausted_uncertain",
                         Failure::RetryAfter(_) => unreachable!("retry handled separately"),
@@ -646,9 +562,9 @@ impl Claim {
     }
 
     pub(crate) const fn pending_id(&self) -> Option<i64> {
-        match self.source {
-            Source::Inbox { .. } => None,
-            Source::Pending { .. } | Source::InvalidPending => Some(self.lease.id),
+        match self.lease.lane {
+            Lane::Inbox => None,
+            Lane::Pending => Some(self.lease.id),
         }
     }
 }

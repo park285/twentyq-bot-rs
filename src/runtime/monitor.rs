@@ -113,16 +113,18 @@ impl Service {
         {
             return response(StatusCode::UNAUTHORIZED, "");
         }
-        match request.uri().path() {
-            "/diagnostics/workers" => match self.monitor.registry.response(SampleTime::now()) {
-                Ok(data) => data.map(Full::new),
-                Err(_) => response(StatusCode::INTERNAL_SERVER_ERROR, ""),
-            },
-            "/metrics" => self
-                .metrics()
-                .unwrap_or_else(|_| response(StatusCode::INTERNAL_SERVER_ERROR, "")),
-            _ => response(StatusCode::NOT_FOUND, ""),
-        }
+        self.store
+            .activity
+            .with_sample(|| match request.uri().path() {
+                "/diagnostics/workers" => match self.monitor.registry.response(SampleTime::now()) {
+                    Ok(data) => data.map(Full::new),
+                    Err(_) => response(StatusCode::INTERNAL_SERVER_ERROR, ""),
+                },
+                "/metrics" => self
+                    .metrics()
+                    .unwrap_or_else(|_| response(StatusCode::INTERNAL_SERVER_ERROR, "")),
+                _ => response(StatusCode::NOT_FOUND, ""),
+            })
     }
 
     fn metrics(&self) -> Result<Reply, std::fmt::Error> {

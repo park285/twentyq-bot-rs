@@ -2,6 +2,7 @@ mod commit;
 mod flow;
 mod plans;
 mod queue;
+mod synonyms;
 use std::sync::Arc;
 
 use bytes::Bytes;

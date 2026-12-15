@@ -32,6 +32,9 @@ struct Group {
 
 impl Group {
     fn collect(&mut self, category: Category, input: &Value, expected: &str) -> Option<()> {
+        if input.get("details").is_some() {
+            return None;
+        }
         let target = input["target"].as_str()?;
         if let Some(text) = input["question"].as_str() {
             let history = &input["history"];
@@ -189,6 +192,7 @@ mod tests {
             format!("{SAMPLES}{first}\n"),
             SAMPLES.replace("토끼", "호랑이"),
             SAMPLES.replace("organism", "object"),
+            SAMPLES.replacen('{', r#"{"details":{"note":"명사"},"#, 1),
             SAMPLES.replacen("아니오", "예", 1),
             SAMPLES.replacen("ACCEPT", "REJECT", 1),
             SAMPLES.replacen("비행기", "우유", 1),

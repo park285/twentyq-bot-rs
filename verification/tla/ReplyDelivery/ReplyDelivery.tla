@@ -2,10 +2,13 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANT Mutation
-VARIABLES phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe
-vars == <<phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe>>
+VARIABLES phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict
+delivery == <<phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay>>
+vars == <<delivery, history, nextSent, conflict>>
 
 Init ==
+    /\ history = [source |-> "fresh", eligible |-> FALSE] /\ nextSent = FALSE /\ conflict = FALSE
+    /\ notice \in BOOLEAN /\ replay = [kind |-> "none", duplicate |-> FALSE, before |-> 0, after |-> 0]
     /\ phase = "due" /\ cursor = 0 /\ generation = 0 /\ attempts = 0
     /\ uncertain = FALSE /\ valid = TRUE /\ ids = {} /\ accepted = {} /\ reissueSafe = TRUE /\ reviewSafe = TRUE
 
@@ -44,7 +47,7 @@ Mismatch ==
 
 Rejected ==
     /\ phase = "inflight"
-    /\ phase' = IF uncertain /\ Mutation # "FallbackOnUnknown" THEN "due" ELSE "fallback"
+    /\ phase' = IF uncertain /\ Mutation # "FallbackOnUnknown" THEN "due" ELSE IF notice THEN "dead" ELSE "fallback"
     /\ reviewSafe' = (phase' # "fallback" \/ ~uncertain)
     /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
 
@@ -62,12 +65,14 @@ Recover ==
 
 Accepted ==
     /\ phase = "inflight" \/ (phase = "expired" /\ Mutation = "AdvanceExpired")
-    /\ phase' = IF cursor = 1 THEN "accepted" ELSE "due"
+    /\ phase' = IF notice \/ cursor = 1 THEN "accepted" ELSE "due"
     /\ valid' = (phase = "inflight") /\ uncertain' = FALSE
-    /\ cursor' = (IF Mutation = "SkipFirstChunk" THEN cursor + 2 ELSE cursor + 1) /\ generation' = 0
+    /\ cursor' = (IF Mutation = "SkipFirstChunk" THEN cursor + 2 ELSE cursor + 1)
+    /\ generation' = IF phase' = "accepted" THEN generation ELSE 0
     /\ accepted' = accepted \cup {cursor}
     /\ ids' = ids \cup {<<cursor,generation>>}
-    /\ UNCHANGED <<attempts, reissueSafe, reviewSafe>>
+    /\ attempts' = IF phase' = "accepted" \/ Mutation = "CarryChunkAttempts" THEN attempts ELSE 0
+    /\ UNCHANGED <<reissueSafe, reviewSafe>>
 
 Horizon ==
     /\ phase = "due"
@@ -75,10 +80,62 @@ Horizon ==
     /\ reviewSafe' = (phase' # "fallback")
     /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
 
-Next == Claim \/ LoseAck \/ FailedBeforeHandoff \/ FailedAtLimit \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
+Readmit ==
+    /\ notice /\ generation > 0 /\ replay.kind = "none"
+    /\ \E k \in {"matching", "foreign", "changed", "otherPhase"} :
+        LET known == k # "foreign" \/ Mutation = "TrustForeignId"
+            equal == k # "changed" \/ Mutation = "IgnoreNoticeHash"
+            eligible == phase # "review" \/ Mutation = "ReuseReviewedNotice"
+            duplicate == known /\ equal /\ eligible /\ k # "otherPhase" /\ Mutation # "RejectReissue"
+        IN /\ generation' = IF duplicate /\ Mutation = "ResetReissuedId" THEN 0 ELSE generation
+           /\ replay' = [kind |-> IF phase = "review" THEN "review" ELSE k, duplicate |-> duplicate, before |-> generation, after |-> generation']
+    /\ UNCHANGED <<phase, cursor, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice>>
+
+Restore ==
+    /\ attempts = 0 /\ cursor = 0 /\ phase = "due" /\ history.source = "fresh"
+    /\ \E state \in {"retryable","uncertain","pending","short","unconfirmed","missingTime",
+                     "overflow","lateTime","invalidBody","limit"} :
+        LET count == CASE state = "short" -> 0
+                       [] state = "uncertain" -> 2
+                       [] OTHER -> 1
+            timed == state \notin {"missingTime","overflow","lateTime"}
+            sent == state \in {"uncertain","unconfirmed"}
+            proven == timed /\ state \notin {"pending","invalidBody","limit"}
+                      /\ count >= 1 /\ (~sent \/ count > 1)
+            eligible == (proven /\ Mutation # "RejectEvidence") \/ Mutation = "SkipEvidence"
+        IN /\ history' = [source |-> state, eligible |-> eligible]
+           /\ generation' = 1 /\ attempts' = count
+           /\ phase' = IF eligible THEN "due" ELSE "review"
+           /\ uncertain' = (sent /\ eligible)
+           /\ ids' = IF uncertain' THEN {<<0,1>>} ELSE {}
+    /\ UNCHANGED <<cursor, valid, accepted, reissueSafe, reviewSafe, notice, replay, nextSent, conflict>>
+
+Blocked == phase \in {"due","inflight","expired"}
+FollowingReply ==
+    /\ ~notice /\ ~nextSent /\ (~Blocked \/ Mutation = "OvertakeFirst")
+    /\ nextSent' = TRUE
+    /\ UNCHANGED <<delivery, history, conflict>>
+
+ConflictingFallback ==
+    /\ ~notice /\ phase = "inflight" /\ ~uncertain
+    /\ phase' = IF Mutation = "AbortFallback" THEN "inflight" ELSE "review"
+    /\ conflict' = TRUE
+    /\ UNCHANGED <<cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent>>
+
+DeliveryStep == Claim \/ LoseAck \/ FailedBeforeHandoff \/ FailedAtLimit \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
+Next == Restore \/ FollowingReply \/ ConflictingFallback
+        \/ ((Readmit \/ (DeliveryStep /\ UNCHANGED <<notice, replay>>)) /\ UNCHANGED <<history, nextSent, conflict>>)
+VerifiedHistory ==
+    /\ history.eligible = (history.source \in {"retryable","uncertain"})
+    /\ (history.source # "fresh" /\ ~history.eligible => phase = "review")
+ChunkBudget == phase = "due" /\ cursor = 1 /\ generation = 0 /\ ~uncertain => attempts = 0
+NoOvertaking == nextSent => ~Blocked
+FallbackIsolation == conflict => phase = "review"
+NoticeIdentity == replay.duplicate = (replay.kind = "matching")
+NoticeGeneration == replay.before = replay.after
 StableRetryId == uncertain => <<cursor,generation>> \in ids
 NoUnprovenReissue == reissueSafe
 NoFallbackOnUnknown == reviewSafe
 LiveCursor == valid
-ContiguousCursor == cursor = Cardinality(accepted) /\ (phase = "accepted" => accepted = {0,1})
+ContiguousCursor == cursor = Cardinality(accepted) /\ (phase = "accepted" => accepted = (IF notice THEN {0} ELSE {0,1}))
 ====

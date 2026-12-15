@@ -54,24 +54,106 @@ pub enum Question<'a> {
 }
 
 impl<'a> Question<'a> {
+    fn body(self, known: impl Fn(&str) -> bool) -> &'a str {
+        match self {
+            Self::Property(text) => text,
+            Self::Guess(guess) => guess_body(guess, known),
+        }
+    }
+
+    pub(crate) fn checked_body(
+        self,
+        known: impl Fn(&str) -> bool,
+        literal: Option<&'a str>,
+    ) -> Option<&'a str> {
+        let text = literal.unwrap_or_else(|| self.body(known));
+        text.chars().nth(250).is_none().then_some(text)
+    }
+
     pub fn parse(text: &'a str) -> Self {
+        Self::raw(text).normalized()
+    }
+
+    pub(crate) fn raw(text: &'a str) -> Self {
         let text = text.trim();
         if let ("정답", Some(guess)) = split_word(text)
             && !is_meta_question(guess)
         {
-            let trimmed = guess.trim_end_matches(|c: char| {
-                matches!(c, '?' | '？' | '!' | '！') || c.is_whitespace()
-            });
-            let answer = ["인가요", "입니까", "이에요", "예요", "이야"]
-                .into_iter()
-                .find_map(|suffix| trimmed.strip_suffix(suffix))
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or(if trimmed.is_empty() { guess } else { trimmed });
-            return Self::Guess(answer);
+            return Self::Guess(guess);
         }
         Self::Property(text)
     }
+
+    fn normalized(self) -> Self {
+        match self {
+            Self::Guess(_) => Self::Guess(self.body(|_| false)),
+            Self::Property(_) => self,
+        }
+    }
+}
+
+fn without_punctuation(raw: &str) -> &str {
+    raw.trim_end_matches(|c: char| matches!(c, '?' | '？' | '!' | '！') || c.is_whitespace())
+}
+
+pub(crate) fn separated_guess(raw: &str) -> Option<&str> {
+    let text = without_punctuation(raw);
+    for ending in ["이야", "야"] {
+        if let Some(base) = text.strip_suffix(ending) {
+            let noun = base.trim_end();
+            if !noun.is_empty()
+                && noun.len() != base.len()
+                && (ending == "이야" || ends_in_vowel(noun))
+            {
+                return Some(noun);
+            }
+        }
+    }
+    None
+}
+
+fn guess_body(raw: &str, known: impl Fn(&str) -> bool) -> &str {
+    if let Some(noun) = separated_guess(raw) {
+        return noun;
+    }
+    let text = without_punctuation(raw);
+    if text.is_empty() {
+        return raw;
+    }
+    if let Some(noun) = ["인가요", "입니까", "이에요", "예요"]
+        .into_iter()
+        .find_map(|suffix| text.strip_suffix(suffix))
+    {
+        let noun = noun.trim_end();
+        return if noun.is_empty() { text } else { noun };
+    }
+    let Some(stem) = text.strip_suffix('야') else {
+        return text;
+    };
+    if known(text) {
+        return text;
+    }
+    let short = stem.trim_end();
+    if ends_in_vowel(short) && known(short) {
+        return short;
+    }
+    if let Some(base) = stem.strip_suffix('이') {
+        let noun = base.trim_end();
+        if !noun.is_empty() && (known(noun) || text.chars().nth(250).is_some()) {
+            return noun;
+        }
+    }
+    if ends_in_vowel(short) && text.chars().nth(250).is_some() {
+        short
+    } else {
+        text
+    }
+}
+
+pub(crate) fn ends_in_vowel(text: &str) -> bool {
+    text.ends_with(|c: char| {
+        ('가'..='힣').contains(&c) && (u32::from(c) - u32::from('가')).is_multiple_of(28)
+    })
 }
 
 fn is_meta_question(guess: &str) -> bool {
@@ -114,6 +196,18 @@ pub enum Command<'a> {
 
 impl<'a> Command<'a> {
     pub fn parse(prefix: &str, message: &'a str) -> Option<Self> {
+        let mut command = Self::raw(prefix, message)?;
+        if let Self::Ask(question)
+        | Self::Chain {
+            first: question, ..
+        } = &mut command
+        {
+            *question = question.normalized();
+        }
+        Some(command)
+    }
+
+    pub(crate) fn raw(prefix: &str, message: &'a str) -> Option<Self> {
         let prefix = prefix.trim();
         if prefix.is_empty() {
             return None;
@@ -152,18 +246,18 @@ impl<'a> Command<'a> {
             return Self::Admin(admin);
         }
         if separated
-            && !matches!(word, "질문" | "ask" | "?" | "정답")
+            && word.eq_ignore_ascii_case("if")
             && !body.contains('\n')
-            && let Some(chain) = Self::chain(body, word, tail)
+            && let Some(chain) = tail.and_then(Self::conditional)
         {
             return chain;
         }
         match (word, tail) {
             ("질문" | "ask" | "?", Some(text)) if !text.contains('\n') => {
-                Self::Ask(Question::parse(text))
+                Self::Ask(Question::raw(text))
             }
             ("질문" | "ask" | "?" | "정답", None) => Self::Unknown,
-            _ if separated && !body.contains('\n') => Self::Ask(Question::parse(body)),
+            _ if separated && !body.contains('\n') => Self::Ask(Question::raw(body)),
             _ => Self::Unknown,
         }
     }
@@ -178,23 +272,19 @@ impl<'a> Command<'a> {
         }
     }
 
-    fn chain(body: &'a str, word: &str, tail: Option<&'a str>) -> Option<Self> {
-        let (condition, questions) = match tail {
-            Some(text) if word.eq_ignore_ascii_case("if") => (Condition::IfYes, text),
-            _ => (Condition::Always, body),
-        };
+    fn conditional(questions: &'a str) -> Option<Self> {
         let mut parts = questions
             .split(',')
             .map(str::trim)
             .filter(|v| !v.is_empty());
-        let first = Question::parse(parts.next()?);
+        let first = Question::raw(parts.next()?);
         let second = parts.next()?;
         let rest: Vec<_> = std::iter::once(second).chain(parts).take(5).collect();
         if rest.len() == 5 {
             return Some(Self::TooManyQuestions);
         }
         Some(Self::Chain {
-            condition,
+            condition: Condition::IfYes,
             first,
             rest,
         })
@@ -231,6 +321,10 @@ impl<'a> Command<'a> {
                 | Self::Unknown
                 | Self::TooManyQuestions
         )
+    }
+
+    pub(crate) const fn reads_round(&self) -> bool {
+        self.requires_session() || matches!(self, Self::Start(_) | Self::Admin(Admin::ForceEnd))
     }
 }
 

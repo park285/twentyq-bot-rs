@@ -10,12 +10,12 @@ use serde_json::{Value, json};
 use crate::category::Category;
 use crate::command::TopicRequest;
 use crate::game::Topic;
+use crate::model::Timeout;
 use crate::topics;
 
 mod auth;
 mod metrics;
 mod review;
-pub(crate) const REVIEW_TIMEOUT: Duration = Duration::from_secs(12);
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -143,7 +143,9 @@ fn model_name(env: &Env, field: &str) -> Result<String, Error> {
     let model = env
         .parse_or(field, DEFAULT_MODEL.to_owned())
         .map_err(|_| Error::Config)?;
-    if !valid_component(&model) || !model.starts_with("gemini-") || model == crate::decisions::MODEL
+    if !valid_component(&model)
+        || !model.starts_with("gemini-")
+        || model == crate::model::DECISION_MODEL
     {
         return Err(Error::Config);
     }
@@ -166,7 +168,7 @@ impl Vertex {
         decisions: &crate::decisions::Decisions,
     ) -> Result<Self, Error> {
         match env.get("LLM_PROVIDER").map(str::trim) {
-            Some("vertex") => return Self::from_env(env),
+            Some("vertex") => return Self::authenticated(env, decisions.timeout),
             Some("gemini") | None => (),
             _ => return Err(Error::Config),
         }
@@ -177,7 +179,7 @@ impl Vertex {
             Some("high") => "HIGH",
             _ => return Err(Error::Config),
         };
-        let timeout = crate::workers::model_timeout(env).map_err(|_| Error::Config)?;
+        let timeout = decisions.timeout.duration();
         let (client, key) = decisions.gemini_transport();
         let endpoint = format!(
             "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
@@ -201,14 +203,22 @@ impl Vertex {
     }
 
     pub fn from_env(env: &Env) -> Result<Self, Error> {
+        Self::authenticated(env, Timeout::load(env).ok_or(Error::Config)?)
+    }
+
+    fn authenticated(env: &Env, timeout: Timeout) -> Result<Self, Error> {
         let file = env
             .require("GOOGLE_APPLICATION_CREDENTIALS")
             .map_err(|_| Error::Auth)?;
         let credentials = auth::credentials(std::path::Path::new(file))?;
-        Self::new(env, credentials)
+        Self::configured(env, credentials, timeout)
     }
 
     pub fn new(env: &Env, credentials: Credentials) -> Result<Self, Error> {
+        Self::configured(env, credentials, Timeout::load(env).ok_or(Error::Config)?)
+    }
+
+    fn configured(env: &Env, credentials: Credentials, timeout: Timeout) -> Result<Self, Error> {
         let project = env
             .require("GOOGLE_CLOUD_PROJECT")
             .map_err(|_| Error::Config)?;
@@ -220,7 +230,7 @@ impl Vertex {
         {
             return Err(Error::Config);
         }
-        let timeout = crate::workers::model_timeout(env).map_err(|_| Error::Config)?;
+        let timeout = timeout.duration();
         let client = reqwest::Client::builder()
             .https_only(true)
             .retry(reqwest::retry::never())
@@ -313,15 +323,16 @@ impl Vertex {
         {
             return Err(Error::InvalidStream);
         }
-        let mut stream = stream::Stream::default();
+        let mut stream = std::mem::DropGuard::new(stream::Stream::default(), |stream| {
+            self.totals.record(stream.usage);
+        });
         while let Some(chunk) = response.chunk().await? {
             stream.feed(&chunk)?;
         }
-        self.totals.record(stream.usage);
         stream.finish()
     }
 
-    pub(crate) async fn hint_once(&self, topic: &Topic) -> Result<String, Error> {
+    async fn hint_once(&self, topic: &Topic) -> Result<String, Error> {
         let schema = json!({
             "type":"object","additionalProperties":false, "required":["hints","thought_signature"],
             "properties":{"hints":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1},
@@ -329,30 +340,29 @@ impl Vertex {
         });
         let input = json!({"target": topic.name, "category": topic.category, "details": topic.model_details(true)});
         let system = instructions(&PROMPTS.generate_hints);
-        let value = tokio::time::timeout(self.timeout, self.generate(&system, &input, &schema))
-            .await
-            .map_err(|_| Error::Timeout)??;
+        let value = self.generate(&system, &input, &schema).await?;
         hint_from(value, topic)
     }
 
-    #[cfg(test)]
-    pub(crate) async fn hint(&self, topic: &Topic) -> Result<String, Error> {
+    pub(crate) async fn hint<E: From<Error>>(
+        &self,
+        topic: &Topic,
+        before_retry: impl AsyncFnOnce() -> Result<(), E>,
+    ) -> Result<String, E> {
         let deadline = tokio::time::Instant::now() + self.timeout;
-        for attempt in 0..2 {
-            let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now())
-            else {
-                return Err(Error::Timeout);
-            };
-            match tokio::time::timeout(remaining, self.hint_once(topic))
-                .await
-                .map_err(|_| Error::Timeout)?
-            {
-                Ok(hint) => return Ok(hint),
-                Err(Error::InvalidOutput) if attempt == 0 => {}
-                Err(error) => return Err(error),
+        tokio::time::timeout_at(deadline, async {
+            let first = self.hint_once(topic).await;
+            if !matches!(first, Err(Error::InvalidOutput)) {
+                return first.map_err(E::from);
             }
-        }
-        Err(Error::InvalidOutput)
+            before_retry().await?;
+            if tokio::time::Instant::now() >= deadline {
+                return Err(Error::Timeout.into());
+            }
+            self.hint_once(topic).await.map_err(E::from)
+        })
+        .await
+        .map_err(|_| Error::Timeout)?
     }
 
     pub(crate) async fn select(

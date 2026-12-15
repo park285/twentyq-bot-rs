@@ -6,9 +6,10 @@ use sqlitedb::rusqlite::{Connection, OptionalExtension, Transaction, params};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use super::fingerprint::escaped_hash;
 use crate::category::Category;
+use crate::game::reports::CategoryTotals;
 use crate::game::round::Round;
-use crate::scope::digest;
 use crate::turn::Turn;
 
 use super::{Error, snapshot};
@@ -44,12 +45,13 @@ pub struct UserStats {
 pub(super) fn read(db: &Connection, room: &str, user: &str) -> Result<Option<UserStats>, Error> {
     let row = db
         .query_row(READ, params![room, user], |row| {
-            Ok((row.get(0)?, row.get::<_, Option<String>>(1)?))
+            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
         })
         .optional()?;
     let Some((games, raw)) = row else {
         return Ok(None);
     };
+    let games = u32::try_from(games).map_err(|_| Error::InvalidData)?;
     let categories = decode_categories(raw.as_deref())?;
     Ok(Some(UserStats { games, categories }))
 }
@@ -61,14 +63,39 @@ fn decode_categories(raw: Option<&str>) -> Result<BTreeMap<String, CategoryStats
         .map_err(|_| Error::InvalidData)
 }
 
+pub(super) fn group_categories(
+    stats: BTreeMap<String, CategoryStats>,
+) -> Result<BTreeMap<String, CategoryTotals>, Error> {
+    let mut grouped = BTreeMap::<String, CategoryTotals>::new();
+    for category in Category::ALL {
+        grouped.insert(category.key().into(), CategoryTotals::default());
+    }
+    for (key, raw) in stats {
+        let name = match key.parse::<Category>() {
+            Ok(category) => category.key().to_owned(),
+            Err(_) => key.trim().to_ascii_lowercase(),
+        };
+        if name.is_empty() {
+            continue;
+        }
+        let entry = grouped.entry(name).or_default();
+        let add = |a: u32, b: u32| a.checked_add(b).ok_or(Error::InvalidData);
+        entry.games_completed = add(entry.games_completed, raw.games_completed)?;
+        entry.surrenders = add(entry.surrenders, raw.surrenders)?;
+        entry.questions_asked = add(entry.questions_asked, raw.questions_asked)?;
+        entry.hints_used = add(entry.hints_used, raw.hints_used)?;
+    }
+    Ok(grouped)
+}
+
 pub(super) fn validate(db: &Connection) -> Result<(), Error> {
     let mut query = db.prepare(include_str!("queries/validate_statistics.sql"))?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
-        let _: u32 = row.get(0)?;
+        u32::try_from(row.get::<_, i64>(0)?).map_err(|_| Error::InvalidData)?;
         let raw: Option<String> = row.get(1)?;
         let categories = decode_categories(raw.as_deref())?;
-        super::reports::group_categories(categories)?;
+        group_categories(categories)?;
     }
     Ok(())
 }
@@ -85,16 +112,6 @@ fn hash(data: &impl Serialize) -> Result<String, Error> {
     Ok(escaped_hash(
         &serde_json::to_string(data).map_err(|_| Error::InvalidData)?,
     ))
-}
-
-pub(super) fn escaped_hash(serialized: &str) -> String {
-    let canonical = serialized
-        .replace('&', "\\u0026")
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029");
-    digest(canonical.as_bytes())
 }
 
 fn session_id(scope: &str, category: &str, message: &str) -> Result<String, Error> {
@@ -202,7 +219,7 @@ impl Player<'_> {
         if !self.sender.is_empty() {
             tx.execute(
                 NICKNAME,
-                params![game.room, self.user_id, self.sender, game.now],
+                params![game.room, self.user_id, self.sender, game.now, self.chat_id],
             )?;
         }
         tx.execute(
@@ -249,7 +266,7 @@ impl Player<'_> {
             stats.best_target = Some(self.target.to_owned());
         }
         let json = serde_json::to_string(stats).map_err(|_| Error::InvalidData)?;
-        super::reports::group_categories(categories)?;
+        group_categories(categories)?;
         tx.execute(
             STATS,
             params![

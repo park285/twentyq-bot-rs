@@ -1,6 +1,6 @@
 use base64ct::{Base64, Encoding};
 use serde::{Deserialize, Serialize};
-use sqlitedb::rusqlite::{Transaction, params};
+use sqlitedb::rusqlite::{self, Row, Transaction, params};
 use workercontract::AdmissionResult;
 
 use super::{Error, deadline};
@@ -24,6 +24,27 @@ pub(super) struct Payload {
     pub image: Option<String>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<Fallback>,
+}
+
+impl Payload {
+    pub(super) fn verified(raw: &str, room: &str, hash: &str) -> Result<Self, Error> {
+        let value: serde_json::Value = jsonv::from_str(raw).map_err(|_| Error::InvalidData)?;
+        let payload: Self =
+            serde_json::from_value(value.clone()).map_err(|_| Error::InvalidData)?;
+        let serialized = serde_json::to_string(&payload).map_err(|_| Error::InvalidData)?;
+        if payload.chat_id != room
+            || payload.chat_id.trim().is_empty()
+            || payload
+                .thread_id
+                .as_ref()
+                .is_some_and(|s| s.trim().is_empty() || s.trim() != s)
+            || !super::fingerprint::matches_hash(&serialized, hash)
+            || serde_json::to_value(&payload).map_err(|_| Error::InvalidData)? != value
+        {
+            return Err(Error::InvalidData);
+        }
+        Ok(payload)
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -60,6 +81,124 @@ pub(super) fn request_id(message_id: &str, phase: &str, ordinal: u32, chunk: u32
     id
 }
 
+pub(super) fn generation(base: &str, stored: &str) -> Option<u32> {
+    if base == stored {
+        return Some(0);
+    }
+    (1..=iris_client::REPLY_REISSUE_MAX_GENERATIONS)
+        .find(|&n| iris_client::reissued_client_request_id(base, n).is_ok_and(|id| id == stored))
+}
+
+pub(super) struct History {
+    pub request_id: String,
+    pub hash: String,
+    pub attempts: u32,
+    pub first: Option<i64>,
+    pub expires: i64,
+    created: i64,
+    updated: i64,
+    state: String,
+}
+
+impl History {
+    pub(super) fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
+        Ok(Self {
+            request_id: row.get("client_request_id")?,
+            hash: row.get("payload_hash")?,
+            attempts: row.get("attempts")?,
+            first: row.get("first_attempt_at")?,
+            expires: row.get("expires_at")?,
+            created: row.get("created_at")?,
+            updated: row.get("updated_at")?,
+            state: row.get("status")?,
+        })
+    }
+
+    pub(super) fn uncertain(&self) -> bool {
+        matches!(self.state.as_str(), "submitting" | "outcome_unknown")
+    }
+
+    fn active(&self) -> bool {
+        self.uncertain() || matches!(self.state.as_str(), "pending" | "retryable_pre_dispatch")
+    }
+
+    pub(super) fn generation(&self, base: &str) -> Option<u32> {
+        if self.active() {
+            self.attempts.checked_add(1)?;
+        }
+        if self.first.is_some_and(|time| {
+            deadline(time, iris_client::REPLY_AUTOMATIC_REPLAY_HORIZON).is_err()
+        }) || (self.uncertain() && self.first.is_none())
+        {
+            return None;
+        }
+        let n = generation(base, &self.request_id)?;
+        if n == 0 {
+            return Some(n);
+        }
+        let first = self.first?;
+        if !(self.created..=self.updated).contains(&first) || first >= self.expires {
+            return None;
+        }
+        let plausible = match self.state.as_str() {
+            "pending" => false,
+            "retryable_pre_dispatch" | "dead" => self.attempts >= n,
+            _ => self.attempts > n,
+        };
+        plausible.then_some(n)
+    }
+
+    fn check_live(&self, room: &str, body: Option<&str>, cursor: u32) -> Result<(), Error> {
+        if self.state == "manual_review" || (self.active() && cursor != 0) {
+            return Err(Error::Identity);
+        }
+        if self.active() {
+            Payload::verified(body.ok_or(Error::Identity)?, room, &self.hash)
+                .map_err(|_| Error::Identity)?;
+        }
+        Ok(())
+    }
+}
+
+impl Staged {
+    fn duplicate(&self, tx: &Transaction<'_>, id: &str) -> Result<AdmissionResult, Error> {
+        let key = params![id, self.phase, self.ordinal];
+        let (history, room, body, cursor) = tx
+            .query_row(FIND, key, |row| {
+                Ok((
+                    History::read(row)?,
+                    row.get::<_, String>("room_id")?,
+                    row.get::<_, Option<String>>("payload")?,
+                    row.get::<_, u32>("chunks_sent")?,
+                ))
+            })
+            .map_err(Error::stored)?;
+        let generation = history
+            .generation(&self.request_id)
+            .ok_or(Error::Identity)?;
+        history.check_live(&room, body.as_deref(), cursor)?;
+        let same = self.hash == history.hash
+            || super::fingerprint::matches_hash(&self.payload, &history.hash);
+        if generation != 0 && !(self.waiting() && same) {
+            return Err(Error::Identity);
+        }
+        if !same {
+            if !self.waiting() {
+                return Err(Error::CompletionConflict);
+            }
+            tx.execute(DIVERGENCE, key)?;
+        }
+        Ok(AdmissionResult::Duplicate)
+    }
+
+    fn waiting(&self) -> bool {
+        matches!(
+            self.phase.as_str(),
+            "waiting" | "queued_waiting" | "chain_waiting"
+        )
+    }
+}
+
 fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error> {
     let text_payload = |kind: &str, text: &str| Payload {
         chat_id: turn.scope.room().into(),
@@ -90,11 +229,15 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
     })
 }
 
+pub(super) fn chain_base(step: u32) -> Result<u32, Error> {
+    step.checked_mul(4).ok_or(Error::InvalidData)
+}
+
 pub(super) fn prepare(turn: &Turn, replies: &[Reply]) -> Result<Vec<Staged>, Error> {
     let (prefix, base) = match turn.lane {
         Lane::Direct => ("", 0),
         Lane::Queued => ("queued_", 0),
-        Lane::Chain { step, .. } => ("chain_", step.saturating_mul(4)),
+        Lane::Chain { step, .. } => ("chain_", chain_base(step)?),
     };
     let mut replies_sent = base;
     let mut notices_sent = base;
@@ -107,7 +250,7 @@ pub(super) fn prepare(turn: &Turn, replies: &[Reply]) -> Result<Vec<Staged>, Err
             Reply::Text(_) | Reply::Help { .. } => ("reply", &mut replies_sent),
         };
         let ordinal = *counter;
-        *counter += 1;
+        *counter = counter.checked_add(1).ok_or(Error::InvalidData)?;
         let phase = format!("{prefix}{role}");
         let request_id = request_id(&turn.message_id, &phase, ordinal, 0);
         let payload = serde_json::to_string(&payload(turn, reply, ordinal)?)
@@ -189,17 +332,7 @@ pub(super) fn insert(
         available
     ])?;
     if inserted == 0 {
-        let (request, hash): (String, String) =
-            tx.query_row(FIND, params![id, reply.phase, reply.ordinal], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?;
-        if request != reply.request_id {
-            return Err(Error::Identity);
-        }
-        if hash != reply.hash {
-            tx.execute(DIVERGENCE, params![id, reply.phase, reply.ordinal])?;
-        }
-        return Ok(AdmissionResult::Duplicate);
+        return reply.duplicate(tx, id);
     }
     Ok(AdmissionResult::Accepted)
 }

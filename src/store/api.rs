@@ -1,18 +1,19 @@
-use serde_json::{Value, json};
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
 
+pub use super::synonyms::Registration;
 use super::{Error, Store, commit};
 use crate::scope::token;
-use crate::turn::Reply;
 
-mod rows;
+pub mod rows;
 
 macro_rules! sql {
     ($name:literal) => {
         include_str!(concat!("queries/api/", $name, ".sql"))
     };
 }
+
+mod synonyms;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Page {
@@ -21,19 +22,12 @@ pub struct Page {
 }
 
 impl Page {
-    fn wrap(self, key: &str, items: Vec<Value>) -> Value {
-        let mut page = json!({"status":"ok","limit":self.limit,"offset":self.offset});
-        page[key] = Value::Array(items);
-        page
-    }
-
     const fn args(self) -> [i64; 2] {
         [self.limit, self.offset]
     }
 }
 
 pub enum Read {
-    Status(String),
     Personal { room: String, user: String },
     Summary,
     Sessions(Page),
@@ -50,14 +44,35 @@ pub enum Read {
     Refunds(Page),
 }
 
+pub enum View {
+    Personal(rows::Personal),
+    Summary(rows::Summary),
+    Sessions(Page, Vec<rows::Session>),
+    Session(rows::Session),
+    Games(Page, Vec<rows::Game>),
+    Game(rows::Game),
+    Leaderboard(Page, Vec<rows::Standing>),
+    Categories(Vec<rows::Category>),
+    Nicknames(Page, Vec<rows::Nickname>),
+    Users(Page, Vec<rows::User>, i64),
+    User(rows::User),
+    Synonyms(Page, Vec<rows::Synonym>),
+    Audits(Page, Vec<rows::Audit>),
+    Refunds(Page, Vec<rows::Refund>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Updated {
+    Cleared,
+    Deleted(usize),
+    Saved,
+}
+
 pub enum Write {
     Clear(String),
     Expired,
     Reset(String),
-    Upsert {
-        canonical: String,
-        aliases: Vec<String>,
-    },
+    Upsert(Registration),
     Delete(String),
     Audit {
         game: String,
@@ -74,148 +89,126 @@ pub enum Write {
     },
 }
 
-fn list(
+fn list<T>(
     db: &Connection,
     sql: &str,
     args: impl Params,
-    mapper: impl FnMut(&Row<'_>) -> sqlitedb::rusqlite::Result<Value>,
-) -> Result<Vec<Value>, Error> {
+    mapper: impl FnMut(&Row<'_>) -> sqlitedb::rusqlite::Result<T>,
+) -> Result<Vec<T>, Error> {
     Ok(db
         .prepare_cached(sql)?
         .query_map(args, mapper)?
         .collect::<Result<_, _>>()?)
 }
 
-fn status(db: &Connection, key: &str, now: i64) -> Result<Option<Value>, Error> {
-    let Some(round) = super::snapshot::load(db, key, "", now)? else {
-        return Ok(None);
-    };
-    let text = round
-        .status(None)
-        .into_iter()
-        .filter_map(|reply| match reply {
-            Reply::Text(line) => Some(line),
-            Reply::Notice(_) | Reply::Waiting(_) | Reply::Help { .. } => None,
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    Ok(Some(json!({"status":text})))
-}
-
 impl Page {
-    fn sessions(self, db: &Connection, now: i64) -> Result<Value, Error> {
-        let sessions = list(
-            db,
-            sql!("sessions"),
-            [now, self.limit, self.offset],
-            rows::session,
-        )?;
-        Ok(self.wrap("sessions", sessions))
-    }
-
-    fn games(self, db: &Connection, room: Option<&str>) -> Result<Value, Error> {
-        let games = match room {
+    fn games(self, db: &Connection, room: Option<&str>) -> Result<Vec<rows::Game>, Error> {
+        match room {
             Some(room) => list(
                 db,
                 sql!("room_games"),
                 params![room, self.limit, self.offset],
                 rows::game,
-            )?,
-            None => list(db, sql!("games"), self.args(), rows::game)?,
-        };
-        Ok(self.wrap("games", games))
-    }
-
-    fn leaderboard(self, db: &Connection) -> Result<Value, Error> {
-        let mut rank = self.offset;
-        let entries = list(db, sql!("leaderboard"), self.args(), |row| {
-            rank = rank.saturating_add(1);
-            rows::leaderboard(row, rank)
-        })?;
-        Ok(self.wrap("leaderboard", entries))
-    }
-
-    fn synonyms(self, db: &Connection, query: &str) -> Result<Value, Error> {
-        let query_key = crate::game::literal_key(query);
-        let query_folded = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
-            .normalize(query)
-            .to_lowercase();
-        let all = list(db, sql!("synonyms"), [], rows::synonym)?;
-        let matches = |value: &Value| {
-            if query.is_empty() {
-                return true;
-            }
-            let check = |field: &str| {
-                let text = value[field].as_str().unwrap_or_default();
-                text.contains(query)
-                    || (!query_folded.is_empty()
-                        && icu_normalizer::ComposingNormalizerBorrowed::new_nfkc()
-                            .normalize(text)
-                            .to_lowercase()
-                            .contains(&query_folded))
-                    || (!query_key.is_empty()
-                        && crate::game::literal_key(text).contains(&query_key))
-            };
-            check("alias") || check("canonical")
-        };
-        let skip = usize::try_from(self.offset).unwrap_or(0);
-        let take = usize::try_from(self.limit).unwrap_or(0);
-        let items = all
-            .into_iter()
-            .filter(matches)
-            .skip(skip)
-            .take(take)
-            .collect();
-        Ok(self.wrap("synonyms", items))
+            ),
+            None => list(db, sql!("games"), self.args(), rows::game),
+        }
     }
 }
 
 impl Read {
-    fn fetch(self, db: &Connection, now: i64) -> Result<Option<Value>, Error> {
-        let result = match self {
-            Self::Status(key) => status(db, &key, now)?,
+    fn fetch(self, db: &Connection, now: i64) -> Result<Option<View>, Error> {
+        let view = match self {
             Self::Personal { room, user } => db
                 .query_row(sql!("personal"), [room, user], rows::personal)
-                .optional()?,
-            Self::Session(scope) => db
-                .query_row(sql!("session"), params![now, scope], rows::session)
-                .optional()?,
-            Self::Game(id) => db.query_row(sql!("game"), [id], rows::game).optional()?,
-            Self::User(id) => db.query_row(sql!("user"), [id], rows::user).optional()?,
-            Self::Summary => Some(db.query_one(
+                .optional()?
+                .map(View::Personal),
+            Self::Session(id) => db
+                .query_row(sql!("session"), params![now, id], rows::session)
+                .optional()?
+                .map(View::Session),
+            Self::Game(id) => db
+                .query_row(sql!("game"), [id], rows::game)
+                .optional()?
+                .map(View::Game),
+            Self::User(id) => db
+                .query_row(sql!("user"), [id], rows::user)
+                .optional()?
+                .map(View::User),
+            Self::Summary => Some(View::Summary(db.query_one(
                 sql!("stats"),
                 [now, super::cleanup::year_ago(now)?],
                 rows::summary,
-            )?),
+            )?)),
             Self::Sessions(page) => Some(page.sessions(db, now)?),
-            Self::Games { page, room } => Some(page.games(db, room.as_deref())?),
+            Self::Games { page, room } => Some(View::Games(page, page.games(db, room.as_deref())?)),
             Self::Leaderboard(page) => Some(page.leaderboard(db)?),
-            Self::Categories => Some(
-                json!({"status":"ok","categories":list(db,sql!("categories"),[],rows::category)?}),
-            ),
-            Self::Nicknames(page) => Some(page.wrap(
-                "nicknames",
-                list(db, sql!("nicknames"), page.args(), rows::nickname)?,
-            )),
-            Self::Users(page) => {
-                let mut users =
-                    page.wrap("users", list(db, sql!("users"), page.args(), rows::user)?);
-                users["total"] = db
-                    .query_one(sql!("user_count"), [], |r| r.get::<_, i64>(0))?
-                    .into();
-                Some(users)
+            Self::Categories => Some(categories(db)?),
+            Self::Nicknames(page) => Some(page.nicknames(db)?),
+            Self::Users(page) => Some(page.users(db)?),
+            Self::Synonyms { query, page } => {
+                Some(View::Synonyms(page, page.synonyms(db, &query)?))
             }
-            Self::Synonyms { query, page } => Some(page.synonyms(db, &query)?),
-            Self::Audits(page) => Some(page.wrap(
-                "audits",
-                list(db, sql!("audits"), page.args(), rows::audit)?,
-            )),
-            Self::Refunds(page) => Some(page.wrap(
-                "refunds",
-                list(db, sql!("refunds"), page.args(), rows::refund)?,
-            )),
+            Self::Audits(page) => Some(page.audits(db)?),
+            Self::Refunds(page) => Some(page.refunds(db)?),
         };
-        Ok(result)
+        Ok(view)
+    }
+}
+
+fn categories(db: &Connection) -> Result<View, Error> {
+    Ok(View::Categories(list(
+        db,
+        sql!("categories"),
+        [],
+        rows::category,
+    )?))
+}
+
+impl Page {
+    fn sessions(self, db: &Connection, now: i64) -> Result<View, Error> {
+        Ok(View::Sessions(
+            self,
+            list(
+                db,
+                sql!("sessions"),
+                [now, self.limit, self.offset],
+                rows::session,
+            )?,
+        ))
+    }
+
+    fn users(self, db: &Connection) -> Result<View, Error> {
+        let users = list(db, sql!("users"), self.args(), rows::user)?;
+        let total = db.query_one(sql!("user_count"), [], |r| r.get(0))?;
+        Ok(View::Users(self, users, total))
+    }
+
+    fn audits(self, db: &Connection) -> Result<View, Error> {
+        Ok(View::Audits(
+            self,
+            list(db, sql!("audits"), self.args(), rows::audit)?,
+        ))
+    }
+
+    fn refunds(self, db: &Connection) -> Result<View, Error> {
+        Ok(View::Refunds(
+            self,
+            list(db, sql!("refunds"), self.args(), rows::refund)?,
+        ))
+    }
+
+    fn nicknames(self, db: &Connection) -> Result<View, Error> {
+        Ok(View::Nicknames(
+            self,
+            list(db, sql!("nicknames"), self.args(), rows::nickname)?,
+        ))
+    }
+
+    fn leaderboard(self, db: &Connection) -> Result<View, Error> {
+        Ok(View::Leaderboard(
+            self,
+            list(db, sql!("leaderboard"), self.args(), rows::standing)?,
+        ))
     }
 }
 
@@ -227,69 +220,23 @@ fn clear(tx: &Transaction<'_>, key: &str, now: i64) -> Result<(), Error> {
     commit::clear(tx, key)
 }
 
-fn put_synonyms(
-    tx: &Transaction<'_>,
-    canonical: &str,
-    aliases: &[String],
-    now: i64,
-) -> Result<(), Error> {
-    let existing: Vec<(String, String)> = tx
-        .prepare_cached(sql!("all_synonyms"))?
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .collect::<Result<_, _>>()?;
-    let canonical = canonical.trim();
-    let canonical_key = crate::game::literal_key(canonical);
-    if existing
-        .iter()
-        .any(|(alias, _)| crate::game::literal_key(alias) == canonical_key)
-    {
-        return Err(Error::InvalidData);
-    }
-    let stored_canonical = existing
-        .iter()
-        .find(|(_, name)| crate::game::literal_key(name) == canonical_key)
-        .map_or(canonical, |(_, name)| name.as_str());
-    let mut stmt = tx.prepare_cached(sql!("put_synonym"))?;
-    for alias in aliases {
-        let alias = alias.trim();
-        let alias_key = crate::game::literal_key(alias);
-        let conflicts = existing.iter().any(|(stored_alias, stored_canonical)| {
-            crate::game::literal_key(stored_canonical) == alias_key
-                || (crate::game::literal_key(stored_alias) == alias_key && stored_alias != alias)
-        });
-        if conflicts {
-            return Err(Error::InvalidData);
-        }
-        stmt.execute(params![alias, stored_canonical, now])?;
-    }
-    Ok(())
-}
-
-fn remove_synonym(tx: &Transaction<'_>, alias: &str) -> Result<usize, Error> {
-    Ok(tx.execute(sql!("remove_synonym"), [alias])?)
-}
-
 impl Write {
-    fn execute(self, tx: &Transaction<'_>, now: i64) -> Result<Value, Error> {
-        let mut result = json!({"status":"ok"});
-        match self {
+    fn execute(self, tx: &Transaction<'_>, now: i64) -> Result<Updated, Error> {
+        let result = match self {
             Self::Clear(key) => {
                 clear(tx, &key, now)?;
-                result["deleted"] = true.into();
+                Updated::Cleared
             }
-            Self::Expired => {
-                result["deleted"] = tx
-                    .execute(
-                        include_str!("queries/expire/game_runtime_sessions.sql"),
-                        [now, 500],
-                    )?
-                    .into();
+            Self::Expired => Updated::Deleted(tx.execute(
+                include_str!("queries/expire/game_runtime_sessions.sql"),
+                [now, 500],
+            )?),
+            Self::Reset(id) => Updated::Deleted(tx.execute(sql!("reset_user"), [id])?),
+            Self::Delete(alias) => Updated::Deleted(tx.execute(sql!("remove_synonym"), [alias])?),
+            Self::Upsert(batch) => {
+                batch.put(tx, now)?;
+                Updated::Saved
             }
-            Self::Reset(id) => result["deleted"] = tx.execute(sql!("reset_user"), [id])?.into(),
-            Self::Delete(alias) => {
-                result["deleted"] = remove_synonym(tx, &alias)?.into();
-            }
-            Self::Upsert { canonical, aliases } => put_synonyms(tx, &canonical, &aliases, now)?,
             Self::Audit {
                 game,
                 question,
@@ -301,6 +248,7 @@ impl Write {
                     sql!("audit"),
                     params![game, question, verdict, reason, admin, now],
                 )?;
+                Updated::Saved
             }
             Self::Refund {
                 game,
@@ -309,14 +257,15 @@ impl Write {
                 admin,
             } => {
                 tx.execute(sql!("refund"), params![game, user, admin, reason, now])?;
+                Updated::Saved
             }
-        }
+        };
         Ok(result)
     }
 }
 
 impl Store {
-    pub(crate) async fn view(&self, query: Read) -> Result<Option<Value>, Error> {
+    pub(crate) async fn view(&self, query: Read) -> Result<Option<View>, Error> {
         let clock = self.clock.clone();
         self.db
             .read(move |db| {
@@ -328,7 +277,10 @@ impl Store {
             .await
     }
 
-    pub(crate) async fn update(&self, action: Write) -> Result<Value, Error> {
+    pub(crate) async fn update(&self, action: Write) -> Result<Updated, Error> {
+        if matches!(&action, Write::Upsert(_)) {
+            self.index_synonyms().await?;
+        }
         self.write(Priority::Normal, move |tx, clock| {
             action.execute(tx, clock.now()?)
         })

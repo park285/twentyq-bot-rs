@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use super::Fault;
-use crate::store::api::Write;
+use crate::store::api::{Registration, Write};
 
 #[derive(Deserialize)]
 struct Synonyms {
@@ -57,23 +57,23 @@ fn required(text: &str, max: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= max
 }
 
+const fn invalid_field() -> Fault {
+    Fault::new(
+        StatusCode::BAD_REQUEST,
+        "VALIDATION_ERROR",
+        "invalid field value",
+    )
+}
+
 const fn check(valid: bool) -> Result<(), Fault> {
-    if valid {
-        Ok(())
-    } else {
-        Err(Fault::new(
-            StatusCode::BAD_REQUEST,
-            "VALIDATION_ERROR",
-            "invalid field value",
-        ))
-    }
+    if valid { Ok(()) } else { Err(invalid_field()) }
 }
 
 pub(super) fn synonym(text: &str) -> Result<String, Fault> {
     check(!text.chars().any(char::is_control))?;
     let normalized = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(text.trim());
     check(required(&normalized, 128) && !crate::game::literal_key(&normalized).is_empty())?;
-    Ok(normalized.into_owned())
+    Ok(normalized.trim().to_owned())
 }
 
 pub(super) fn legacy_synonym(text: &str) -> Result<String, Fault> {
@@ -94,13 +94,9 @@ pub(super) async fn synonyms<B: Body<Data = Bytes>>(body: B) -> Result<Write, Fa
         .iter()
         .map(|s| synonym(s))
         .collect::<Result<Vec<_>, _>>()?;
-    let canonical_key = crate::game::literal_key(&canonical);
-    let mut seen = std::collections::HashSet::with_capacity(aliases.len());
-    for alias in &aliases {
-        let key = crate::game::literal_key(alias);
-        check(key != canonical_key && seen.insert(key))?;
-    }
-    Ok(Write::Upsert { canonical, aliases })
+    Registration::new(canonical, aliases)
+        .map(Write::Upsert)
+        .ok_or_else(invalid_field)
 }
 
 pub(super) async fn audit<B: Body<Data = Bytes>>(game: &str, body: B) -> Result<Write, Fault> {

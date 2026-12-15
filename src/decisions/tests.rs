@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 use super::*;
 use crate::category::Category;
+use crate::game::judgment::ReviewVotes;
 
 fn topic() -> Topic {
     Topic {
@@ -1174,4 +1177,109 @@ fn every_review_vote_combination_resolves_with_only_unanimous_accept_winning() {
     assert_eq!(tally_combinations(&unknown), (1, 12, 5));
     let opposed = guess_review(&guess("other", "REJECT", "other"), thresholds());
     assert_eq!(tally_combinations(&opposed), (0, 13, 5));
+}
+
+#[test]
+fn adjacent_probability_sum_includes_the_decimal_threshold_only_at_the_boundary() {
+    let batch = Batch::property(&topic(), "질문", &[]).unwrap();
+    let threshold = Thresholds::new(0.8, 0.9, 0.9, 0.75).unwrap();
+    for (support, expected) in [
+        (0.2, Assessment::Judged(Scale::UsuallyYes)),
+        (0.199_999_999_999, Assessment::Abstained),
+    ] {
+        let mut data = property("usually_yes", 0.7);
+        let probabilities =
+            json!({"usually_yes":0.7,"yes":support,"usually_no":0.05,"no":0.03,"other":0.02});
+        data["answers"]["answer"] = choice_value("usually_yes", 0.7, &probabilities);
+        let validated =
+            response::validate(&batch.questions, &serde_json::to_vec(&data).unwrap()).unwrap();
+        assert_eq!(validated.answer(threshold).unwrap().result, expected);
+    }
+}
+
+#[test]
+fn grouped_and_isolated_history_use_the_same_trimmed_question() {
+    let grouped = calibration::Corpus::parse(
+        r#"{"category":"object","target":"의자","questions":[["  앉나요? ","예"],["바퀴가 있나요?","아니오"]]}"#,
+    ).unwrap();
+    let isolated = calibration::Corpus::parse(
+        r#"{"category":"object","target":"의자","history":[["앉나요?","예"]],"questions":[["바퀴가 있나요?","아니오"]]}"#,
+    ).unwrap();
+    let follow_up = grouped
+        .requests()
+        .find(|(id, batch)| batch_input(id, batch).get("history").is_some())
+        .unwrap();
+    assert_eq!(isolated.requests().next().unwrap().0, follow_up.0);
+    let blank = r#"{"category":"object","target":"의자","history":[["  ","예"]],"questions":[["바퀴가 있나요?","아니오"]]}"#;
+    assert!(matches!(
+        calibration::Corpus::parse(blank),
+        Err(Error::InvalidInput)
+    ));
+}
+
+#[test]
+fn an_exact_binary_sum_below_threshold_needs_review() {
+    let batch = Batch::property(&topic(), "질문", &[]).unwrap();
+    let threshold = Thresholds::new(0.8, 0.75_f64.next_up(), 0.9, 0.75).unwrap();
+    let mut data = property("usually_no", 0.5);
+    let probabilities =
+        json!({"usually_no":0.5,"no":0.25,"usually_yes":0.125,"yes":0.0625,"other":0.0625});
+    data["answers"]["answer"] = choice_value("usually_no", 0.5, &probabilities);
+    let validated =
+        response::validate(&batch.questions, &serde_json::to_vec(&data).unwrap()).unwrap();
+    assert_eq!(
+        validated.answer(threshold).unwrap().result,
+        Assessment::Abstained
+    );
+}
+
+#[test]
+fn calibration_can_reproduce_only_explicit_model_visible_topic_details() {
+    let text = r#"{"category":"organism","target":"고양이","details":{"aliases":["집고양이"]},"guess":"반려묘","expected":"ACCEPT"}"#;
+    let corpus = calibration::Corpus::parse(text).unwrap();
+    let (_, request) = corpus.requests().next().unwrap();
+    let live = Batch::guess(&topic(), "반려묘").unwrap();
+    assert_eq!(*request, serde_json::to_value(live).unwrap());
+    for invalid in ["sender", "source", "avoid_hints", "note"] {
+        assert!(matches!(
+            calibration::Corpus::parse(&text.replace("aliases", invalid)),
+            Err(Error::InvalidInput)
+        ));
+    }
+    let empty = calibration::Corpus::parse(&text.replace(r#""aliases":["집고양이"]"#, "")).unwrap();
+    let absent =
+        calibration::Corpus::parse(&text.replace(r#""details":{"aliases":["집고양이"]},"#, ""))
+            .unwrap();
+    assert!(empty.requests().eq(absent.requests()));
+    assert_ne!(
+        empty.requests().next().unwrap().0,
+        corpus.requests().next().unwrap().0
+    );
+}
+
+#[test]
+fn history_budget_keeps_the_longest_suffix_with_json_escapes() {
+    let old = "따옴표\"와 줄바꿈\n".repeat(2_100);
+    let recent = "마지막 질문";
+    let mut history = vec![
+        Exchange {
+            question: &old,
+            answer: Scale::UsuallyYes
+        };
+        39
+    ];
+    history.push(Exchange {
+        question: recent,
+        answer: Scale::No,
+    });
+    let batch = Batch::property(&topic(), "현재", &history).unwrap();
+    let mut input: Value = serde_json::from_str(&batch.input).unwrap();
+    let kept = input["history"].as_array_mut().unwrap();
+    assert_eq!(kept.last().unwrap()["question"], recent);
+    assert!((1..40).contains(&kept.len()));
+    kept.insert(0, json!({"question":old,"answer":Scale::UsuallyYes}));
+    assert!(serde_json::to_vec(&batch).unwrap().len() <= MAX_REQUEST);
+    let mut extra = serde_json::to_value(batch).unwrap();
+    extra["input"] = Value::String(input.to_string());
+    assert!(serde_json::to_vec(&extra).unwrap().len() > MAX_REQUEST);
 }

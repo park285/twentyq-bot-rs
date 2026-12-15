@@ -1,10 +1,11 @@
 use super::{Action, Bot, Error};
 use crate::command::{Condition, Question};
-use crate::decisions::{Outcome as Screened, Resolved};
+use crate::decisions::Outcome as Screened;
+use crate::game::judgment::Resolved;
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
 use crate::game::{Outcome, Verdict};
 use crate::messages::{fixed, render};
-use crate::turn::{Lane, Plan, Reply, Turn};
+use crate::turn::{FollowUp, Lane, Plan, Questions, Reply, Turn};
 
 pub(super) struct Prompt<'a> {
     question: Question<'a>,
@@ -17,6 +18,20 @@ struct Chain<'a> {
 }
 
 impl<'a> Prompt<'a> {
+    fn classify(
+        &self,
+        round: &Round,
+        known: impl Fn(&str) -> bool + Copy,
+    ) -> Option<(&'a str, Next<'a>)> {
+        let first = round.classify(self.question, known)?;
+        if let Some(chain) = &self.chain {
+            for text in chain.rest {
+                round.checked_body(Question::raw(text), known)?;
+            }
+        }
+        Some(first)
+    }
+
     pub(super) const fn single(question: Question<'a>) -> Self {
         Self {
             question,
@@ -85,32 +100,41 @@ impl Bot {
         prompt: Prompt<'_>,
     ) -> Result<Plan, Error> {
         let Action { claim, turn } = action;
-        let Prompt { question, chain } = prompt;
-        let (Question::Guess(input) | Question::Property(input)) = question;
-        let rest = chain.as_ref().map_or(&[][..], |chain| chain.rest);
-        if input.chars().nth(250).is_some() || rest.iter().any(|q| q.chars().nth(250).is_some()) {
+        let Some((body, next)) =
+            prompt.classify(round, |word| self.catalog.canonical_name(word).is_some())
+        else {
             return Ok(Plan::reply(fixed("error.question_length")));
-        }
-        if matches!(question, Question::Property(_)) && round.questions.len() >= 40 {
+        };
+        let Prompt { question, chain } = prompt;
+        let rest = chain.as_ref().map_or(&[][..], |chain| chain.rest);
+        if matches!(question, Question::Property(_))
+            && round.questions.len() >= crate::game::round::MAX_QUESTIONS
+        {
             return Ok(Plan::reply(fixed("error.round_limit")));
         }
-        if crate::guard::blocks(input) || rest.iter().any(|q| crate::guard::blocks(q)) {
+        if crate::guard::blocks(body) || rest.iter().any(|q| crate::guard::blocks(q)) {
             return Ok(Plan::reply(fixed("error.ai_safety_block")));
         }
-        let (mut plan, outcome) = match round.classify(question) {
+        let (mut plan, outcome) = match next {
             Next::Duplicate => {
                 return Ok(Plan::reply(fixed(
                     "error.invalid_question.duplicate_question",
                 )));
             }
-            Next::RateLimited(seconds) => return Ok(rate_limited(seconds)),
-            Next::Exact(text) => guess(turn, round, text, Guess::Exact),
-            Next::Verify(text) => {
-                let result = self.verify_guess(claim, round, text).await?;
+            Next::RateLimited(seconds) => {
+                let mut plan = rate_limited(seconds);
+                if chain.is_some() {
+                    plan.replies.extend(round.status(None));
+                }
+                return Ok(plan);
+            }
+            Next::Exact => guess(turn, round, body, Guess::Exact),
+            Next::Verify => {
+                let result = self.verify_guess(claim, round, body).await?;
                 let Resolved::Judged(decision) = result else {
                     return Ok(decline(&result));
                 };
-                guess(turn, round, text, decision)
+                guess(turn, round, body, decision)
             }
             Next::Answer(text) => {
                 let result = self.resolve_property(claim, round, text).await?;
@@ -126,20 +150,18 @@ impl Bot {
 }
 
 fn finish(plan: &mut Plan, turn: &Turn, outcome: Outcome, chain: Option<Chain<'_>>) {
-    if !plan.change.completed() {
-        if let Some(chain) = chain {
-            chain.apply(plan, turn, outcome);
-        } else if let Lane::Chain {
-            more: true,
-            condition,
-            ..
-        } = turn.lane
-        {
-            if outcome.continues(condition) {
-                plan.continue_chain = true;
-            } else {
-                append_skipped(plan, &turn.chain_rest);
-            }
+    if plan.mutation.change.completed() {
+        return;
+    }
+    if let Some(chain) = chain {
+        chain.apply(plan, turn, outcome);
+    } else if let Lane::Chain { condition, .. } = turn.lane
+        && !turn.chain_rest.is_empty()
+    {
+        if outcome.continues(condition) {
+            plan.follow_up = FollowUp::Continue;
+        } else {
+            append_skipped(plan, &turn.chain_rest);
         }
     }
 }
@@ -217,6 +239,9 @@ impl Chain<'_> {
             append_skipped(plan, rest);
             return;
         }
+        let Some((first, tail)) = rest.split_first() else {
+            return;
+        };
         let details = rest
             .iter()
             .enumerate()
@@ -232,8 +257,11 @@ impl Chain<'_> {
             "lock.message_queued",
             &[("user", turn.display_name()), ("queueDetails", &details)],
         );
-        plan.remaining = rest.iter().map(|s| (*s).to_owned()).collect();
-        plan.chain_condition = condition;
+        plan.follow_up = FollowUp::Enqueue(Questions {
+            first: (*first).to_owned(),
+            rest: tail.iter().map(|s| (*s).to_owned()).collect(),
+            condition,
+        });
         plan.replies.push(Reply::Notice(notice));
     }
 }

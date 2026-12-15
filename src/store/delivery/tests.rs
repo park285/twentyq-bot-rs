@@ -43,6 +43,13 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
     (temp, Publisher::new(store, policy()).unwrap())
 }
 
+async fn claim_ready(publisher: &Publisher) -> Attempt {
+    let Some(Selected::Ready(attempt)) = publisher.claim(None).await.unwrap() else {
+        panic!()
+    };
+    *attempt
+}
+
 fn advance(publisher: &Publisher, millis: i64) {
     publisher
         .store
@@ -250,6 +257,50 @@ async fn only_confirmed_pre_handoff_conflicts_allow_a_new_generation() {
 }
 
 #[tokio::test]
+async fn a_conflicting_fallback_quarantines_the_image_and_does_not_interrupt_delivery() {
+    for id in ["twentyq:v1:other:fallback:0", "twentyq:v1:msg:fallback:0"] {
+        let (_temp, publisher) = setup_reply(vec![help(), Reply::Text("정상".into())]).await;
+        publisher.store.write(Priority::Normal, move |tx,_| {
+            tx.execute("INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,
+                client_request_id,payload_hash,status,available_at,created_at,updated_at,expires_at)
+                VALUES ('twentyq','msg','fallback',0,'',?1,printf('%064x',1),'accepted',1,1,1,9999999999999)", [id])?;
+            Ok(())
+        }).await.unwrap();
+        let delivery = publisher
+            .deliver_using(async |_| image_outcome(false))
+            .await
+            .unwrap();
+        assert_eq!(delivery, Delivery::ManualReview);
+        assert_eq!(
+            publisher
+                .deliver_using(async |_| Ok(receipt("text")))
+                .await
+                .unwrap(),
+            Delivery::Accepted
+        );
+        publisher
+            .store
+            .db
+            .read(move |db| -> Result<(), Error> {
+                let intact: bool = db.query_one(
+                    "SELECT
+                EXISTS (SELECT 1 FROM iris_reply_outbox WHERE phase='reply' AND ordinal=0
+                  AND status='manual_review' AND terminal_reason='fallback_conflict'
+                  AND claim_token IS NULL AND payload IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE phase='fallback'
+                  AND status='accepted' AND payload_divergence_seen=0 AND client_request_id=?1)",
+                    [id],
+                    |r| r.get(0),
+                )?;
+                assert!(intact);
+                Ok(())
+            })
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
 async fn stale_settlement_rolls_back_both_cursor_and_fallback() {
     for accepted in [true, false] {
         let (_temp, publisher) = setup_reply(vec![help()]).await;
@@ -446,11 +497,27 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
         })
         .await
         .unwrap();
-    let lost = publisher.claim(None).await.unwrap().unwrap();
-    assert_eq!(lost.first, None);
+    assert!(matches!(
+        publisher.claim(None).await.unwrap(),
+        Some(Selected::Reviewed)
+    ));
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<(), Error> {
+            assert!(db.query_one(
+                "SELECT status='manual_review' AND first_attempt_at IS NULL
+            AND attempts=0 AND terminal_reason='missing_attempt_time' FROM iris_reply_outbox",
+                [],
+                |r| r.get::<_, bool>(0)
+            )?);
+            Ok(())
+        })
+        .await
+        .unwrap();
     advance(&publisher, 60_000);
     let result = publisher.deliver_using(async |_| panic!()).await.unwrap();
-    assert_eq!(result, Delivery::ManualReview);
+    assert_eq!(result, Delivery::Idle);
 }
 
 #[tokio::test]
@@ -626,7 +693,7 @@ async fn cancellation_at_ack_does_not_lease_an_unsent_reply() {
         .await
         .unwrap();
     assert!(!sent);
-    let next = publisher.claim(None).await.unwrap().unwrap();
+    let next = claim_ready(&publisher).await;
     assert_eq!(next.ordinal, 1);
     assert_eq!(next.number, 1);
     assert!(!next.uncertain);
@@ -663,7 +730,7 @@ async fn failure_to_claim_the_next_reply_keeps_the_previous_receipt() {
         })
         .await
         .unwrap();
-    let next = publisher.claim(None).await.unwrap().unwrap();
+    let next = claim_ready(&publisher).await;
     assert_eq!(next.ordinal, 1);
     assert_eq!(next.number, 1);
     assert!(!next.uncertain);
@@ -731,7 +798,187 @@ async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
     };
     let (result, ()) = tokio::join!(blocker, test);
     result.unwrap();
-    let first = publisher.claim(None).await.unwrap().unwrap();
+    let first = claim_ready(&publisher).await;
     assert_eq!(first.number, 1);
     assert!(!first.uncertain);
+}
+
+impl Publisher {
+    pub(crate) async fn review_waiting(store: &Arc<Store>) {
+        let publisher = Self::new(Arc::clone(store), policy()).unwrap();
+        assert_eq!(
+            publisher.deliver_using(async |_| panic!()).await.unwrap(),
+            Delivery::ManualReview
+        );
+    }
+
+    pub(crate) async fn reissue_waiting(store: &Arc<Store>, accepted: bool) {
+        let publisher = Self::new(Arc::clone(store), policy()).unwrap();
+        let first = publisher
+            .deliver_using(async |request| {
+                assert_eq!(
+                    request.meta.client_request_id.as_deref(),
+                    Some("twentyq:v1:resume:waiting:0")
+                );
+                Err(failure(409, sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_FAILED))
+            })
+            .await
+            .unwrap();
+        assert_eq!(first, Delivery::Retry);
+        if accepted {
+            let result = publisher
+                .deliver_using(async |request| {
+                    assert_eq!(
+                        request.meta.client_request_id.as_deref(),
+                        Some("twentyq:v1:resume:waiting:0:r1")
+                    );
+                    let mut ack = receipt("text");
+                    ack.room = request.room;
+                    Ok(ack)
+                })
+                .await
+                .unwrap();
+            assert_eq!(result, Delivery::Accepted);
+        }
+    }
+}
+
+#[test]
+fn generation_validation_includes_only_the_bounded_sdk_sequence() {
+    for base in [
+        BASE.to_owned(),
+        "a".repeat(157),
+        outbox::request_id(&"a".repeat(200), "reply", 0, 0),
+    ] {
+        assert_eq!(outbox::generation(&base, &base), Some(0));
+        for n in 1..=sdk::REPLY_REISSUE_MAX_GENERATIONS {
+            let issued = sdk::reissued_client_request_id(&base, n).unwrap();
+            assert_eq!(outbox::generation(&base, &issued), Some(n));
+        }
+        assert_eq!(outbox::generation(&base, &format!("{base}:r0")), None);
+        assert_eq!(outbox::generation(&base, "unrelated:r1"), None);
+    }
+}
+
+#[tokio::test]
+async fn a_valid_id_without_room_for_a_suffix_cannot_start_a_new_generation() {
+    for length in 158..=160 {
+        let (_temp, publisher) = setup_reply(vec![Reply::Text("결과".into())]).await;
+        let message = "m".repeat(length - BASE.len() + "msg".len());
+        let base = outbox::request_id(&message, "reply", 0, 0);
+        assert_eq!(base.len(), length);
+        assert_eq!(outbox::generation(&base, &base), Some(0));
+        assert_eq!(outbox::generation(&base, &format!("{base}:r1")), None);
+        let original = base.clone();
+        publisher
+            .store
+            .write(Priority::Normal, move |tx, _| {
+                tx.execute(
+                    "UPDATE iris_reply_outbox SET message_id=?1, client_request_id=?2",
+                    [&message, &original],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let result = publisher
+            .deliver_using(async |request| {
+                assert_eq!(
+                    request.meta.client_request_id.as_deref(),
+                    Some(base.as_str())
+                );
+                Err(failure(409, sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_FAILED))
+            })
+            .await
+            .unwrap();
+        assert_eq!(result, Delivery::Dead);
+        assert_eq!(inspect(&publisher).await.1, base);
+        assert_eq!(
+            publisher.deliver_using(async |_| panic!()).await.unwrap(),
+            Delivery::Idle
+        );
+    }
+}
+
+#[tokio::test]
+async fn invalid_reissue_history_or_out_of_range_delivery_fields_never_reach_dispatch() {
+    for update in [
+        "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1' WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r2',attempts=1,first_attempt_at=created_at WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1',attempts=1,first_attempt_at=created_at,status='outcome_unknown' WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1',attempts=1,first_attempt_at=created_at WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET first_attempt_at=9223372036854775807 WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET attempts=9223372036854775807 WHERE ordinal=0",
+        "UPDATE iris_reply_outbox SET ordinal=4294967296 WHERE ordinal=0",
+        "INSERT INTO game_reply_chunk_cursor SELECT id,4294967296,created_at FROM iris_reply_outbox WHERE ordinal=0",
+    ] {
+        let (_temp, publisher) =
+            setup_reply(vec![Reply::Text("문제".into()), Reply::Text("정상".into())]).await;
+        publisher.store.test_execute(update).await;
+        assert!(
+            matches!(publisher.store.check().await, Err(Error::InvalidData)),
+            "{update}"
+        );
+        let send = async |message: Request| {
+            assert_eq!(message.wire(), ReplyPayload::text("정상", &[]), "{update}");
+            Ok(receipt("text"))
+        };
+        let first = publisher.deliver_using(send).await.unwrap();
+        let second = publisher.deliver_using(send).await.unwrap();
+        assert!(
+            matches!(
+                (first, second),
+                (Delivery::ManualReview, Delivery::Accepted)
+                    | (Delivery::Accepted, Delivery::ManualReview)
+            ),
+            "{update}"
+        );
+        assert_eq!(
+            publisher.deliver_using(async |_| panic!()).await.unwrap(),
+            Delivery::Idle
+        );
+    }
+}
+
+#[tokio::test]
+async fn conditional_replies_cannot_overtake_the_initial_answer_during_backoff() {
+    for initial in ["reply", "queued_reply"] {
+        let (_temp, publisher) =
+            setup_reply(vec![Reply::Text("먼저".into()), Reply::Text("다음".into())]).await;
+        publisher.store.write(Priority::Normal, move |tx,_| {
+            tx.execute("UPDATE iris_reply_outbox SET phase=?1,client_request_id='twentyq:v1:msg:'||?1||':0' WHERE ordinal=0",[initial])?;
+            tx.execute("UPDATE iris_reply_outbox SET ordinal=0,phase='chain_reply',client_request_id='twentyq:v1:msg:chain_reply:0' WHERE ordinal=1",[])?;
+            Ok(())
+        }).await.unwrap();
+        assert_eq!(
+            publisher
+                .deliver_using(async |_| Err(failure(429, "")))
+                .await
+                .unwrap(),
+            Delivery::Retry
+        );
+        publisher.store.sample(Duration::from_secs(2)).await;
+        assert_eq!(publisher.store.activity.outbox.depth(), Some(0));
+        assert_eq!(
+            publisher.deliver_using(async |_| panic!()).await.unwrap(),
+            Delivery::Idle
+        );
+        advance(&publisher, 30_000);
+        accept_phase(&publisher, initial).await;
+        accept_phase(&publisher, "chain_reply").await;
+    }
+}
+
+async fn accept_phase(publisher: &Publisher, phase: &str) {
+    let result = publisher
+        .deliver_using(async |msg| {
+            assert_eq!(
+                msg.meta.client_request_id.unwrap(),
+                format!("twentyq:v1:msg:{phase}:0")
+            );
+            Ok(receipt("text"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(result, Delivery::Accepted);
 }

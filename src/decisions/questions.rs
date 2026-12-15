@@ -89,35 +89,6 @@ impl<'a> Context<'a> {
     }
 }
 
-impl Topic {
-    pub(crate) fn model_details(&self, hint: bool) -> BTreeMap<&'static str, &serde_json::Value> {
-        [
-            "summary",
-            "scope",
-            "answer_scope",
-            "attributes",
-            "aliases",
-            "avoid_hints",
-            "note",
-        ]
-        .into_iter()
-        .filter_map(|key| {
-            if !hint && key == "avoid_hints" {
-                return None;
-            }
-            let value = self.details.get(key)?;
-            let allowed = match key {
-                "aliases" | "attributes" | "avoid_hints" => value
-                    .as_array()
-                    .is_some_and(|items| items.iter().all(serde_json::Value::is_string)),
-                _ => value.is_string(),
-            };
-            allowed.then_some((key, value))
-        })
-        .collect()
-    }
-}
-
 impl Batch {
     pub fn property(
         topic: &Topic,
@@ -132,29 +103,49 @@ impl Batch {
             #[serde(skip_serializing_if = "slice_is_empty")]
             history: &'a [Exchange<'a>],
         }
-        let recent: Vec<_> = history[history.len().saturating_sub(40)..]
+        let recent: Vec<_> = history[history
+            .len()
+            .saturating_sub(crate::game::round::MAX_QUESTIONS)..]
             .iter()
             .copied()
             .filter(|x| !x.question.trim().is_empty() && !crate::guard::blocks(x.question))
             .collect();
         let question = nonempty(question)?;
-        let mut history = recent.as_slice();
-        loop {
+        let encode = |skip: usize| {
             let input = Input {
                 context: Context::new(topic),
                 question,
-                history,
+                history: &recent[skip..],
             };
             let batch = Self::encode(&input, property_questions())?;
-            if serde_json::to_vec(&batch)
+            let size = serde_json::to_vec(&batch)
                 .map_err(|_| Error::InvalidInput)?
-                .len()
-                <= super::MAX_REQUEST
-            {
-                return Ok(batch);
-            }
-            history = history.get(1..).ok_or(Error::InvalidInput)?;
+                .len();
+            Ok((size <= super::MAX_REQUEST).then_some(batch))
+        };
+        Self::fit_history(recent.len(), encode)
+    }
+
+    fn fit_history(
+        length: usize,
+        encode: impl Fn(usize) -> Result<Option<Self>, Error>,
+    ) -> Result<Self, Error> {
+        if let Some(all) = encode(0)? {
+            return Ok(all);
         }
+        let mut too_large = 0;
+        let mut fits = length;
+        let mut best = encode(fits)?.ok_or(Error::InvalidInput)?;
+        while too_large + 1 < fits {
+            let skip = usize::midpoint(too_large, fits);
+            if let Some(batch) = encode(skip)? {
+                fits = skip;
+                best = batch;
+            } else {
+                too_large = skip;
+            }
+        }
+        Ok(best)
     }
 
     pub fn guess(topic: &Topic, guess: &str) -> Result<Self, Error> {

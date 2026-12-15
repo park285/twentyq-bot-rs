@@ -1,5 +1,5 @@
 use crate::command::{Command, Condition, Participation, Question};
-use crate::game::round::Change;
+use crate::game::round::{Change, Round};
 use crate::scope::Scope;
 
 pub struct Turn {
@@ -15,8 +15,8 @@ pub struct Turn {
 impl Turn {
     pub(crate) fn command(&self, prefix: &str) -> Option<Command<'_>> {
         match self.lane {
-            Lane::Chain { .. } => Some(Command::Ask(Question::parse(&self.content))),
-            Lane::Direct | Lane::Queued => Command::parse(prefix, &self.content),
+            Lane::Chain { .. } => Some(Command::Ask(Question::raw(&self.content))),
+            Lane::Direct | Lane::Queued => Command::raw(prefix, &self.content),
         }
     }
 
@@ -39,11 +39,7 @@ impl Turn {
 pub enum Lane {
     Direct,
     Queued,
-    Chain {
-        more: bool,
-        condition: Condition,
-        step: u32,
-    },
+    Chain { condition: Condition, step: u32 },
 }
 
 pub enum Reply {
@@ -53,13 +49,46 @@ pub enum Reply {
     Help { image: &'static [u8], text: String },
 }
 
-pub struct Plan {
+pub enum Session {
+    Independent,
+    Absent,
+    Active(Box<Round>),
+}
+
+impl Session {
+    pub(crate) fn observed(round: Option<Round>) -> Self {
+        round.map_or(Self::Absent, |game| Self::Active(Box::new(game)))
+    }
+
+    pub(crate) fn round(&self) -> Option<&Round> {
+        match self {
+            Self::Active(round) => Some(round),
+            Self::Independent | Self::Absent => None,
+        }
+    }
+}
+
+pub struct Mutation {
     pub change: Change,
     pub participation: Participation,
+}
+
+pub struct Questions {
+    pub first: String,
+    pub rest: Vec<String>,
+    pub condition: Condition,
+}
+
+pub enum FollowUp<T> {
+    Finish,
+    Enqueue(T),
+    Continue,
+}
+
+pub struct Plan {
+    pub mutation: Mutation,
     pub replies: Vec<Reply>,
-    pub remaining: Vec<String>,
-    pub chain_condition: Condition,
-    pub continue_chain: bool,
+    pub follow_up: FollowUp<Questions>,
 }
 
 impl Plan {
@@ -69,12 +98,12 @@ impl Plan {
 
     pub(crate) const fn new(change: Change, replies: Vec<Reply>) -> Self {
         Self {
-            change,
-            participation: Participation::None,
+            mutation: Mutation {
+                change,
+                participation: Participation::None,
+            },
             replies,
-            remaining: Vec::new(),
-            chain_condition: Condition::Always,
-            continue_chain: false,
+            follow_up: FollowUp::Finish,
         }
     }
 }

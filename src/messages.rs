@@ -4,9 +4,11 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::game::round::{QuestionRecord, Round};
+use crate::game::round::{MAX_WRONG_SHOWN, QuestionRecord, Round, WrongGuesses};
 use crate::scope::digest;
 use crate::turn::Reply;
+
+pub mod reports;
 
 static MESSAGES: LazyLock<Value> = LazyLock::new(|| {
     yaml_serde::from_str(include_str!("../assets/game-messages.yml"))
@@ -97,12 +99,13 @@ fn question(index: usize, item: &QuestionRecord) -> String {
     )
 }
 
-const MAX_WRONG_SHOWN: usize = 10;
 const MAX_WRONG_CHARS: usize = 30;
 
-fn format_wrong_guesses(wrong: &[String]) -> String {
-    let start = wrong.len().saturating_sub(MAX_WRONG_SHOWN);
-    let mut rendered = wrong[start..]
+fn format_wrong_guesses(wrong: &WrongGuesses) -> String {
+    let start = wrong.recent.len().saturating_sub(MAX_WRONG_SHOWN);
+    let shown = &wrong.recent[start..];
+    let hidden = wrong.total.saturating_sub(shown.len());
+    let mut rendered = shown
         .iter()
         .map(|item| {
             let mut chars = item.chars();
@@ -115,15 +118,15 @@ fn format_wrong_guesses(wrong: &[String]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ");
-    if start > 0 {
-        write!(rendered, " 외 {start}개").expect("String writes are infallible");
+    if hidden > 0 {
+        write!(rendered, " 외 {hidden}개").expect("String writes are infallible");
     }
     rendered
 }
 
 impl Round {
     fn wrong_line(&self) -> Option<String> {
-        (!self.wrong.is_empty()).then(|| {
+        (!self.wrong.recent.is_empty()).then(|| {
             render(
                 "status.wrong_guesses",
                 &[("guesses", &format_wrong_guesses(&self.wrong))],
@@ -151,6 +154,17 @@ impl Round {
     }
 
     pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Vec<Reply> {
+        self.status_parts(pending)
+            .into_iter()
+            .map(Reply::Text)
+            .collect()
+    }
+
+    pub(crate) fn status_text(&self) -> String {
+        self.status_parts(None).join("\n")
+    }
+
+    fn status_parts(&self, pending: Option<&QuestionRecord>) -> Vec<String> {
         let remaining = if self.hints.is_empty() { "1" } else { "0" };
         let mut lines = vec![render(
             "status.header_with_category",
@@ -166,13 +180,13 @@ impl Round {
                 .enumerate()
                 .map(|(index, item)| question(index, item)),
         );
-        let mut replies = vec![Reply::Text(lines.join("\n"))];
+        let mut replies = vec![lines.join("\n")];
         if let Some(hint) = self.hints.last() {
             let count = self.questions.len() + usize::from(pending.is_some()) - hint.after;
             if (pending.is_none() || (count > 0 && count.is_multiple_of(5)))
                 && let Some(text) = self.hint_lines()
             {
-                replies.push(Reply::Text(text));
+                replies.push(text);
             }
         }
         replies
@@ -208,7 +222,7 @@ impl Round {
     }
 
     pub(crate) fn success(&self) -> String {
-        let wrong = if self.wrong.is_empty() {
+        let wrong = if self.wrong.recent.is_empty() {
             String::new()
         } else {
             render(
@@ -321,7 +335,10 @@ mod tests {
         let guesses: Vec<String> = (0..50)
             .map(|i| format!("{i:02}{}", "가".repeat(248)))
             .collect();
-        let rendered = format_wrong_guesses(&guesses);
+        let rendered = format_wrong_guesses(&WrongGuesses {
+            total: guesses.len(),
+            recent: guesses,
+        });
         assert!(rendered.ends_with(" 외 40개"));
         assert!(rendered.contains("49"));
         assert!(!rendered.contains("00가"));
@@ -349,7 +366,7 @@ mod tests {
                     after: 0,
                 },
             ],
-            wrong: Vec::new(),
+            wrong: WrongGuesses::default(),
             players: std::collections::BTreeMap::new(),
             ballot: None,
             guess_wait: 0,

@@ -13,6 +13,8 @@ pub use cleanup::Cleanup;
 mod commit;
 pub(crate) use commit::{CommitOutcome, GameCommit, GameWriter};
 mod delivery;
+mod due;
+mod fingerprint;
 pub(crate) use delivery::Sweep;
 pub use delivery::{Delivery, DeliveryPolicy, Publisher};
 mod inbox;
@@ -22,6 +24,7 @@ mod queue;
 mod reports;
 mod snapshot;
 mod statistics;
+mod synonyms;
 pub(crate) const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
 pub use inbox::Inbox;
 pub(crate) use message::Incoming;
@@ -57,6 +60,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration::from_static(
         "0007_queue_counts.sql",
         include_str!("store/migrations/0007_queue_counts.sql"),
+    ),
+    Migration::from_static(
+        "0008_synonym_keys.sql",
+        include_str!("store/migrations/0008_synonym_keys.sql"),
     ),
 ];
 
@@ -103,6 +110,15 @@ pub enum Error {
 }
 
 impl Error {
+    fn stored(source: rusqlite::Error) -> Self {
+        match source {
+            rusqlite::Error::Utf8Error(..)
+            | rusqlite::Error::IntegralValueOutOfRange(..)
+            | rusqlite::Error::FromSqlConversionFailure(..) => Self::InvalidData,
+            other => Self::Sql(other),
+        }
+    }
+
     fn is_row_constraint(&self) -> bool {
         use rusqlite::ffi;
         matches!(self, Self::Sql(error) if error.sqlite_error().is_some_and(|e| matches!(
@@ -314,6 +330,7 @@ impl Store {
         let result = async {
             store.origin().await?;
             store.db.migrate(MIGRATIONS).await?;
+            store.index_synonyms().await?;
             Ok(())
         }
         .await;
@@ -466,7 +483,7 @@ fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error>
     check_connection(&conn, now)
 }
 
-fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
+fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
     use sha2::{Digest, Sha256};
 
     let exists: bool = tx.query_one(
@@ -488,7 +505,8 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    if applied.len() != MIGRATIONS.len() {
+    let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
+    if applied.len() != if indexed { MIGRATIONS.len() } else { 7 } {
         return Err(Error::InvalidData);
     }
     for ((version, name, sum), (expected, migration)) in
@@ -501,7 +519,7 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
             return Err(Error::InvalidData);
         }
     }
-    Ok(())
+    Ok(indexed)
 }
 
 fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
@@ -513,18 +531,25 @@ fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
 }
 
 fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+    if tx.query_one(
+        include_str!("store/queries/check_attempts.sql"),
+        [i64::from(u32::MAX)],
+        |row| row.get::<_, bool>(0),
+    )? {
+        return Err(Error::InvalidData);
+    }
     let mut sessions = tx.prepare(include_str!("store/queries/check_sessions.sql"))?;
     let mut rows = sessions.query([now])?;
     while let Some(row) = rows.next()? {
         let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
-        snapshot::load(tx, scope, "", now)?.ok_or(Error::InvalidData)?;
+        snapshot::state(tx, scope, "", now)?.ok_or(Error::InvalidData)?;
     }
     let mut pending = tx.prepare(include_str!("store/queries/check_pending.sql"))?;
     let mut rows = pending.query([])?;
     while let Some(row) = rows.next()? {
         let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
         let payload = row.get_ref(2)?.as_str().map_err(|_| Error::InvalidData)?;
-        queue::Pending::decode(scope, row.get(1)?, payload)?;
+        queue::Pending::decode(scope, row.get(1).map_err(Error::stored)?, payload)?;
     }
     Ok(())
 }
@@ -532,7 +557,7 @@ fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
 fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
     let tx = db.unchecked_transaction()?;
     let origin = read_origin(&tx)?;
-    verify_migrations(&tx)?;
+    let indexed = verify_migrations(&tx)?;
     if !quick_check_ok(&tx)?
         || tx.prepare("PRAGMA foreign_key_check")?.exists([])?
         || !tx.query_one(
@@ -545,6 +570,7 @@ fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
     }
     statistics::validate(&tx)?;
     delivery::validate_pending(&tx, now)?;
+    synonyms::validate(&tx, indexed)?;
     validate_games(&tx, now)?;
     tx.commit()?;
     Ok(origin)

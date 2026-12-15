@@ -226,7 +226,7 @@ async fn close_consumes_the_guess_limit_but_invalid_and_restricted_decisions_do_
         .unwrap()
         .unwrap();
     assert_eq!(round.guess_wait, 0);
-    assert_eq!(round.wrong, Vec::<String>::new());
+    assert_eq!(round.wrong.recent, Vec::<String>::new());
     let (game, listener) = bot(&store, &[]).await;
     admit(&store, "near", "/스자 정답 매우가까운후보", "a").await;
     evaluate(&game, listener, &guess("REJECT", "ACCEPT", "CLOSE"), false).await;
@@ -236,7 +236,7 @@ async fn close_consumes_the_guess_limit_but_invalid_and_restricted_decisions_do_
         .unwrap()
         .unwrap();
     assert_eq!(round.guess_wait, 30);
-    assert_eq!(round.wrong, ["매우가까운후보"]);
+    assert_eq!(round.wrong.recent, ["매우가까운후보"]);
     let correct = format!("/스자 정답 {}", round.topic.name);
     local(&store, &game, ("limited", &correct), "a").await;
     assert!(reply(&store, "limited", "reply").await.contains("30초"));
@@ -350,7 +350,7 @@ async fn provider_errors_settle_once_without_recording_a_turn_or_charging_a_gues
             .await
             .unwrap()
             .unwrap();
-        assert!(round.wrong.is_empty() && round.questions.is_empty());
+        assert!(round.wrong.recent.is_empty() && round.questions.is_empty());
         assert_eq!(round.players.len(), 1);
     }
 }
@@ -489,7 +489,7 @@ async fn check_imported_round(store: &Store) {
     assert_eq!(previous.guess_wait, 23);
     assert_eq!(previous.ballot.unwrap().approvals, ["u1"]);
     assert_eq!(previous.hints[0].text, "야행성입니다");
-    assert_eq!(previous.wrong, ["개"]);
+    assert_eq!(previous.wrong.recent, ["개"]);
 }
 
 async fn finish_imported_game(store: &Arc<Store>, game: &Bot) {
@@ -590,7 +590,7 @@ async fn a_cooling_guess_ends_the_chain_without_blocking_the_next_turn() {
     admit(
         &store,
         "chain",
-        "/스자 생물인가요, 정답 고양이, 강에 사나요",
+        "/스자 if 생물인가요, 정답 고양이, 강에 사나요",
         "a",
     )
     .await;
@@ -615,6 +615,7 @@ async fn a_cooling_guess_ends_the_chain_without_blocking_the_next_turn() {
             .await
             .contains("생물인가요")
     );
+    assert_first_guess_limited(&store, &game).await;
     assert_eq!(
         game.pending_once(SCOPE, budget()).await.unwrap(),
         Progress::Idle
@@ -635,9 +636,9 @@ async fn priority_clear_ends_a_pending_chain_and_limits_reject_before_dispatch()
     )
     .await;
     assert!(reply(&store, "long", "reply").await.contains("250자"));
-    local(&store, &game, ("limit", "/스자 가,나,다,라,마,바"), "a").await;
+    local(&store, &game, ("limit", "/스자 if 가,나,다,라,마,바"), "a").await;
     assert!(reply(&store, "limit", "reply").await.contains("5개"));
-    admit(&store, "chain", "/스자 나무인가요, 물에 사나요", "a").await;
+    admit(&store, "chain", "/스자 if 나무인가요, 물에 사나요", "a").await;
     evaluate(&game, listener, &property("yes", 0.96), false).await;
     local(&store, &game, ("clear", "/스자 관리자 전체삭제"), "admin").await;
     assert_eq!(
@@ -1050,7 +1051,7 @@ async fn split_and_conflicting_guess_reviews_downgrade_to_close_without_winning(
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(round.wrong, ["근접후보1", "근접후보2"]);
+    assert_eq!(round.wrong.recent, ["근접후보1", "근접후보2"]);
 }
 
 #[tokio::test]
@@ -1248,7 +1249,7 @@ async fn verify_unchanged_round(store: &Store) {
         .unwrap()
         .unwrap();
     assert_eq!(round.guess_wait, 0);
-    assert_eq!(round.wrong, Vec::<String>::new());
+    assert_eq!(round.wrong.recent, Vec::<String>::new());
     assert!(round.questions.is_empty());
 }
 
@@ -1430,7 +1431,7 @@ async fn conditional_chain_stops_when_a_followup_step_answers_no() {
 }
 
 #[tokio::test]
-async fn chain_preserves_intermediate_close_verdicts_and_force_end_clears_pending() {
+async fn legacy_chain_preserves_intermediate_close_verdicts_and_force_end_clears_pending() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (first, listener) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
@@ -1438,11 +1439,16 @@ async fn chain_preserves_intermediate_close_verdicts_and_force_end_clears_pendin
     admit(
         &store,
         "seq",
-        "/스자 생물인가요, 정답 가까운후보, 날 수 있나요",
+        "/스자 if 생물인가요, 정답 가까운후보, 날 수 있나요",
         "a",
     )
     .await;
     evaluate(&first, listener, &property("yes", 0.95), false).await;
+    store
+        .test_execute(
+            "UPDATE game_pending_messages SET payload=json_remove(payload,'$.chainCondition')",
+        )
+        .await;
     let (second, listener) = bot(&store, &[]).await;
     evaluate(&second, listener, &guess("REJECT", "CLOSE", "CLOSE"), true).await;
     assert!(
@@ -1450,6 +1456,7 @@ async fn chain_preserves_intermediate_close_verdicts_and_force_end_clears_pendin
             .await
             .contains("가까")
     );
+    assert_eq!(store.due_scopes("", 10).await.unwrap(), [SCOPE]);
     local(&store, &first, ("force", "/스자 관리자 강제종료"), "admin").await;
     assert_eq!(
         first.pending_once(SCOPE, budget()).await.unwrap(),
@@ -1562,5 +1569,206 @@ async fn legacy_three_player_ballot_with_two_approvals_loads_and_finishes_cleanl
             .await
             .unwrap()
             .is_none()
+    );
+}
+
+mod recovery;
+mod reports;
+
+#[tokio::test]
+async fn commas_in_an_ordinary_question_survive_processing_without_a_pending_job() {
+    let (_temp, store) = setup().await;
+    let (game, listener) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let text = "동물인가요, 물에 사나요";
+    admit(&store, "single", &format!("/스자 {text}"), "a").await;
+    evaluate(&game, listener, &property("yes", 0.95), false).await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 1);
+    assert_eq!(round.questions[0].question, text);
+    assert!(!round.questions[0].chain);
+    assert_eq!(
+        game.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
+    );
+}
+
+#[tokio::test]
+async fn direct_and_conditional_guesses_use_one_body_for_scoring_and_the_provider() {
+    let (_temp, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, listener) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let rejected = guess("REJECT", "REJECT", "REJECT");
+    admit(&store, "one", "/스자 정답 수박", "a").await;
+    let input = evaluate(&game, listener, &rejected, false).await;
+    assert_eq!(input["guess"], "수박");
+    store.advance_replay_clock();
+    let (game, listener) = bot(&store, &[]).await;
+    admit(
+        &store,
+        "two",
+        &format!("/스자 if 생물인가요, 정답 수박{}이야?", " ".repeat(500)),
+        "a",
+    )
+    .await;
+    evaluate(&game, listener, &property("yes", 0.95), false).await;
+    let (game, listener) = bot(&store, &[]).await;
+    let input = evaluate(&game, listener, &rejected, true).await;
+    assert_eq!(input["guess"], "수박");
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.wrong.total, 1);
+    assert_eq!(round.wrong.recent, ["수박"]);
+}
+
+async fn assert_first_guess_limited(store: &Arc<Store>, game: &Bot) {
+    local(
+        store,
+        game,
+        ("first-limited", "/스자 if 정답 고양이, 강에 사나요"),
+        "a",
+    )
+    .await;
+    assert!(
+        reply(store, "first-limited", "reply")
+            .await
+            .contains("15초")
+    );
+    assert!(
+        reply_at(store, "first-limited", "reply", 1)
+            .await
+            .contains("생물인가요")
+    );
+}
+
+#[tokio::test]
+async fn informal_guesses_do_not_cut_names_in_the_model_reply_or_wrong_history() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    store
+        .test_execute(
+            "UPDATE game_runtime_sessions SET secret=json_set(secret,'$.target','확인대상')",
+        )
+        .await;
+    let mut wrong = std::collections::BTreeSet::new();
+    for (n, (phrase, noun)) in [
+        ("정답 고양이야?", "고양이"),
+        ("if 정답 파파야, 빨간가요", "파파야"),
+        ("정답 마야", "마야"),
+        ("if 정답 수박이야?, 큰가요", "수박"),
+        ("정답 고양이인가요?", "고양이"),
+        ("정답 종 이야?", "종"),
+        ("IF 정답 종 이야?, 큰가요", "종"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        store.advance_replay_clock();
+        let (game, listener) = bot(&store, &[]).await;
+        let id = format!("guess-{n}");
+        admit(&store, &id, &format!("/스자 {phrase}"), "a").await;
+        let input = evaluate(&game, listener, &guess("REJECT", "REJECT", "REJECT"), false).await;
+        assert_eq!(input["guess"], noun);
+        assert!(reply(&store, &id, "reply").await.contains(noun));
+        let round = store
+            .round(SCOPE.into(), "a".into())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(round.wrong.recent.last().unwrap(), noun);
+        wrong.insert(noun);
+        assert_eq!(round.wrong.total, wrong.len());
+        assert_eq!(
+            game.pending_once(SCOPE, budget()).await.unwrap(),
+            Progress::Idle
+        );
+    }
+}
+
+#[tokio::test]
+async fn length_validation_uses_the_same_catalog_resolution_as_judgment() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let long = format!("정답 고{}양이야?", " ".repeat(250));
+    for (id, text) in [
+        ("direct", format!("/스자 {long}")),
+        ("first", format!("/스자 if {long}, 동물인가요")),
+        ("next", format!("/스자 if 동물인가요, {long}")),
+    ] {
+        local(&store, &game, (id, &text), "a").await;
+        assert!(reply(&store, id, "reply").await.contains("250자"), "{id}");
+    }
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(round.questions.is_empty());
+    assert_eq!(round.wrong.total, 0);
+    assert_eq!(
+        game.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
+    );
+}
+
+#[tokio::test]
+async fn a_registered_alias_with_punctuation_wins_without_an_external_decision() {
+    use crate::store::api::{Registration, Write};
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let registration = Registration::new(round.topic.name, vec!["Meow!".into()]).unwrap();
+    store.update(Write::Upsert(registration)).await.unwrap();
+    for (id, end) in [("long-punctuation", "!"), ("long-question", "！?")] {
+        let long = format!("/스자 정답 Meow{}{end}", " ".repeat(246));
+        local(&store, &game, (id, &long), "b").await;
+        assert!(reply(&store, id, "reply").await.contains("250자"));
+    }
+    local(&store, &game, ("punctuation", "/스자 정답 ＭＥＯＷ！"), "b").await;
+    assert!(
+        store
+            .round(SCOPE.into(), "a".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    store.check().await.unwrap();
+}
+
+#[tokio::test]
+async fn explicitly_separated_endings_are_not_absorbed_into_a_longer_catalog_name() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 사물"), "a").await;
+    store
+        .test_execute("UPDATE game_runtime_sessions SET secret=json_set(secret,'$.target','종')")
+        .await;
+    let text = format!("/스자 if 정답 종{}이야?, 큰가요", " ".repeat(249));
+    local(&store, &game, ("bell", &text), "b").await;
+    assert!(
+        store
+            .round(SCOPE.into(), "b".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        game.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
     );
 }

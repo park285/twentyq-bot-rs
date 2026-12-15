@@ -1,8 +1,8 @@
 # 대기열 선두와 연속 질문
 
-동기화 커밋: 2c3a709a04b8950802ebb0b538f7dc79d2eaeda4 (r0.1.4 병합 전 구현)
+동기화 커밋: fc6b82bb77c45f21a97ab4b477a0845834e5f183
 
-같은 게임의 선두 한 행, 후속 한 행, 두 질문과 최대 다섯 번의 토큰 발급을 모델링한다. SQLite만 지원하므로 게임 임대 없이 행 토큰만 쓰는 구 서버 경로를 제외했다. 같은 상한에서 고유 상태는 403개에서 240개로 줄었다. `scope_acquire.sql`의 토큰과 미만료 시각을 확인하고 마지막 정산과 같은 트랜잭션에서 `scope_release.sql`을 실행한다.
+같은 게임의 선두 한 행, 후속 한 행, 두 질문과 최대 다섯 번의 토큰 발급을 모델링한다. SQLite만 지원하므로 게임 임대 없이 행 토큰만 쓰는 구 서버 경로를 제외했다. 수신 작업자의 선점과 방 식별자를 읽지 못하는 경우까지 고유 상태 842개를 검사합니다. `scope_acquire.sql`의 토큰과 미만료 시각을 확인하고 마지막 정산과 같은 트랜잭션에서 `scope_release.sql`을 실행한다.
 
 | 불변식 | 구현과 반례 |
 |---|---|
@@ -18,6 +18,20 @@
 
 `make formal`은 정상 설정과 각 반례의 종료 코드 12, `seal.sha256`을 확인한다. 이 모델은 임대 만료 순서를 다루며 타이머 정확도, 무한 재시도, 서비스 처리량은 검증하지 않는다.
 
-수신 작업을 여러 건 가져올 때도 `inbox_claim.sql`은 앞선 요청과 범위별 임대를 다시 확인한다. `src/store/tests/queue.rs`에서 같은 스레드의 다음 요청이 첫 번째 요청보다 앞서지 않는지 검사한다. 묶음 저장에서 한 게임을 취소하면 그 게임의 대기열 변경도 함께 되돌린다.
+## 수신과 대기 작업의 동시 점유 방지
 
-`20d866a` 이후 변경분에서 네 모델과 26개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 동기화 커밋은 모델과 대조한 구현을 가리킨다.
+`src/store/queue/claim.rs`는 `inbox_heads.sql`로 범위별 선두 ID를 한 번 선택하고 `inbox_claim.sql`로 각 ID를 갱신합니다. 같은 쓰기 트랜잭션에서 행마다 새 토큰으로 범위 임대를 확보합니다. `src/store/tests/queue.rs`와 `src/store/tests/plans.rs`는 같은 스레드의 순서, 취소, 가용 시각과 인덱스를 검사합니다.
+
+`InboxLease`는 수신 작업자가 같은 범위를 점유하거나 해제하는 전이입니다. `src/store/due.rs`는 한 읽기 트랜잭션에서 활성 임대와 대기열 선두를 읽습니다. 대기열 깊이와 처리 대상 조회에 같은 조건을 적용합니다. `OfferBusyScope`는 점유 중인 방을 노출해 `ReadyExcludesOwnedScope`를 위반합니다. 조회 후 임대가 달라져도 실제 점유는 `pending_claim.sql`과 `scope_acquire.sql`에서 다시 확인합니다. `IgnoreScopeOwner`는 이 검사를 생략해 `ExclusiveScopeOwner`를 위반합니다.
+
+정상 설정과 반례 11개를 대조합니다. 범위 하나에 대한 점유를 검사하며 페이지 경계, 해시 계산, 방 간 처리 지연은 실제 SQLite 시험에서 확인합니다.
+
+임대 갱신을 두 번 시도해도 경합이 계속되면 기존 만료 시각을 유지하고 경합 횟수를 기록합니다. 모델에서 이 경우는 임대를 연장하지 않은 상태에 해당합니다. 실제 타이머와 경합 지표는 `src/store/tests/flow/recovery.rs`의 `renewal_contention_is_counted_without_reissuing_a_paid_question`에서 검사합니다.
+
+## 방 식별자 읽기 실패
+
+`CorruptScope`는 방 식별자를 디코딩하지 못한 경우입니다. `ScopeReadable`은 손상된 선두를 작업자에게 넘기는 `OfferInvalid`를 검출합니다. `IsolateScope`는 처리 가능한 선두를 검토로 분리합니다. 유효한 임대 중에 처리하는 `QuarantineLive`는 `TokenFencedWrites`를 위반합니다.
+
+`src/store/due.rs`의 조회와 상태 집계는 이 행을 건너뜁니다. 작업자는 `pending_invalid_scope.sql`에서 원래 식별자 바이트, 행 번호, 선두 순서와 임대를 다시 확인합니다. 실제 UTF-8 오류, 인접 방의 처리, 격리 기한과 호출 표식 보존은 `src/store/tests/queue.rs`의 SQLite 시험에서 확인합니다.
+
+기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.

@@ -1,7 +1,9 @@
 use std::fmt::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-use crate::decisions::{GuessEvidence, PropertyEvidence, Resolved, ReviewVotes, ReviewedGuess};
+use crate::game::judgment::{
+    GuessEvidence, PropertyEvidence, Resolved, ReviewVotes, ReviewedGuess,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -148,14 +150,8 @@ fn guess_result(
         Status::Blocked => Resolution::Blocked,
         Status::Research => Resolution::Research,
         Status::Play => {
-            let result = primary.adjudicate(votes);
-            let value = ReviewedGuess {
-                primary,
-                votes,
-                result,
-                model: model.to_owned(),
-            };
-            if primary.candidate() == Some(result) {
+            let value = ReviewedGuess::new(primary, votes, model);
+            if value.confirmed() {
                 Resolution::Confirmed(value)
             } else {
                 Resolution::Decided(value)
@@ -190,7 +186,7 @@ impl Vertex {
         };
         request["generationConfig"]["maxOutputTokens"] = json!(max_tokens);
         self.reviews.started.fetch_add(1, Relaxed);
-        let timeout = self.timeout.min(super::REVIEW_TIMEOUT);
+        let timeout = self.timeout.min(crate::model::REVIEW_TIMEOUT);
         let output = self.output(system, request, timeout).await?;
         if !output.is_object() {
             return Err(Error::InvalidOutput);

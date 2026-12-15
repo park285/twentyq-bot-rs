@@ -1,8 +1,8 @@
 # Iris 응답과 분할 전송
 
-동기화 커밋: 27e58c296a9b727730dcba524b5993b65be74bde (r0.1.3 병합 전 구현)
+동기화 커밋: fc6b82bb77c45f21a97ab4b477a0845834e5f183
 
-두 조각, 최대 다섯 번의 점유, 원본 ID와 재발급 두 세대 안에서 고유 상태 474개를 탐색한다. `make formal`은 정상 설정과 고의로 규칙을 바꾼 여덟 설정을 실행한다.
+두 조각을 보내는 기존 경로와 한 조각짜리 대기 안내를 함께 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 5,394개와 반례 18개를 대조합니다.
 
 - `StableRetryId`와 `NoUnprovenReissue`는 결과를 모르는 요청을 같은 ID로 재시도하도록 제한한다. `NewIdOnTimeout`과 `ChangeIdOnRecovery`가 이 조건을 위반한다. `FailedBeforeHandoff`는 Iris가 전송 전 실패를 명시한 경우다.
 - `NoFallbackOnUnknown`은 결과를 모르는 이미지 전송 뒤 HTTP 거절을 받아도 대체 텍스트를 보내지 않음을 확인한다. `FallbackOnUnknown`이 중복 답장을 만든다.
@@ -18,4 +18,26 @@
 
 같은 답장의 다음 조각을 가져오는 트랜잭션은 `Accepted` 다음에 `Claim`을 실행한 경우에 대응한다. 다음 전송은 트랜잭션이 끝난 뒤 시작한다. `src/store/delivery/tests.rs`에서 다음 작업의 점유가 실패해도 직전 승인과 커서가 남는지 확인한다. 취소 중인 쓰기 대기, 지연 정보가 없는 429와 분할 전송 한도는 SQLite 테스트에서 별도로 다룬다.
 
-`20d866a` 이후 변경분에서 네 모델과 25개 반례를 대조했다. `make formal`은 설정 파일 집합과 봉인 목록을 대조하고 반례마다 TLC 종료 코드 12와 지정한 불변식의 위반을 모두 요구한다. 동기화 커밋은 모델과 대조한 구현을 가리킨다.
+## 재발급된 대기 안내 복구
+
+`notice`는 한 조각짜리 대기 안내를 뜻합니다. 마지막 조각이 접수되면 `reply_settle.sql`은 실제 전송한 ID를 유지합니다. `Readmit`은 기존 ID가 재발급된 경우에 한해 재등록 한 번을 검사합니다. 같은 안내, 다른 본문, 관련 없는 ID, 다른 단계의 답장을 구분합니다. `src/store/outbox.rs`와 `src/store/delivery/outcome.rs`가 같은 SDK 세대 계산을 사용하고, `src/store/fingerprint.rs`가 이전 Go 형식의 해시도 비교합니다.
+
+`TrustForeignId`, `IgnoreNoticeHash`, `RejectReissue`는 각각 다른 ID 허용, 해시 불일치 허용, 정상 재발급 거부로 `NoticeIdentity`를 위반합니다. `ResetReissuedId`는 재등록 때 세대를 초기화해 `NoticeGeneration`을 위반합니다. 이 모델에서 재등록은 상태·커서·전송 횟수를 바꾸지 않습니다.
+
+실제 해시 바이트, ID 길이와 원본 ID의 본문 불일치 표시는 모델 밖입니다. `src/store/tests/flow/recovery.rs`에서 전송 전 실패가 확정된 뒤의 재발급과 접수, 이전 형식의 해시와 잘못된 ID를 검사합니다. `src/store/delivery/tests.rs`에서 SDK가 재발급 ID를 만들 수 없는 길이의 요청과 최대 세대를 확인합니다.
+
+## 이력 검사와 발송 순서
+
+`Restore`는 전송 전 실패가 확인된 이력과 결과가 미확정인 이력을 각각 복원합니다. 재발급 1세대의 미확정 이력은 최소 두 번의 시도가 있어야 합니다. `src/store/outbox.rs`의 `History`는 시도 횟수와 최초 시도 시각을 검사합니다. 미정산 본문은 발송 경로와 복구 경로 모두 `Payload::verified`로 확인합니다.
+
+| 불변식 | 검출하는 변경 |
+|---|---|
+| `VerifiedHistory` | `SkipEvidence`는 증거가 부족한 재발급을 허용합니다. `RejectEvidence`는 유효한 복구도 전부 막습니다. |
+| `NoticeIdentity` | `ReuseReviewedNotice`는 검토 중인 안내를 정상 재등록으로 처리합니다. |
+| `ChunkBudget` | `CarryChunkAttempts`는 앞 조각의 시도 횟수를 다음 조각에 넘깁니다. |
+| `NoOvertaking` | `OvertakeFirst`는 첫 답장이 발송 대기 중이거나 미확정인데 후속 답장을 보냅니다. |
+| `FallbackIsolation` | `AbortFallback`은 대체 문구가 기존 기록과 충돌해도 원본을 검토로 전환하지 않습니다. |
+
+복구 거부를 모델링할 때 결과 미확정 여부를 계산하는 논리식을 괄호로 묶어 거부 상태도 도달 가능하게 했습니다. 이 조건이 빠지면 `RejectEvidence`를 검출하지 못합니다. `src/store/tests/flow/recovery.rs`는 재발급된 실제 행의 필드를 하나씩 바꿔 수신과 발송 작업자의 처리 순서를 모두 검사합니다. 재발급 세대 상한, 밀리초 단위의 시각과 실제 해시 변환은 Rust 시험에서 확인합니다.
+
+기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.

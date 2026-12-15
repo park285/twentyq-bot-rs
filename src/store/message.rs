@@ -24,7 +24,6 @@ impl Claim {
             Some((first, rest)) if item.is_chain_batch => (
                 first.clone(),
                 Lane::Chain {
-                    more: !rest.is_empty(),
                     condition: item.chain_condition,
                     step: item.chain_step,
                 },
@@ -79,7 +78,7 @@ impl Claim {
                 }
             }
             Source::Pending { scope_id, item } => Self::pending_turn(scope_id, item)?,
-            Source::InvalidPending => return Err(Error::InvalidData),
+            Source::InvalidRow => return Err(Error::InvalidData),
         };
         if turn.lane == Lane::Queued
             && matches!(
