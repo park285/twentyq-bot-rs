@@ -13,6 +13,7 @@ use crate::decisions::tests::{local_client, property, serve as decide};
 mod api;
 mod replay;
 mod review_e2e;
+mod shutdown;
 mod tls;
 
 const PROFILE: &str = concat!(

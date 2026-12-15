@@ -255,10 +255,26 @@ impl Service {
                 Instant::now() + Duration::from_secs(15)
             })
             .await;
-        if done == iris_h3::Drained::Complete {
-            Ok(())
-        } else {
-            Err(Error::Drain)
+        finish_h3(done, std::io::stderr())
+    }
+}
+
+fn finish_h3(done: iris_h3::Drained, mut diagnostics: impl std::io::Write) -> Result<(), Error> {
+    match done {
+        iris_h3::Drained::Complete => Ok(()),
+        iris_h3::Drained::Forced {
+            requests,
+            deliveries,
+        } => {
+            let _ = writeln!(
+                diagnostics,
+                "HTTP/3 shutdown forced active_requests={requests} pending_acks={deliveries}"
+            );
+            if requests == 0 {
+                Ok(())
+            } else {
+                Err(Error::Drain)
+            }
         }
     }
 }
