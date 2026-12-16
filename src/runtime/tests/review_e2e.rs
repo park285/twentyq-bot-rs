@@ -26,6 +26,14 @@ impl Harness {
             serve_json(&self.models, 200, "application/json", &data.to_string()).await;
         assert!(headers.starts_with("post /v1beta/decisions "));
         assert_eq!(request["model"], decisions::MODEL);
+        if let Some(answer) = request["questions"].get("answer") {
+            assert!(
+                answer["instructions"]
+                    .as_str()
+                    .unwrap()
+                    .contains(include_str!("../../game/property_scale.txt"))
+            );
+        }
         jsonv::from_str(request["input"].as_str().unwrap()).unwrap()
     }
 
@@ -50,6 +58,7 @@ impl Harness {
         );
         assert!(headers.contains("x-goog-api-key: test-only\r\n"));
         assert!(!headers.contains("authorization:"));
+        check_review_instructions(&request, input);
         assert_eq!(
             request["generationConfig"]["thinkingConfig"]["thinkingLevel"],
             "LOW"
@@ -96,6 +105,20 @@ impl Harness {
         );
         assert!(self.reply(turn.0).await.contains("오류가 발생했습니다"));
     }
+}
+
+fn check_review_instructions(request: &Value, input: &Value) {
+    let system = request["systemInstruction"]["parts"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert_eq!(
+        system.contains(include_str!("../../game/property_scale.txt")),
+        input.get("question").is_some()
+    );
+    assert_eq!(
+        system.contains(include_str!("../../game/guess_relation.txt")),
+        input.get("guess").is_some()
+    );
 }
 
 fn scope_value(choice: &str, confidence: f64, probabilities: &Value) -> Value {

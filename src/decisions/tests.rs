@@ -466,11 +466,24 @@ fn costs_keep_abstentions_separate_from_false_verdicts() {
 }
 
 #[test]
+fn korean_reference_cases_cover_tendencies_and_close_guesses() {
+    let corpus =
+        calibration::Corpus::parse(include_str!("../../examples/korean_cases.jsonl")).unwrap();
+    for (label, count) in [("아마도 예", 4), ("아마도 아니오", 4), ("CLOSE", 8)] {
+        assert_eq!(
+            corpus.labeled_inputs().filter(|(_, y)| *y == label).count(),
+            count,
+            "{label}"
+        );
+    }
+}
+
+#[test]
 fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
     let corpus =
         calibration::Corpus::parse(include_str!("../../examples/korean_cases.jsonl")).unwrap();
     assert_eq!(corpus.local(), 1);
-    assert_eq!(corpus.requests().len(), 52);
+    assert_eq!(corpus.requests().len(), 75);
     let mut counts = (0, 0, 0);
     for (id, batch) in corpus.requests() {
         let input = batch_input(id, batch);
@@ -485,7 +498,7 @@ fn korean_reference_cases_use_the_same_bounded_batches_as_gameplay() {
             assert_guess(&input, questions);
         }
     }
-    assert_eq!((counts.0, counts.1), (37, 15));
+    assert_eq!((counts.0, counts.1), (53, 22));
     assert!(counts.2 > 0);
 }
 
@@ -534,7 +547,12 @@ fn check_questions(questions: &serde_json::Map<String, Value>) {
 fn check_question(key: &str, question: &Value) {
     assert!(key.is_ascii() && (1..=64).contains(&key.len()));
     assert_eq!(question["type"], "choice");
-    assert!(question["instructions"].as_str().unwrap().contains('?'));
+    let instructions = question["instructions"].as_str().unwrap();
+    assert!(instructions.contains('?'));
+    assert_eq!(
+        instructions.contains(include_str!("../game/guess_relation.txt")),
+        matches!(key, "alias" | "boundary")
+    );
     check_criteria(question["criteria"].as_object().unwrap());
 }
 
