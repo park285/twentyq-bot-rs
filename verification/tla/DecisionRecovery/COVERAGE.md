@@ -1,8 +1,10 @@
 # Gemini Decisions 중단 복구
 
-동기화 커밋: b3e800c734d707d7b0b2de33f7d8924381cf2979
+동기화 커밋: 8baf9fa8ef49b154241dde029bff46c91f4a9fbc
 
 `gemini-decision-2` 요청은 응답 본문까지 15초 안에 받아야 합니다. `Reserve`와 `Invoke` 순서, 2차 심사와 정산 조건은 유지합니다. 헤더 대기와 본문 수신 중의 시간 초과는 `src/decisions/tests.rs`의 모의 서버로 확인합니다. `ReplayUnknown`은 중단 뒤 중복 호출을 검출합니다. 실제 경과 시간과 모델의 정확도는 상태 공간에 포함하지 않습니다.
+
+두 단계의 속성 판정은 `src/game/property_scale.txt`의 사실·경향 구분을 공유합니다. 정답 시도에서는 명칭과 범위, 2차 심사에 `src/game/guess_relation.txt`의 세부 유형과 부분 관계를 적용합니다. 선택지 키, 판정 하한, 정답 정족수, `ReviewLease`의 보류 조건, `ReviewInvoke`의 단일 호출과 복구 전이는 같습니다. `src/decisions/tests.rs`와 `src/runtime/tests/review_e2e.rs`에서 각 기준을 올바른 문항과 심사 본문에 넣는지 확인합니다. 두 텍스트 모두 봉인 대상입니다. 언어별 명칭의 의미와 분류의 정확성은 이 모델로 검증하지 않습니다.
 
 `iris-shared-sqlitedb` 0.3.2는 읽기 풀의 유휴 연결 정리를 변경했습니다. 쓰기 트랜잭션을 시작하는 시점, 기한 만료와 커밋 결과 불명 처리는 동일합니다.
 
