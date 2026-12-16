@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::model::Timeout;
 
 use envutil::{Env, SecretString};
@@ -189,6 +191,7 @@ pub(crate) struct Screening<T, E> {
 pub struct Decisions {
     totals: metrics::Totals,
     pub(crate) timeout: Timeout,
+    decision_timeout: Duration,
     client: Client,
     key: HeaderValue,
     thresholds: Thresholds,
@@ -237,6 +240,7 @@ impl Decisions {
         Ok(Self {
             totals: metrics::Totals::default(),
             timeout,
+            decision_timeout: timeout.duration().min(crate::model::DECISION_TIMEOUT),
             client,
             key,
             thresholds,
@@ -348,6 +352,7 @@ impl Decisions {
         let response = self
             .client
             .post(endpoint)
+            .timeout(self.decision_timeout)
             .header("x-goog-api-key", self.key.clone())
             .header(CONTENT_TYPE, "application/json")
             .body(payload)

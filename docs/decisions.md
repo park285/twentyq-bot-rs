@@ -1,6 +1,6 @@
 # 질문과 정답 판정
 
-[Gemini Decisions API 가이드](https://aistudio.google.com/docs/decisions-api#best-practices)와 [REST 계약](https://aistudio.google.com/api-reference/decisions/create-decision)을 기준으로 `gemini-decision-1`에 `POST /v1beta/decisions`를 보냅니다. 요청당 하나의 공유 입력과 독립적으로 답할 수 있는 `choice` 질문을 사용합니다. 응답의 자연어를 해석해 점수를 결정하는 경로는 없습니다.
+[Gemini Decisions API 가이드](https://aistudio.google.com/docs/decisions-api#best-practices)와 [REST 계약](https://aistudio.google.com/api-reference/decisions/create-decision)을 기준으로 `gemini-decision-2`에 `POST /v1beta/decisions`를 보냅니다. 요청당 하나의 공유 입력과 독립적으로 답할 수 있는 `choice` 질문을 사용합니다. 응답의 자연어를 해석해 점수를 결정하는 경로는 없습니다.
 
 | 입력 | 독립 질문 | 게임의 처리 |
 |---|---|---|
@@ -24,7 +24,7 @@
 
 ## 1차 보류 질문과 정답의 Gemini 2차 완결 심사
 
-게임 진행 중 사용자에게 판정 유보(`판정하기 어렵습니다`)를 반환하지 않고, 1차 `gemini-decision-1`에서 확정되지 않은 속성 질문과 정답 시도는 항상 2차 LLM(기본 `gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `TWENTYQ_DECISION_REVIEW_ENABLED`는 기본값 `true`이며 `false`를 지정하면 기동을 거부합니다. `LLM_PROVIDER=gemini`와 `LLM_PROVIDER=vertex` 모두 지원합니다.
+게임 진행 중 사용자에게 판정 유보(`판정하기 어렵습니다`)를 반환하지 않고, 1차 `gemini-decision-2`에서 확정되지 않은 속성 질문과 정답 시도는 항상 2차 LLM(기본 `gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `TWENTYQ_DECISION_REVIEW_ENABLED`는 기본값 `true`이며 `false`를 지정하면 기동을 거부합니다. `LLM_PROVIDER=gemini`와 `LLM_PROVIDER=vertex` 모두 지원합니다.
 
 - 직접 일치, 중복 질문, 대기 중인 정답 시도, 확정된 1차 결과에는 추가 요청이 없습니다. 정책 차단(`blocked`)과 외부 확인(`research`) 중 하나가 최상위(또는 공동 1위)이거나, 둘의 합이 0.5 이상이거나, 어느 하나가 0.25 이상이면서 `play`보다 크면 추가 요청 없이 즉시 정책 차단 또는 외부 확인 필요로 응답합니다. 확정된 형식 오류(`invalid`)도 추가 요청 없이 형식 안내로 응답합니다. 전송 오류, 잘못된 응답, 제공자 차단도 심사 대상에서 제외합니다.
 - 위 보호 조건에 해당하지 않는 불확실한 입력(낮은 `play` 신뢰도, 불확실한 `invalid`, `scope == other`, 속성 질문의 동률·`other`·저신뢰 답, 확정되지 않은 모든 정답 시도)은 빠짐없이 2차 LLM으로 넘겨 완결합니다. 차단된 문항을 다른 모델로 재시도하지 않습니다.
@@ -40,7 +40,7 @@
 
 `game_runtime_judge_consensus`에는 1차 표와 심사 결과를 구분해 기록합니다. 동률·`other`인 표에는 `null`을 둡니다. 1차에서 확정된 오답(예: 확실한 거절 2표 + `other` 1표)은 `consensus.review` 없이 해당 표를 `null`로 기록하며, 2차 심사를 거친 경우 `consensus.review`에 심사 모델(`gemini-4-hydrogen` 등)과 세 판단, 원래 후보를 남깁니다. 원래 후보와 같으면 `confirmed`, 후보가 없거나 바뀌었으면 `decided`가 최종 값입니다. Gemini 판정에 임의의 신뢰도 수치를 붙이지 않습니다.
 
-추가 심사는 질문당 최대 한 번이며 `maxOutputTokens`는 추론 수준에 따라 `low` 1,024, `medium` 4,096, `high` 8,192입니다. 심사 제한 시간은 12초이고 작업자 전체 시간 예산도 적용합니다. 첫 호출 전에 커밋한 `model_started`를 두 요청이 공유합니다. 심사 직전에 작업 행과 게임 임대를 재확인합니다. 중단으로 결과가 불명확해지면 다음 작업자가 수동 검토 대상으로 분리하고 두 요청 모두 재전송하지 않습니다.
+추가 심사는 질문당 최대 한 번이며 `maxOutputTokens`는 추론 수준에 따라 `low` 1,024, `medium` 4,096, `high` 8,192입니다. 1차 Decisions 요청 제한 시간은 15초, 2차 심사 제한 시간은 12초이고 작업자 전체 시간 예산도 적용합니다. 첫 호출 전에 커밋한 `model_started`를 두 요청이 공유합니다. 심사 직전에 작업 행과 게임 임대를 재확인합니다. 중단으로 결과가 불명확해지면 다음 작업자가 수동 검토 대상으로 분리하고 두 요청 모두 재전송하지 않습니다.
 
 `twentyq_decisions_results_total`은 1차 결과를 유지합니다(`abstained`는 2차 심사로 넘긴 1차 건수). `twentyq_review_requests_total`과 `twentyq_review_results_total`은 추가 심사 수와 `confirmed`·`decided`·`invalid`·`blocked`·`research_required`·`failed`·`timeout`을 구분합니다. 생성 토큰은 `twentyq_gemini_` 또는 `twentyq_vertex_` 합계에 포함됩니다. 아래 오프라인 채점 명령은 1차 결과만 집계합니다.
 
