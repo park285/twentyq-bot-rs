@@ -145,7 +145,7 @@ fn model_name(env: &Env, field: &str) -> Result<String, Error> {
         .map_err(|_| Error::Config)?;
     if !valid_component(&model)
         || !model.starts_with("gemini-")
-        || model == crate::model::DECISION_MODEL
+        || model.starts_with("gemini-decision-")
     {
         return Err(Error::Config);
     }

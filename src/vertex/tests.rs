@@ -222,6 +222,8 @@ fn no_implicit_adc_or_unknown_provider() {
         ("LLM_PROVIDER", "codex"),
         ("LLM_PROVIDER", "openai_responses"),
         ("VERTEX_MODEL", crate::decisions::MODEL),
+        ("VERTEX_MODEL", "gemini-decision-1"),
+        ("VERTEX_MODEL", "gemini-decision-future"),
         ("GOOGLE_CLOUD_PROJECT", "../invalid"),
     ] {
         let env = Env::from_pairs([("GOOGLE_CLOUD_PROJECT", "unused"), pair]);
@@ -286,6 +288,8 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
     for pair in [
         ("CHAT_MODEL", "../wrong"),
         ("CHAT_MODEL", crate::decisions::MODEL),
+        ("CHAT_MODEL", "gemini-decision-1"),
+        ("CHAT_MODEL", "gemini-decision-future"),
         ("LLM_PROVIDER", "unknown"),
         ("GEMINI_THINKING_LEVEL", "turbo"),
     ] {

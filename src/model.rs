@@ -5,8 +5,9 @@ use envutil::Env;
 
 use crate::game::Topic;
 
-pub const DECISION_MODEL: &str = "gemini-decision-1";
+pub const DECISION_MODEL: &str = "gemini-decision-2";
 pub const MIN_TIMEOUT: Duration = Duration::from_secs(60);
+pub const DECISION_TIMEOUT: Duration = Duration::from_secs(15);
 pub const REVIEW_TIMEOUT: Duration = Duration::from_secs(12);
 
 #[derive(Clone, Copy)]

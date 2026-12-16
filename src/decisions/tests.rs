@@ -284,6 +284,7 @@ pub async fn local_client() -> (Decisions, TcpListener) {
         "http://{}/v1beta/decisions",
         listener.local_addr().unwrap()
     ));
+    client.decision_timeout = Duration::from_secs(3);
     client.client = Client::builder()
         .no_proxy()
         .retry(reqwest::retry::never())
@@ -307,7 +308,7 @@ async fn rest_contract_batches_distinct_judges_without_shipping_history() {
         panic!()
     };
     assert_eq!(verdict.verdict(), Verdict::Accept);
-    assert_eq!(request["model"], "gemini-decision-1");
+    assert_eq!(request["model"], "gemini-decision-2");
     assert_eq!(request["questions"].as_object().unwrap().len(), 4);
     assert!(
         request["questions"]["identity"]["criteria"]
@@ -1282,4 +1283,81 @@ fn history_budget_keeps_the_longest_suffix_with_json_escapes() {
     let mut extra = serde_json::to_value(batch).unwrap();
     extra["input"] = Value::String(input.to_string());
     assert!(serde_json::to_vec(&extra).unwrap().len() > MAX_REQUEST);
+}
+
+#[test]
+fn full_zero_to_one_probabilities_validate_for_property_and_guess() {
+    let mut property_body = property("yes", 1.0);
+    property_body["answers"]["scope"] = answer(
+        "play",
+        1.0,
+        &["play", "blocked", "invalid", "research", "other"],
+    );
+    assert_eq!(
+        evaluate_property(&property_body).unwrap().result,
+        Assessment::Judged(Scale::Yes)
+    );
+
+    let mut sharp_property = property("no", 0.9999);
+    sharp_property["answers"]["scope"] = answer(
+        "play",
+        0.9999,
+        &["play", "blocked", "invalid", "research", "other"],
+    );
+    assert_eq!(
+        evaluate_property(&sharp_property).unwrap().result,
+        Assessment::Judged(Scale::No)
+    );
+
+    let options = ["ACCEPT", "CLOSE", "REJECT", "other"];
+    let guess_body = json!({"answers": {
+        "scope": answer("play", 1.0, &["play", "blocked", "invalid", "research", "other"]),
+        "identity": answer("ACCEPT", 1.0, &["ACCEPT", "REJECT", "other"]),
+        "alias": answer("ACCEPT", 1.0, &options),
+        "boundary": answer("ACCEPT", 0.9999, &options)
+    }});
+    let Assessment::Judged(verdict) = evaluate_guess(&guess_body).unwrap().result else {
+        panic!()
+    };
+    assert_eq!(verdict.verdict(), Verdict::Accept);
+}
+
+#[tokio::test]
+async fn decision_requests_enforce_shorter_per_request_timeout_than_generation() {
+    let default_client =
+        Decisions::new(&SecretString::new("test-only".to_owned()), thresholds()).unwrap();
+    assert_eq!(
+        default_client.decision_timeout,
+        crate::model::DECISION_TIMEOUT
+    );
+    assert!(default_client.decision_timeout < default_client.timeout.duration());
+
+    for partial_body in [false, true] {
+        assert_stalled_decision_timeout(partial_body).await;
+    }
+}
+
+async fn assert_stalled_decision_timeout(partial_body: bool) {
+    let (mut client, listener) = local_client().await;
+    client.decision_timeout = Duration::from_millis(250);
+    let stalled_response = async {
+        use tokio::io::AsyncWriteExt;
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let (_, request) = crate::test_http::read_request(&mut stream).await;
+        assert_eq!(request["model"], MODEL);
+        if partial_body {
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{").await.unwrap();
+        }
+        stream
+    };
+    let topic = topic();
+    let (result, _stream) = tokio::time::timeout(Duration::from_secs(2), async {
+        tokio::join!(client.answer(&topic, "동물인가요?", &[]), stalled_response)
+    })
+    .await
+    .expect("the shorter decision deadline must cover the entire response");
+    assert!(matches!(result, Err(Error::Timeout)));
+    let mut metrics = String::new();
+    client.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"timeout\"} 1"));
 }

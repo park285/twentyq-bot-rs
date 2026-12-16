@@ -577,7 +577,7 @@ async fn a_prefix_change_isolates_mismatched_ordering_and_allows_following_messa
     assert!(
         reply(&store, "after", "reply")
             .await
-            .contains("gemini-decision-1")
+            .contains("gemini-decision-2")
     );
 }
 

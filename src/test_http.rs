@@ -19,7 +19,7 @@ pub async fn serve_json(
     (header, value)
 }
 
-async fn read_request(stream: &mut tokio::net::TcpStream) -> (String, Value) {
+pub async fn read_request(stream: &mut tokio::net::TcpStream) -> (String, Value) {
     let mut request = Vec::new();
     let body_start = read_head(stream, &mut request).await;
     let header = std::str::from_utf8(&request[..body_start])
