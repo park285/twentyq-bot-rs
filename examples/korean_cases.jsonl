@@ -31,3 +31,26 @@
 {"category":"food","target":"콜라","guess":"사이다","expected":"REJECT"}
 {"category":"concept","target":"축구","guess":"농구","expected":"REJECT"}
 {"category":"food","target":"사과","guess":"배","expected":"REJECT"}
+{"category":"organism","target":"고양이","questions":[["포유류인가요?","예"]]}
+{"category":"organism","target":"고양이","questions":[["모든 개체가 사람과 함께 사나요?","아니오"]]}
+{"category":"organism","target":"고양이","questions":[["집에서 반려동물로 기르나요?","아마도 예"]]}
+{"category":"organism","target":"고양이","questions":[["주로 목줄을 매고 매일 산책시키나요?","아마도 아니오"]]}
+{"category":"food","target":"피자","questions":[["치즈를 얹은 종류가 있나요?","예"]]}
+{"category":"food","target":"피자","questions":[["모든 종류에 고기가 들어가나요?","아니오"]]}
+{"category":"food","target":"피자","questions":[["주로 따뜻할 때 먹나요?","아마도 예"]]}
+{"category":"food","target":"피자","questions":[["대체로 차갑게 식혀서 먹나요?","아마도 아니오"]]}
+{"category":"object","target":"우산","questions":[["햇볕을 가리는 데 쓸 수도 있나요?","예"]]}
+{"category":"object","target":"우산","questions":[["손잡이가 무조건 나무로 되어 있나요?","아니오"]]}
+{"category":"object","target":"우산","questions":[["비 오는 날 외출할 때 챙기는 편인가요?","아마도 예"]]}
+{"category":"object","target":"우산","questions":[["맑은 밤에 외출할 때도 보통 챙기나요?","아마도 아니오"]]}
+{"category":"place","target":"영화관","questions":[["영화를 상영하는 곳인가요?","예"]]}
+{"category":"place","target":"영화관","questions":[["좌석 수가 어디나 같은가요?","아니오"]]}
+{"category":"place","target":"영화관","questions":[["관람하려면 입장료를 내는 편인가요?","아마도 예"]]}
+{"category":"place","target":"영화관","questions":[["무료로 입장해 보는 경우가 흔한가요?","아마도 아니오"]]}
+{"category":"object","target":"스마트폰","guess":"아이폰","expected":"CLOSE"}
+{"category":"food","target":"우유","guess":"저지방 우유","expected":"CLOSE"}
+{"category":"organism","target":"개","guess":"진돗개","expected":"CLOSE"}
+{"category":"object","target":"카메라","guess":"필름 카메라","expected":"CLOSE"}
+{"category":"object","target":"눈","details":{"scope":"사람 얼굴의 시각 기관"},"guess":"왼쪽 눈","expected":"CLOSE"}
+{"category":"place","target":"미국","details":{"scope":"미합중국이라는 국가"},"guess":"아메리카 대륙","expected":"REJECT"}
+{"category":"organism","target":"독수리","guess":"cinereous vulture","expected":"ACCEPT"}
