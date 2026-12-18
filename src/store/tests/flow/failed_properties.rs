@@ -282,3 +282,94 @@ async fn failed_properties_omit_prior_history_when_capture_started_mid_game() {
     assert_eq!(failure["failure_v1"]["cause"], "invalid_response");
     assert!(!failure.to_string().contains("아시아"));
 }
+
+const WINDOW: &[(&str, &str)] = &[
+    ("TWENTYQ_REPLAY_CAPTURE", "true"),
+    ("TWENTYQ_REPLAY_CAPTURE_UNTIL", "2027-01-15T08:00:01Z"),
+];
+
+#[tokio::test]
+async fn capture_deadline_excludes_a_late_settlement_and_does_not_restart() {
+    let (_dir, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, primary) = bot(&store, WINDOW).await;
+    local(&store, &game, ("start", "/스자 시작 장소"), "a").await;
+    ask(
+        &store,
+        &game,
+        &primary,
+        ("prior", 200, &property("yes", 0.98).to_string()),
+    )
+    .await;
+    admit(&store, "late", "/스자 한국에도 있어?", "b").await;
+    let respond = async {
+        serve(primary, 200, &property("no", 0.99).to_string()).await;
+        store.clock.millis.store(NOW + 1000, Ordering::Relaxed);
+    };
+    let (result, ()) = tokio::join!(game.inbox_once(budget()), respond);
+    assert_eq!(result.unwrap(), Progress::Completed);
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 2);
+    assert!(round.questions[0].trace.is_some());
+    assert!(round.questions[1].trace.is_none());
+    let (restarted, listener) = bot(&store, WINDOW).await;
+    admit(&store, "after", "/스자 유럽에 있어?", "a").await;
+    let (result, _) = tokio::join!(restarted.inbox_once(budget()), serve(listener, 503, ""));
+    assert_eq!(result.unwrap(), Progress::Completed);
+    check_capture_counts(&store, 0, 0).await;
+}
+
+async fn check_capture_counts(store: &Store, completed: i64, failed: i64) {
+    let counts = store
+        .db
+        .read(|db| -> Result<(i64, i64), Error> {
+            Ok(db.query_one(
+                "SELECT (SELECT count(*) FROM game_replay_transcripts),
+            (SELECT count(*) FROM game_replay_failures)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(counts, (completed, failed));
+}
+
+#[tokio::test]
+async fn capture_deadline_controls_both_failure_and_completion_at_the_boundary() {
+    for (millis, expected) in [(999, 1), (1000, 0)] {
+        let (_dir, store) = setup().await;
+        store.clock.millis.store(NOW, Ordering::Relaxed);
+        let (game, primary) = bot(&store, WINDOW).await;
+        local(&store, &game, ("start", "/스자 시작"), "a").await;
+        let round = store
+            .round(SCOPE.into(), "a".into())
+            .await
+            .unwrap()
+            .unwrap();
+        admit(&store, "error", "/스자 사람이 쓰니?", "a").await;
+        let respond = async {
+            serve(primary, 503, "").await;
+            store.clock.millis.store(NOW + millis, Ordering::Relaxed);
+        };
+        let (result, ()) = tokio::join!(game.inbox_once(budget()), respond);
+        assert_eq!(result.unwrap(), Progress::Completed);
+        local(
+            &store,
+            &game,
+            ("finish", &format!("/스자 정답 {}", round.topic.name)),
+            "a",
+        )
+        .await;
+        check_capture_counts(&store, expected, expected).await;
+        assert!(
+            reply(&store, "finish", "reply")
+                .await
+                .contains("정답입니다!")
+        );
+    }
+}

@@ -69,6 +69,7 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
 | `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
 | `TWENTYQ_REPLAY_CAPTURE` | 기본값 `false`. 켜면 완료한 게임의 문답과 판정 근거, 실패한 속성 질문과 오류 정보를 각각 7일간 보관합니다. 질문 본문에 개인정보가 포함될 수 있습니다 |
+| `TWENTYQ_REPLAY_CAPTURE_UNTIL` | 선택 사항. RFC 3339 시각에 새 기록 수집을 종료합니다. 생략하면 수집을 끌 때까지 유지합니다 |
 | `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
 | `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-4-hydrogen`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |

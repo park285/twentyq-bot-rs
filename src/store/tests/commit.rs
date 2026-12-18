@@ -670,7 +670,7 @@ async fn a_failed_final_reply_rolls_back_the_new_transcript_with_its_game() {
         )
         .await;
     let committed = GameWriter::new(&store)
-        .with_capture(true)
+        .with_capture(true, None)
         .commit(game, limits(), POLICY)
         .await;
     std::assert_matches!(committed, Err(Error::Sql(_)));

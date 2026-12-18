@@ -390,7 +390,11 @@ impl Apply<'_> {
                     question: answer.question.clone(),
                     answer: answer.answer.text().to_owned(),
                     is_chain: answer.chain,
-                    trace: answer.trace.clone(),
+                    trace: if self.capture {
+                        answer.trace.clone()
+                    } else {
+                        None
+                    },
                     user_id: answer.user.clone(),
                     thought_signature: None,
                 })?;
@@ -415,8 +419,20 @@ pub struct GameCommit {
 
 type Admissions = Option<Vec<workercontract::AdmissionResult>>;
 
+#[derive(Clone, Copy, Default)]
+struct Capture {
+    enabled: bool,
+    until: Option<i64>,
+}
+
+impl Capture {
+    fn active(self, now: i64) -> bool {
+        self.enabled && self.until.is_none_or(|end| now < end)
+    }
+}
+
 struct Prepared {
-    capture: bool,
+    capture: Capture,
     claim: Claim,
     turn: Turn,
     session: Session,
@@ -503,7 +519,7 @@ impl Prepared {
             turn,
             now,
             received_at: claim.received_at(tx)?,
-            capture: self.capture,
+            capture: self.capture.active(now),
             expires: deadline(now, SESSION_TTL)?,
             retention: self.retention,
         };
@@ -529,7 +545,7 @@ impl Prepared {
 }
 
 pub struct GameWriter {
-    capture: bool,
+    capture: Capture,
     store: Arc<Store>,
     jobs: Arc<WriteBatch<Prepared>>,
 }
@@ -537,19 +553,19 @@ pub struct GameWriter {
 impl GameWriter {
     pub(crate) fn new(store: &Arc<Store>) -> Self {
         Self {
-            capture: false,
+            capture: Capture::default(),
             store: Arc::clone(store),
             jobs: WriteBatch::new(store, sqlitedb::Priority::High),
         }
     }
 
-    pub(crate) const fn with_capture(mut self, enabled: bool) -> Self {
-        self.capture = enabled;
+    pub(crate) const fn with_capture(mut self, enabled: bool, until: Option<i64>) -> Self {
+        self.capture = Capture { enabled, until };
         self
     }
 
-    pub(crate) const fn captures_replays(&self) -> bool {
-        self.capture
+    pub(crate) fn captures_replays(&self) -> Result<bool, Error> {
+        Ok(self.capture.enabled && self.capture.active(self.store.now()?))
     }
 
     pub(crate) async fn commit(

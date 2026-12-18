@@ -211,7 +211,7 @@ impl Bot {
                     turn,
                     text,
                     chain,
-                    capture: self.writer.captures_replays(),
+                    capture: self.writer.captures_replays()?,
                 };
                 return self.answer_property(claim, property).await;
             }

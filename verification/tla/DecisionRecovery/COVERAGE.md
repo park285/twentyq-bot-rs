@@ -72,3 +72,5 @@
 `Reserve` 다음에만 1차 요청을 보내며, 보류된 경우에는 `ReviewLease` 확인 후 한 번만 `ReviewInvoke`로 진행합니다. 시간 초과나 오류가 오류 안내로 확정되면 `src/decisions/failure.rs`가 실패 단계를 구분합니다. 수집을 켠 경우 `src/store/commit.rs`는 `Change::None`에서 실패 기록과 오류 안내를 기존 `Settle`의 같은 저장점에 기록합니다. 판정 실패는 질문 수, 승리, 대기열 후속 질문을 추가하지 않습니다. 소유권이 없거나 정산 여부가 불명확하면 기록을 만들기 위해 별도 쓰기나 호출을 시도하지 않습니다.
 
 `src/store/tests/flow/failed_properties.rs`는 답장 저장 실패 시 `SettlementRollback`이 실패 기록도 취소하는지, 임대 만료 후 미확정 호출이 재전송 없이 검토로 넘어가는지 확인합니다. `src/store/tests/flow/failed_properties/playback.rs`와 `src/runtime/tests/replay/capture.rs`에서 모의 오류 재현, 문항별 하한과 심사 경로를 검사합니다. TLA+ 모델은 파일 형식, 오류 코드, 문답 원문과 확률을 상태로 저장하지 않습니다.
+
+수집 종료 시각을 지정한 경우 `src/store/commit.rs`의 정산 시계로 문답과 실패 기록의 저장 여부를 결정합니다. 종료 후에도 `Settle`의 게임 상태와 답장, 호출 횟수는 유지합니다. `src/store/tests/flow/failed_properties.rs`는 요청 중 종료 시각에 도달하는 경우와 재기동 후의 기록 여부를 검사합니다. 절대 시각은 상태 공간에 추가하지 않습니다.
