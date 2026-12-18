@@ -67,7 +67,6 @@ bypass = [
     { crate = "aws-lc-sys", allow-globs = ["aws-lc/crypto/**/*.pl", "aws-lc/crypto/err/err_data_generate.go", "builder/*.bat", "builder/*.sh"] },
     { crate = "darling", allow-globs = ["compiletests.sh"] },
     { crate = "rustls-platform-verifier", allow-globs = ["src/tests/verification_mock/ca.go"] },
-    { crate = "tracing", allow-globs = ["test-macros/bin/*.sh"] },
     { crate = "untrusted", allow-globs = ["mk/*"] },
     { crate = "vcpkg", allow-globs = ["*.sh", "tests/*.sh"] },
 ]

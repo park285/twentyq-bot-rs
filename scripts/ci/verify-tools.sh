@@ -2,8 +2,8 @@
 set -euo pipefail
 
 readonly AST_GREP_VERSION=0.51.4
-readonly TLA2TOOLS_VERSION=1.7.4
-readonly TLA2TOOLS_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+readonly TLA2TOOLS_VERSION=1.8.0
+readonly TLA2TOOLS_SHA256=b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
 readonly ELAN_VERSION=4.5.0
 readonly TLC_TIMEOUT_SECONDS="${TLC_TIMEOUT_SECONDS:-600}"
 
@@ -144,7 +144,7 @@ run_tlc() {
   trap 'tlc_abort 143' TERM
   tlc_meta="$(mktemp -d)" || return 1
   (cd "$(dirname -- "$spec")" && exec timeout --foreground "$TLC_TIMEOUT_SECONDS" java -XX:+UseParallelGC -Djava.io.tmpdir="$tlc_meta" -cp "$jar" tlc2.TLC \
-    -workers "${TLC_WORKERS:-auto}" -metadir "$tlc_meta" -config "$config" "$(basename -- "$spec")") &
+    -workers "${TLC_WORKERS:-auto}" -metadir "$tlc_meta" -noGenerateSpecTE -config "$config" "$(basename -- "$spec")") &
   wait "$!" || status=$?
   rm -r -f -- "$tlc_meta"
   tlc_meta=""
