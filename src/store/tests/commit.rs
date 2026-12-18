@@ -336,6 +336,33 @@ async fn assert_win(store: &Store, scope: String) {
     }).await.unwrap();
 }
 
+fn duplicate_completion(
+    tx: &sqlitedb::rusqlite::Transaction<'_>,
+    game: &GameCommit,
+) -> Result<(), Error> {
+    let finish = statistics::Finish {
+        turn: &game.turn,
+        round: game.session.round().unwrap(),
+        correct: true,
+        capture: true,
+        now: NOW,
+    };
+    statistics::complete(tx, finish)?;
+    statistics::complete(tx, finish)?;
+    let copies: i64 = tx.query_one("SELECT count(*) FROM game_replay_transcripts", [], |r| {
+        r.get(0)
+    })?;
+    assert_eq!(copies, 1);
+    tx.execute("DELETE FROM game_sessions", [])?;
+    tx.execute("DELETE FROM game_logs", [])?;
+    statistics::complete(tx, finish)?;
+    assert!(
+        !tx.prepare("SELECT 1 FROM game_replay_transcripts")?
+            .exists([])?
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
     let (_temp, store, game) = winning().await;
@@ -345,16 +372,7 @@ async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
             .write(Priority::Normal, move |tx, _| {
                 tx.execute("UPDATE user_stats SET category_stats_json = ?1",
             [r#"{"ORGANISM":{"unknown":true},"FOOD":{"precise":90071992547409931234.788}}"#])?;
-                let finish = || statistics::Finish {
-                    turn: &game.turn,
-                    round: game.session.round().unwrap(),
-                    correct: true,
-                    now: NOW,
-                };
-                statistics::complete(tx, finish())?;
-                tx.execute("DELETE FROM game_sessions", [])?;
-                tx.execute("DELETE FROM game_logs", [])?;
-                statistics::complete(tx, finish())?;
+                duplicate_completion(tx, &game)?;
                 Ok(game)
             })
             .await
@@ -637,6 +655,34 @@ async fn insert_existing_reply(store: &Store, request: &'static str) {
         tx.execute("INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,
         client_request_id,payload_hash,status,available_at,created_at,updated_at,expires_at)
         VALUES('twentyq','bad-final','reply',0,'',?1,printf('%064x',42),'accepted',1,1,1,9999999999999)", [request])?;
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_failed_final_reply_rolls_back_the_new_transcript_with_its_game() {
+    let (_temp, store, game) = winning().await;
+    store
+        .test_execute(
+            "CREATE TEMP TRIGGER reject_win BEFORE INSERT ON iris_reply_outbox
+        WHEN NEW.message_id = 'win' AND EXISTS(SELECT 1 FROM game_replay_transcripts)
+        BEGIN SELECT RAISE(ABORT, 'fixture'); END;",
+        )
+        .await;
+    let committed = GameWriter::new(&store)
+        .with_capture(true)
+        .commit(game, limits(), POLICY)
+        .await;
+    std::assert_matches!(committed, Err(Error::Sql(_)));
+    store.db.read(|db| -> Result<(), Error> {
+        assert!(db.query_one("SELECT
+            EXISTS(SELECT 1 FROM game_runtime_sessions)
+            AND NOT EXISTS(SELECT 1 FROM game_sessions)
+            AND NOT EXISTS(SELECT 1 FROM game_replay_transcripts)
+            AND NOT EXISTS(SELECT 1 FROM game_completion_analytics_events)
+            AND NOT EXISTS(SELECT 1 FROM game_completion_stats_events)
+            AND EXISTS(SELECT 1 FROM iris_webhook_inbox WHERE payload ->> 'messageId'='win' AND status='processing')",
+            [], |r| r.get::<_,bool>(0))?);
         Ok(())
     }).await.unwrap();
 }

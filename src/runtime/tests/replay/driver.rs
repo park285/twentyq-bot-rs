@@ -50,25 +50,30 @@ impl<'a> Driver<'a> {
     }
 
     async fn receive(&mut self, id: &str) -> String {
+        self.receive_status(id, false).await
+    }
+
+    async fn receive_status(&mut self, id: &str, repeated_hint: bool) -> String {
         let mut text = receive_thread(&mut self.replies, "100", id, "reply").await;
         let delivered = self.store.wait_for_replay_delivery();
         tokio::pin!(delivered);
         let mut chunk = 1;
+        let mut hint = false;
         loop {
             let piece = tokio::select! {
                 biased;
                 Some(piece) = self.replies.recv() => piece,
                 () = &mut delivered => break,
             };
-            assert_eq!(piece["threadId"], "100");
-            assert_eq!(
-                piece["clientRequestId"],
-                format!("twentyq:v1:{id}:reply:0:c{chunk}")
-            );
+            if is_hint(&piece, id, chunk, hint) {
+                hint = true;
+                continue;
+            }
             text.push('\n');
             text.push_str(piece["data"].as_str().unwrap());
             chunk += 1;
         }
+        assert_eq!(hint, repeated_hint);
         text
     }
 
@@ -156,7 +161,11 @@ impl<'a> Driver<'a> {
             serve_json(&self.models, 200, "application/json", &data.to_string()).await;
         assert!(headers.starts_with("post /v1beta/decisions "));
         assert_eq!(request["model"], decisions::MODEL);
-        jsonv::from_str(request["input"].as_str().unwrap()).unwrap()
+        let input: Value = jsonv::from_str(request["input"].as_str().unwrap()).unwrap();
+        if let Some(answer) = request["questions"].get("answer") {
+            verify_place_rules(&answer["instructions"], &input);
+        }
+        input
     }
 
     async fn review(&mut self, input: &Value, confirmation: &str) {
@@ -186,6 +195,7 @@ impl<'a> Driver<'a> {
             data.eq(input),
             "review must receive only the original input"
         );
+        verify_place_rules(&request["systemInstruction"]["parts"][0]["text"], input);
         self.calls.reviews += 1;
     }
 
@@ -232,19 +242,80 @@ impl<'a> Driver<'a> {
         }
     }
 
-    async fn turns(&mut self, game: &Game, target: &str) {
+    async fn transcript(&mut self, game: &Game, target: &str, hint: Option<usize>) {
+        let script = game.transcript_v1.as_ref().unwrap();
+        let mut history = Vec::new();
+        for (i, step) in script.questions.iter().enumerate() {
+            if script.hint_after == Some(i) {
+                self.hint(hint.unwrap()).await;
+            }
+            self.recorded_question(script, target, &history).await;
+            history.push(prior(&step.question, step.answer.text()));
+        }
+        if script.hint_after == Some(history.len()) {
+            self.hint(hint.unwrap()).await;
+        }
+    }
+
+    async fn recorded_question(&mut self, script: &Transcript, target: &str, history: &[Value]) {
+        let i = history.len();
+        let step = &script.questions[i];
+        let id = self
+            .send(step.actor, &format!("질문 {}", step.question))
+            .await;
+        let input = self.decide(&step.trace.response()).await;
+        verify_input(&input, target, "question", &step.question);
+        self.verify_history(&input, i + 1);
+        assert!(
+            input["history"].as_array().map_or(&[][..], Vec::as_slice) == history,
+            "unexpected transcript history at question {}",
+            i + 1
+        );
+        if step.trace.review_model.is_some() {
+            self.review(&input, step.answer.text()).await;
+        }
+        let repeated = script
+            .hint_after
+            .is_some_and(|after| i >= after && (i + 1 - after).is_multiple_of(5));
+        let text = self.receive_status(&id, repeated).await;
+        let expected = format!("Q{} {} | A {}", i + 1, step.question, step.answer.text());
+        assert!(
+            text.contains(&expected),
+            "unexpected answer at question {}",
+            i + 1
+        );
+    }
+
+    async fn turns(&mut self, game: &Game, target: &str, hint: Option<usize>) {
+        if game.transcript_v1.is_some() {
+            self.transcript(game, target, hint).await;
+        } else {
+            self.generated_turns(game, target).await;
+        }
+        self.wrong_guesses(game, target).await;
+        if game.transcript_v1.is_none()
+            && let Some(actor) = hint
+        {
+            self.hint(actor).await;
+        }
+    }
+
+    async fn wrong_guesses(&mut self, game: &Game, target: &str) {
+        for (index, players) in game.guess_rounds().enumerate() {
+            for actor in players {
+                self.wrong(actor, index, target).await;
+            }
+            self.store.advance_replay_clock();
+        }
+    }
+
+    async fn generated_turns(&mut self, game: &Game, target: &str) {
         let mut index = 0;
         for (actor, player) in game.players.iter().enumerate() {
             for _ in 0..player.questions {
                 index += 1;
                 self.question(actor, index, target).await;
             }
-        }
-        for (index, players) in game.guess_rounds().enumerate() {
-            for actor in players {
-                self.wrong(actor, index, target).await;
-            }
-            self.store.advance_replay_clock();
         }
     }
 
@@ -261,16 +332,45 @@ impl<'a> Driver<'a> {
         checks: Option<&'a checks::Checks>,
     ) -> Calls {
         self.checks = checks;
-        let roles = game.roles().unwrap();
-        self.start(game, roles.starter).await;
-        self.turns(game, target).await;
-        if let Some(actor) = roles.hint {
-            self.hint(actor).await;
-        }
+        let (starter, hint) = game.roles().unwrap();
+        self.start(game, starter).await;
+        self.turns(game, target, hint).await;
         self.finish(game, target).await;
         self.client.client.close().await;
         assert!(self.replies.try_recv().is_err());
         self.calls
+    }
+}
+
+fn is_hint(piece: &Value, id: &str, chunk: usize, already_shown: bool) -> bool {
+    assert_eq!(piece["threadId"], "100");
+    assert!(!already_shown);
+    if piece["clientRequestId"] == format!("twentyq:v1:{id}:reply:1") {
+        assert!(piece["data"].as_str().unwrap().contains("띠리링"));
+        return true;
+    }
+    assert_eq!(
+        piece["clientRequestId"],
+        format!("twentyq:v1:{id}:reply:0:c{chunk}")
+    );
+    false
+}
+
+fn verify_place_rules(instructions: &Value, input: &Value) {
+    let applies = input["category"] == "place" && input.get("question").is_some();
+    assert_eq!(
+        instructions
+            .as_str()
+            .unwrap()
+            .contains(include_str!("../../../game/place_rules.txt")),
+        applies
+    );
+    if applies {
+        let hash = crate::scope::digest(input["target"].as_str().unwrap().as_bytes());
+        let topic = crate::topics::Catalog::archived_topic(Category::Place, &hash).unwrap();
+        assert_eq!(input["place_kind"], topic.details["place_kind"]);
+    } else {
+        assert!(input.get("place_kind").is_none());
     }
 }
 

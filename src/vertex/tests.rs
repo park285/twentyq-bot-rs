@@ -235,15 +235,23 @@ fn no_implicit_adc_or_unknown_provider() {
 }
 
 impl Vertex {
+    pub(crate) fn use_anonymous_credentials(&mut self) {
+        self.backend =
+            Backend::Vertex(google_cloud_auth::credentials::anonymous::Builder::new().build());
+    }
+
     pub(crate) fn local_gemini(
         env: &Env,
         decisions: &crate::decisions::Decisions,
         listener: &TcpListener,
     ) -> Self {
         let mut generator = Self::for_bot(env, decisions).unwrap();
+        let model = env.get("CHAT_MODEL").unwrap_or("gemini-4-hydrogen");
         assert_eq!(
             generator.endpoint,
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse"
+            format!(
+                "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+            )
         );
         generator.endpoint = generator.endpoint.replace(
             "https://generativelanguage.googleapis.com",
@@ -318,7 +326,7 @@ async fn review_declines_quota_errors_without_retry_or_provider_switch() {
     let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
     let check = crate::game::judgment::PropertyEvidence { candidate: None };
     let (confirmed, _) = tokio::join!(
-        generator.review_property(check, "{}"),
+        generator.review_property(check, Category::Organism, "{}"),
         serve_json(&listener, 429, "application/json", "{}")
     );
     assert!(matches!(
@@ -339,6 +347,7 @@ async fn review_times_out_before_the_model_deadline() {
     let confirmed = generator
         .review_property(
             crate::game::judgment::PropertyEvidence { candidate: None },
+            Category::Organism,
             "{}",
         )
         .await;
@@ -376,6 +385,7 @@ async fn review_scales_max_output_tokens_with_thinking_level() {
         let (answer, (_, request)) = tokio::join!(
             generator.review_property(
                 crate::game::judgment::PropertyEvidence { candidate: None },
+                Category::Organism,
                 "{}"
             ),
             serve_json(&listener, 200, "text/event-stream", &body)
@@ -414,7 +424,7 @@ async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
         (json!({"status":"play","decision":"ABSTAIN"}), Err(())),
     ] {
         let (result, _) = tokio::join!(
-            client.review_property(check, "{}"),
+            client.review_property(check, Category::Organism, "{}"),
             serve(&listener, &payload)
         );
         assert_eq!(result.map_err(|_| ()), expected);
@@ -486,4 +496,51 @@ async fn failed_responses_count_reported_usage_only_for_the_same_response() {
         assert!(text.contains("twentyq_vertex_observed_usage_total 1\n"));
         assert!(text.contains(&format!("twentyq_vertex_tokens_total {expected}\n")));
     }
+}
+
+#[tokio::test]
+async fn generated_places_supply_a_typed_scope_to_the_question_judge() {
+    let (client, listener) = local().await;
+    let mut value = generated("여행자 쉼터");
+    value["category"] = json!("place");
+    value["details"]["summary"] = json!("여행 중 휴식하는 시설입니다.");
+    assert!(matches!(
+        topic_from(value.clone()),
+        Err(Error::InvalidOutput)
+    ));
+    value["details"]["place_kind"] = json!("generic");
+    let (result, request) = tokio::join!(
+        client.select(TopicRequest::Specific(Category::Place), vec![]),
+        serve(&listener, &value)
+    );
+    let place = result.unwrap();
+    assert_eq!(place.declared_place_kind(), Some(PlaceKind::Generic));
+    let schema = &request["generationConfig"]["responseJsonSchema"];
+    let fields = &schema["properties"]["details"]["required"];
+    assert!(fields.as_array().unwrap().contains(&json!("place_kind")));
+    let mixed = topic_schema(TopicRequest::Default);
+    let fields = &mixed["properties"]["details"]["required"];
+    assert!(!fields.as_array().unwrap().contains(&json!("place_kind")));
+    assert_eq!(
+        schema["properties"]["details"]["properties"]["place_kind"]["enum"],
+        json!(["generic", "specific"])
+    );
+    assert!(
+        request["systemInstruction"]["parts"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("details.place_kind")
+    );
+    value["details"]["place_kind"] = json!("other");
+    assert!(matches!(
+        topic_from(value.clone()),
+        Err(Error::InvalidOutput)
+    ));
+    value["details"]["place_kind"] = json!("specific");
+    assert_eq!(
+        topic_from(value.clone()).unwrap().place_kind(),
+        Some(PlaceKind::Specific)
+    );
+    value["category"] = json!("organism");
+    assert!(matches!(topic_from(value), Err(Error::InvalidOutput)));
 }

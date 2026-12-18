@@ -1,0 +1,10 @@
+{"category":"place","target":"도서관","questions":[["한국에 있어?","예"],["미국에도 있어?","예"],["두 나라에만 있어?","아니오"],["보통 실내에 있는 편이야?","아마도 예"]]}
+{"category":"place","target":"공항","questions":[["한국과 일본에 각각 하나 이상 있나요?","예"],["하나의 공항이 서울과 도쿄에 동시에 있나요?","아니오"]]}
+{"category":"place","target":"병원","questions":[["유럽에 하나도 없어?","아니오"],["유럽이나 아시아에 있나요?","예"]]}
+{"category":"place","target":"공원","questions":[["대개 건물 내부에 있나요?","아마도 아니오"]]}
+{"category":"place","target":"폭포","questions":[["아시아에 있나요?","예"],["아시아에만 존재해?","아니오"]]}
+{"category":"place","target":"서울","questions":[["한국에 있는 장소임?","예"],["미국에 있는 장소임?","아니오"],["유럽 혹은 아프리카에 있어?","아니오"]]}
+{"category":"place","target":"에펠탑","questions":[["미국에 있나요?","아니오"],["프랑스에 있나요?","예"]]}
+{"category":"place","target":"알프스산맥","questions":[["프랑스에 걸쳐 있나요?","예"],["스위스에도 걸쳐 있나요?","예"],["스위스에만 있어?","아니오"]]}
+{"category":"place","target":"공공 열람실","details":{"place_kind":"generic"},"history":[["아시아에는 없지?","예"]],"questions":[["한국에도 있나요?","예"]]}
+{"category":"place","target":"가상 전시관","details":{"place_kind":"specific","scope":"창원에만 있는 가상의 단일 전시관"},"questions":[["부산에 있나요?","아니오"],["한국에는 있나요?","예"]]}

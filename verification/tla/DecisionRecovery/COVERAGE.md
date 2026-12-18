@@ -58,3 +58,17 @@
 `BackoffElapsed`는 대기 시간 경과를 한 단계로 나타냅니다. 실제 설정의 횟수와 지연 계산은 `src/store/tests/flow/recovery.rs`에서 읽기 연결을 점유하고 확인합니다. 수신함과 대기열 모두에 대해 호출 직후 표식이 생긴 경우는 `src/store/tests/queue.rs`에서 대조합니다.
 
 기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
+
+## 완료 문답 수집
+
+기준 커밋 `f3d705c`의 정상 설정 4개와 반례 45개를 대조했습니다. `TWENTYQ_REPLAY_CAPTURE`를 켜면 `src/bot/answer.rs`가 기존의 1차 선택 결과와 2차 심사 여부를 확정 문답에 붙입니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`의 순서와 호출 횟수는 같습니다. `src/store/statistics.rs`에서 최초 완료 세션과 영수증을 모두 기록할 때만 `src/store/replay.rs`가 문답을 같은 저장점에 추가합니다. `Settle`과 `SettlementRollback`이 전적과 문답에 함께 적용되며 새로운 복구 전이는 없습니다.
+
+`src/store/tests/commit.rs`에서 영수증을 다시 읽어도 문답이 중복되거나 삭제 후 복원되지 않는지, 발송함 저장 실패 시 문답까지 취소되는지 확인합니다. `src/runtime/tests/replay/capture.rs`는 모의 심사와 저장·내보내기·재생을 대조합니다. 문답의 의미 정확도, 파일 출력, 보관 기한과 식별자 제외 여부는 TLA+ 검증 범위 밖입니다.
+
+## 장소 질문과 실패 기록
+
+기준 커밋 `f3d705c77b29bb5f6fd984d54543c123db1506e1` 위의 변경에서 장소 질문은 분류와 장소 범위, 이전 문답을 1차와 2차에 전달합니다. 지명에 대한 사실과 과거 답변을 구분하는 지침은 두 모델이 공유합니다. `src/decisions/tests.rs`는 같은 질문에 답변 이력만 달라지는 두 요청이 구별되는지 확인합니다. 장소 의미 해석과 정답률은 Rust 테스트와 별도 채점의 대상입니다.
+
+`Reserve` 다음에만 1차 요청을 보내며, 보류된 경우에는 `ReviewLease` 확인 후 한 번만 `ReviewInvoke`로 진행합니다. 시간 초과나 오류가 오류 안내로 확정되면 `src/decisions/failure.rs`가 실패 단계를 구분합니다. 수집을 켠 경우 `src/store/commit.rs`는 `Change::None`에서 실패 기록과 오류 안내를 기존 `Settle`의 같은 저장점에 기록합니다. 판정 실패는 질문 수, 승리, 대기열 후속 질문을 추가하지 않습니다. 소유권이 없거나 정산 여부가 불명확하면 기록을 만들기 위해 별도 쓰기나 호출을 시도하지 않습니다.
+
+`src/store/tests/flow/failed_properties.rs`는 답장 저장 실패 시 `SettlementRollback`이 실패 기록도 취소하는지, 임대 만료 후 미확정 호출이 재전송 없이 검토로 넘어가는지 확인합니다. `src/store/tests/flow/failed_properties/playback.rs`와 `src/runtime/tests/replay/capture.rs`에서 모의 오류 재현, 문항별 하한과 심사 경로를 검사합니다. TLA+ 모델은 파일 형식, 오류 코드, 문답 원문과 확률을 상태로 저장하지 않습니다.

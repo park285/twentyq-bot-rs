@@ -325,7 +325,12 @@ struct Logs<'a> {
 }
 
 impl Completion<'_> {
-    fn record(&self, tx: &Transaction<'_>, game: &Game<'_>, logs: &Logs<'_>) -> Result<(), Error> {
+    fn record(
+        &self,
+        tx: &Transaction<'_>,
+        game: &Game<'_>,
+        logs: &Logs<'_>,
+    ) -> Result<bool, Error> {
         let expected = (hash(self)?, hash(logs)?);
         let inserted = tx.execute(
             ANALYTICS,
@@ -340,7 +345,7 @@ impl Completion<'_> {
                 return Err(Error::CompletionConflict);
             }
         }
-        tx.execute(
+        let created = tx.execute(
             SESSION,
             params![
                 self.session_id,
@@ -354,7 +359,7 @@ impl Completion<'_> {
                 game.now
             ],
         )?;
-        Ok(())
+        Ok(inserted == 1 && created == 1)
     }
 }
 
@@ -410,6 +415,7 @@ pub(super) struct Finish<'a> {
     pub turn: &'a Turn,
     pub round: &'a Round,
     pub correct: bool,
+    pub capture: bool,
     pub now: i64,
 }
 
@@ -418,6 +424,7 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
         turn,
         round,
         correct,
+        capture,
         now,
     } = finish;
     let scope = turn.scope.id();
@@ -450,7 +457,10 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
     for player in &logs.logs {
         player.record(tx, &game)?;
     }
-    session.record(tx, &game, &logs)
+    if session.record(tx, &game, &logs)? && capture {
+        super::replay::save(tx, &session_id, finish, &players)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

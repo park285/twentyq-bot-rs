@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::category::Category;
 use crate::command::TopicRequest;
-use crate::game::Topic;
+use crate::game::{PlaceKind, Topic};
 use crate::model::Timeout;
 use crate::topics;
 
@@ -139,14 +139,15 @@ fn valid_component(value: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
 }
 
+pub(crate) fn valid_model_name(model: &str) -> bool {
+    valid_component(model) && model.starts_with("gemini-") && !model.starts_with("gemini-decision-")
+}
+
 fn model_name(env: &Env, field: &str) -> Result<String, Error> {
     let model = env
         .parse_or(field, DEFAULT_MODEL.to_owned())
         .map_err(|_| Error::Config)?;
-    if !valid_component(&model)
-        || !model.starts_with("gemini-")
-        || model.starts_with("gemini-decision-")
-    {
+    if !valid_model_name(&model) {
         return Err(Error::Config);
     }
     Ok(model)
@@ -379,16 +380,16 @@ impl Vertex {
             .filter(|c| *c == Category::Movie && !request.allows(*c))
             .collect::<Vec<_>>();
         let system = instructions(&PROMPTS.select_topic);
+        let schema = topic_schema(request);
         let deadline = tokio::time::Instant::now() + self.timeout;
         for _ in 0..4 {
             let input = json!({"requested_category": category, "excluded_categories":excluded, "banned_topics":banned});
             if tokio::time::Instant::now() >= deadline {
                 return Err(Error::Timeout);
             }
-            let value =
-                tokio::time::timeout_at(deadline, self.generate(&system, &input, &topic_schema()))
-                    .await
-                    .map_err(|_| Error::Timeout)??;
+            let value = tokio::time::timeout_at(deadline, self.generate(&system, &input, &schema))
+                .await
+                .map_err(|_| Error::Timeout)??;
             let topic = topic_from(value)?;
             if request.allows(topic.category)
                 && topics::eligible(&topic)
@@ -611,14 +612,19 @@ fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {
     key.contains(&crate::guard::compact(&initials))
 }
 
-fn topic_schema() -> Value {
+fn topic_schema(request: TopicRequest) -> Value {
+    let mut required = vec!["summary", "attributes", "aliases", "avoid_hints"];
+    if matches!(request, TopicRequest::Specific(Category::Place)) {
+        required.push("place_kind");
+    }
     let list = |max| json!({"type":"array","items":{"type":"string"},"maxItems":max});
     json!({
         "type":"object","additionalProperties":false,"required":["name","category","details"],
         "properties":{
             "name":{"type":"string"}, "category":{"type":"string","enum":Category::ALL},
-            "details":{"type":"object","additionalProperties":false,"required":["summary","attributes","aliases","avoid_hints"],
-                "properties":{"summary":{"type":"string"},"attributes":list(6),"aliases":list(4),"avoid_hints":list(3)}}
+            "details":{"type":"object","additionalProperties":false,"required":required,
+                "properties":{"summary":{"type":"string"},"attributes":list(6),"aliases":list(4),"avoid_hints":list(3),
+                    "place_kind":{"type":"string","enum":[PlaceKind::Generic, PlaceKind::Specific]}}}
         }
     })
 }
@@ -638,10 +644,16 @@ fn topic_from(value: Value) -> Result<Topic, Error> {
         attributes: Vec<String>,
         aliases: Vec<String>,
         avoid_hints: Vec<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        place_kind: Option<PlaceKind>,
     }
     let generated: Generated = serde_json::from_value(value).map_err(|_| Error::InvalidOutput)?;
     let details = generated.details;
-    if details.attributes.len() > 6 || details.aliases.len() > 4 || details.avoid_hints.len() > 3 {
+    if (generated.category == Category::Place) != details.place_kind.is_some()
+        || details.attributes.len() > 6
+        || details.aliases.len() > 4
+        || details.avoid_hints.len() > 3
+    {
         return Err(Error::InvalidOutput);
     }
     let Value::Object(details) = serde_json::to_value(details).map_err(|_| Error::InvalidOutput)?

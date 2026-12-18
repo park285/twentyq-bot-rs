@@ -13,9 +13,14 @@ use crate::game::{Exchange, Scale, Topic, Verdict};
 use questions::Batch;
 
 pub mod calibration;
+mod failure;
+#[cfg(test)]
+pub(crate) use failure::Cause;
+pub(crate) use failure::FailedJudgment;
 mod metrics;
 mod questions;
 mod response;
+pub(crate) use response::PropertyTrace;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -186,6 +191,14 @@ pub(crate) enum Outcome<T, E> {
 pub(crate) struct Screening<T, E> {
     pub evaluation: Evaluation<T>,
     pub outcome: Outcome<T, E>,
+    response: response::Validated,
+    thresholds: Thresholds,
+}
+
+impl Screening<Scale, PropertyEvidence> {
+    pub(crate) fn into_trace(self, review_model: Option<&str>) -> PropertyTrace {
+        self.response.into_trace(self.thresholds, review_model)
+    }
 }
 
 pub struct Decisions {
@@ -197,6 +210,8 @@ pub struct Decisions {
     thresholds: Thresholds,
     #[cfg(test)]
     test_endpoint: Option<String>,
+    #[cfg(test)]
+    pub(crate) replay_limits: Vec<(f64, f64)>,
 }
 
 impl Decisions {
@@ -246,6 +261,8 @@ impl Decisions {
             thresholds,
             #[cfg(test)]
             test_endpoint: None,
+            #[cfg(test)]
+            replay_limits: Vec::new(),
         })
     }
 
@@ -290,8 +307,19 @@ impl Decisions {
         question: &str,
         history: &[Exchange<'_>],
     ) -> Result<Screening<Scale, PropertyEvidence>, Error> {
+        let thresholds = self.thresholds;
+        #[cfg(test)]
+        let thresholds = match self.replay_limits.get(history.len()) {
+            Some(&(scope, answer)) => Thresholds {
+                scope,
+                answer,
+                ..thresholds
+            },
+            None => thresholds,
+        };
         self.screen(
             Batch::property(topic, question, history)?,
+            thresholds,
             response::Validated::property_route,
         )
         .await
@@ -304,6 +332,7 @@ impl Decisions {
     ) -> Result<Screening<PrimaryGuess, GuessEvidence>, Error> {
         self.screen(
             Batch::guess(topic, guess)?,
+            self.thresholds,
             response::Validated::guess_route,
         )
         .await
@@ -312,25 +341,29 @@ impl Decisions {
     async fn screen<T: Copy, E>(
         &self,
         batch: Batch,
+        thresholds: Thresholds,
         route: Classifier<T, E>,
     ) -> Result<Screening<T, E>, Error> {
         let mut routed = None;
         let evaluation = self.evaluate(&batch).await.and_then(|response| {
-            let decision = route(&response, self.thresholds)?;
+            let decision = route(&response, thresholds)?;
             let assessment = decision.assessment();
-            routed = Some(decision);
-            Ok(response.evaluation(assessment))
+            let evaluation = response.evaluation(assessment);
+            routed = Some((decision, response));
+            Ok(evaluation)
         });
         self.totals.observe(&evaluation);
         let evaluation = evaluation?;
-        let outcome = match routed {
-            Some(response::Route::Final(resolved)) => Outcome::Final(resolved),
-            Some(response::Route::Review(evidence)) => Outcome::Review(evidence, batch.input),
-            None => return Err(Error::InvalidResponse),
+        let (decision, response) = routed.ok_or(Error::InvalidResponse)?;
+        let outcome = match decision {
+            response::Route::Final(resolved) => Outcome::Final(resolved),
+            response::Route::Review(evidence) => Outcome::Review(evidence, batch.input),
         };
         Ok(Screening {
             evaluation,
             outcome,
+            response,
+            thresholds,
         })
     }
 

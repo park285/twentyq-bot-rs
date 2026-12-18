@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{Category, Game, Player, ResultKind, Value, json};
+use super::{Category, Game, Player, ResultKind, Value};
 use crate::decisions::calibration::Corpus;
 use crate::scope::digest;
 
@@ -71,8 +71,7 @@ impl Group {
             if q.history.as_array().map_or(&[][..], Vec::as_slice) != history {
                 return None;
             }
-            history
-                .push(json!({"question": q.text, "answer": if q.yes { "예" } else { "아니오" }}));
+            history.push(super::prior(&q.text, if q.yes { "예" } else { "아니오" }));
         }
         Some(Checks {
             questions,
@@ -149,6 +148,7 @@ pub(super) fn load(games: &[Game], lines: &str) -> Option<Vec<Trial>> {
                 topic_sha256: Some(reference),
                 result: ResultKind::Correct,
                 hints: 0,
+                transcript_v1: None,
                 players: vec![Player {
                     questions: 3,
                     wrong: 1,
@@ -171,7 +171,7 @@ mod tests {
         games.push(Game::parse(GAMES.lines().next().unwrap()).unwrap());
         let reordered = SAMPLES.lines().rev().collect::<Vec<_>>().join("\n");
         let plans = load(&games, &reordered).unwrap();
-        assert_eq!(plans.len(), 2);
+        assert_eq!(plans.len(), 3);
         let food = plans
             .iter()
             .find(|p| p.game.category == Category::Food)

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
     Assessment, Error, Evaluation, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved, Scale,
@@ -22,7 +22,7 @@ struct Feedback {
     block_reason: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Answer {
     #[serde(rename = "type")]
@@ -63,6 +63,65 @@ impl Answer {
 }
 
 pub(super) struct Validated(Response);
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropertyTrace {
+    model: String,
+    scope_min: f64,
+    answer_min: f64,
+    answers: BTreeMap<String, Answer>,
+    pub(crate) review_model: Option<String>,
+}
+
+impl PropertyTrace {
+    pub(crate) fn validate(&self, observed: Option<Scale>) -> Result<(), Error> {
+        let limits = Thresholds::new(self.scope_min, self.answer_min, 1.0, 1.0)?;
+        if self.model != super::MODEL
+            || self
+                .review_model
+                .as_deref()
+                .is_some_and(|model| !crate::vertex::valid_model_name(model))
+        {
+            return Err(Error::InvalidInput);
+        }
+        let response = self.response();
+        let validated = validate(
+            &super::questions::property_questions(),
+            &serde_json::to_vec(&response).map_err(|_| Error::InvalidInput)?,
+        )?;
+        match (validated.property_route(limits)?, &self.review_model) {
+            (Route::Final(Resolved::Judged(answer)), None) if Some(answer) == observed => Ok(()),
+            (Route::Review(_), Some(_)) => Ok(()),
+            _ => Err(Error::InvalidResponse),
+        }
+    }
+
+    pub(crate) fn response(&self) -> serde_json::Value {
+        serde_json::json!({"answers": self.answers})
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn limits(&self) -> (f64, f64) {
+        (self.scope_min, self.answer_min)
+    }
+}
+
+impl Validated {
+    pub(super) fn into_trace(
+        self,
+        thresholds: Thresholds,
+        review_model: Option<&str>,
+    ) -> PropertyTrace {
+        PropertyTrace {
+            model: super::MODEL.to_owned(),
+            scope_min: thresholds.scope,
+            answer_min: thresholds.answer,
+            answers: self.0.answers,
+            review_model: review_model.map(str::to_owned),
+        }
+    }
+}
 
 pub(super) fn validate(
     questions: &super::questions::Questions,

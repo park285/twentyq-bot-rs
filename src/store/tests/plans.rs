@@ -230,3 +230,80 @@ async fn room_activity_starts_at_the_session_window_and_looks_up_each_log() {
         Ok(())
     }).await.unwrap();
 }
+
+fn failure_paths(db: &Connection, cutoff: i64) -> Result<(), Error> {
+    let remove_failures = explain(
+        db,
+        include_str!("../queries/expire/game_replay_failures.sql"),
+        [cutoff, 500],
+    )?;
+    let failures = explain(db, include_str!("../queries/export_failures.sql"), [cutoff])?;
+    for plan in [&remove_failures, &failures] {
+        assert!(
+            plan.contains("replay_failure_expiration")
+                && !plan.contains("TEMP B-TREE")
+                && !plan.contains("SCAN game_replay_failures"),
+            "{plan}"
+        );
+    }
+    println!("{cutoff}\n{remove_failures}\n{failures}");
+    Ok(())
+}
+
+fn replay_paths(db: &Connection) -> Result<(), Error> {
+    let players = explain(db, include_str!("../queries/export_players.sql"), ["s42"])?;
+    assert!(
+        players.contains("SEARCH l ")
+            && players.contains("session_id=?")
+            && !players.contains("TEMP B-TREE"),
+        "{players}"
+    );
+    let delete = explain(
+        db,
+        include_str!("../queries/expire/game_sessions.sql"),
+        [1024, 500],
+    )?;
+    assert!(
+        delete.contains("sessions_completed")
+            && delete.contains("game_replay_transcripts")
+            && !delete.contains("SCAN game_replay_transcripts"),
+        "{delete}"
+    );
+    for cutoff in [1, 1024, 2047] {
+        let expire = explain(
+            db,
+            include_str!("../queries/expire/game_replay_transcripts.sql"),
+            [cutoff, 500],
+        )?;
+        assert!(
+            expire.contains("replay_expiration") && !expire.contains("TEMP B-TREE"),
+            "{expire}"
+        );
+        let export = explain(db, include_str!("../queries/export_replays.sql"), [cutoff])?;
+        assert!(
+            export.contains("session_id=?")
+                && export.contains("replay_expiration")
+                && !export.contains("TEMP B-TREE"),
+            "{export}"
+        );
+        failure_paths(db, cutoff)?;
+        println!("{cutoff}\n{expire}\n{export}\n{players}\n{delete}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn replay_expiration_and_player_reads_use_indexes() {
+    let (_temp, store) = setup().await;
+    store.write(Priority::Normal, |tx,_| {
+        replay_paths(tx)?;
+        tx.execute_batch("
+            WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<2048)
+            INSERT INTO game_sessions SELECT i,'s'||i,'room-'||(i%32),'food','item','CORRECT',1,0,0,i,i FROM ids;
+            INSERT INTO game_logs SELECT id,chat_id,'u'||id,'name',category,0,0,0,result,target,completed_at,created_at,session_id FROM game_sessions;
+            INSERT INTO game_replay_transcripts SELECT session_id,'{}',id FROM game_sessions;
+            INSERT INTO game_replay_failures SELECT id,'{}',id FROM game_sessions;
+            ANALYZE;")?;
+        replay_paths(tx)
+    }).await.unwrap();
+}

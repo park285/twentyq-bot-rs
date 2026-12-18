@@ -1,95 +1,34 @@
 use super::*;
 use crate::category::Category;
-use serde::Deserialize;
 use sqlitedb::rusqlite::{Connection, OpenFlags};
 
+mod capture;
 mod checks;
 mod driver;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Player {
-    questions: u8,
-    wrong: u8,
-    won: bool,
-}
+use crate::store::replay::{Game, Player, ResultKind, Transcript};
 
-#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "UPPERCASE")]
-enum ResultKind {
-    Correct,
-    Surrender,
-}
-
-impl ResultKind {
-    const fn label(self) -> &'static str {
-        match self {
-            Self::Correct => "CORRECT",
-            Self::Surrender => "SURRENDER",
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Game {
-    category: Category,
-    topic_sha256: Option<String>,
-    result: ResultKind,
-    players: Vec<Player>,
-    hints: u8,
-}
-
-struct Roles {
-    starter: usize,
-    hint: Option<usize>,
+fn prior(question: &str, answer: &str) -> Value {
+    json!({"question": question, "answer": answer})
 }
 
 impl Game {
     fn parse(line: &str) -> Result<Self, &'static str> {
         let game: Self = jsonv::from_str(line).map_err(|_| "invalid fields")?;
-        let won = game.result == ResultKind::Correct;
-        let valid = game.hints <= 1
-            && (1..=32).contains(&game.players.len())
-            && game.players.iter().filter(|p| p.won).count() == usize::from(won)
-            && game.topic_sha256.is_some() == won
-            && game.topic_sha256.as_ref().is_none_or(|s| {
-                s.len() == 64
-                    && s.bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            });
-        if !valid {
-            return Err("inconsistent player, result or topic data");
-        }
-        if game.questions() > crate::game::round::MAX_QUESTIONS {
-            return Err("more than 40 property questions");
-        }
-        if let Some(hash) = &game.topic_sha256
-            && crate::topics::Catalog::archived_topic(game.category, hash).is_none()
-        {
-            return Err("topic is absent from the public catalog for this category");
-        }
-        game.roles()?;
+        game.validate()?;
         Ok(game)
     }
 
-    fn roles(&self) -> Result<Roles, &'static str> {
-        let mut unregistered = self
-            .players
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| p.questions == 0 && p.wrong == 0 && !p.won)
-            .map(|(index, _)| index);
-        let starter = unregistered.next().unwrap_or(0);
-        let hint = (self.hints == 1).then(|| unregistered.next().unwrap_or(starter));
-        if unregistered.next().is_some() {
-            return Err("too few actions to register all players");
-        }
-        Ok(Roles { starter, hint })
-    }
-
-    fn questions(&self) -> usize {
-        self.players.iter().map(|p| usize::from(p.questions)).sum()
+    fn pin(&self, service: &mut Service) -> String {
+        service.bot.pin_replay_topic(
+            self.category,
+            self.topic_sha256.as_deref(),
+            self.transcript_v1
+                .iter()
+                .flat_map(|t| &t.questions)
+                .map(|q| q.trace.limits())
+                .collect(),
+        )
     }
 
     fn guess_rounds(&self) -> impl Iterator<Item = impl Iterator<Item = usize>> {
@@ -281,7 +220,7 @@ async fn archived_games() {
 async fn run_game(n: usize, game: &Game, checks: Option<&checks::Checks>) -> Calls {
     let budget =
         Duration::from_secs(60) + Duration::from_secs(u64::try_from(game.wrong()).unwrap());
-    let calls = timeout(budget, play(game, checks))
+    let calls = timeout(budget, play(game, checks, None))
         .await
         .unwrap_or_else(|_| panic!("game {} did not settle", n + 1));
     calls.check(game, checks.is_some());
@@ -337,6 +276,12 @@ impl Calls {
         assert_eq!(self.accepts, wins);
         let questions = if labeled {
             game.questions()
+        } else if let Some(script) = &game.transcript_v1 {
+            script
+                .questions
+                .iter()
+                .filter(|q| q.trace.review_model.is_some())
+                .count()
         } else {
             usize::from(game.questions() > 0)
         };
@@ -361,18 +306,20 @@ impl Calls {
     }
 }
 
-async fn play(game: &Game, checks: Option<&checks::Checks>) -> Calls {
+async fn play(game: &Game, checks: Option<&checks::Checks>, export: Option<&Path>) -> Calls {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     tls::certificate(dir.path());
     let endpoint = tls::server(dir.path());
     let server = tls::server(dir.path());
     let addr = server.local_addr().unwrap();
-    let env = test_settings(dir.path(), endpoint.local_addr().unwrap(), true);
-    let (store, mut service, listener) = service_with_settings(env).await;
-    let target = Arc::get_mut(&mut service)
-        .unwrap()
-        .bot
-        .pin_replay_topic(game.category, game.topic_sha256.as_deref());
+    let (store, mut service, listener) = service_with_settings(service_settings(
+        dir.path(),
+        endpoint.local_addr().unwrap(),
+        true,
+        export.is_some(),
+    ))
+    .await;
+    let target = game.pin(Arc::get_mut(&mut service).unwrap());
     let (tx, rx) = mpsc::channel(8);
     let peer_stop = CancellationToken::new();
     let peer = spawn_peer(endpoint, tx, peer_stop.clone());
@@ -404,7 +351,9 @@ async fn play(game: &Game, checks: Option<&checks::Checks>) -> Calls {
     peer_stop.cancel();
     assert_eq!(peer.await.unwrap(), iris_h3::Drained::Complete);
     close_store(store).await;
-    game.check(&dir.path().join("db/game.db"), &target, checks.is_some());
+    let file = dir.path().join("db/game.db");
+    game.check(&file, &target, checks.is_some());
+    capture::check(&file, export);
     calls
 }
 

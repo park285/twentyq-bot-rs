@@ -141,7 +141,8 @@ impl Bot {
             return Err(Error::Settings);
         }
         Ok(Self {
-            writer: store::GameWriter::new(&store),
+            writer: store::GameWriter::new(&store)
+                .with_capture(env.bool("TWENTYQ_REPLAY_CAPTURE")?.unwrap_or(false)),
             store,
             prefix,
             access: Access::from_env(env)?,
@@ -157,7 +158,9 @@ impl Bot {
         &mut self,
         category: crate::category::Category,
         reference: Option<&str>,
+        limits: Vec<(f64, f64)>,
     ) -> String {
+        self.decisions.replay_limits = limits;
         self.catalog.pin_replay_topic(category, reference)
     }
 
@@ -404,29 +407,31 @@ impl Bot {
     fn response_plan(action: Result<Plan, Error>, command: &Command<'_>) -> Result<Plan, Error> {
         Ok(match action {
             Ok(plan) => plan,
-            Err(Error::Decisions(error)) => {
-                let key = match error {
-                    decisions::Error::Blocked => "error.ai_safety_block",
-                    decisions::Error::InvalidInput => "error.invalid_question.default",
-                    decisions::Error::Timeout => "error.ai_timeout",
-                    _ => "error.generic_error",
-                };
-                Plan::reply(fixed(key))
-            }
+            Err(Error::Decisions(error)) => Self::decision_error(&error),
             Err(Error::State(store::Error::InvalidData))
                 if matches!(command, Command::UserStats(_)) =>
             {
                 Plan::reply(fixed("error.generic_error"))
             }
-            Err(Error::Generation(error)) => {
-                let key = match error {
-                    vertex::Error::Timeout => "error.ai_timeout",
-                    _ => "error.generic_error",
-                };
-                Plan::reply(fixed(key))
-            }
+            Err(Error::Generation(error)) => Self::generation_error(&error),
             Err(error) => return Err(error),
         })
+    }
+
+    fn decision_error(error: &decisions::Error) -> Plan {
+        Plan::reply(fixed(match error {
+            decisions::Error::Blocked => "error.ai_safety_block",
+            decisions::Error::InvalidInput => "error.invalid_question.default",
+            decisions::Error::Timeout => "error.ai_timeout",
+            _ => "error.generic_error",
+        }))
+    }
+
+    fn generation_error(error: &vertex::Error) -> Plan {
+        Plan::reply(fixed(match error {
+            vertex::Error::Timeout => "error.ai_timeout",
+            _ => "error.generic_error",
+        }))
     }
 
     fn with_prefix(&self, key: &str) -> String {

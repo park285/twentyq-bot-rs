@@ -5,7 +5,7 @@ use std::time::Duration;
 use envutil::Env;
 use google_cloud_auth::credentials::anonymous;
 use http::StatusCode;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlitedb::rusqlite::params;
 use tokio::net::TcpListener;
 
@@ -130,6 +130,7 @@ async fn signed_start_question_duplicate_and_exact_win_need_only_one_decision_re
     assert_eq!(round.questions.len(), 1);
     assert_eq!(round.players.len(), 1);
     assert!(!round.players.contains_key("u2"));
+    assert!(round.questions[0].trace.is_none());
     let answer = format!("/스자 정답 {}", round.topic.name);
     local(&store, &game, ("win", &answer), "u2").await;
     assert!(reply(&store, "win", "reply").await.contains("정답입니다"));
@@ -884,14 +885,51 @@ async fn room_report_groups_accounts_and_uses_their_latest_display_name() {
     assert_eq!(report.matches("동명: 2판").count(), 2, "{report}");
 }
 
+mod failed_properties;
+
 async fn review_bot(store: &Arc<Store>) -> (Bot, TcpListener, TcpListener) {
-    let env = Env::from_pairs([
-        ("TWENTYQ_COMMAND_PREFIX", "/스자"),
-        ("TWENTYQ_DECISION_REVIEW_ENABLED", "true"),
-    ]);
-    let (decisions, first) = local_client().await;
+    review_bot_with_capture(store, false).await
+}
+
+async fn review_bot_with_capture(
+    store: &Arc<Store>,
+    capture: bool,
+) -> (Bot, TcpListener, TcpListener) {
+    review_bot_configured(store, capture, crate::decisions::tests::thresholds(), None).await
+}
+
+async fn review_bot_configured(
+    store: &Arc<Store>,
+    capture: bool,
+    limits: crate::decisions::Thresholds,
+    failure: Option<&crate::decisions::FailedJudgment>,
+) -> (Bot, TcpListener, TcpListener) {
+    use crate::decisions::{Cause, FailedJudgment};
+    let (review_model, missing_credentials) = match failure {
+        Some(FailedJudgment::Review { cause, trace }) => (
+            trace.review_model.as_deref(),
+            matches!(cause, Cause::Authentication),
+        ),
+        _ => (None, false),
+    };
+    let env = Env::from_pairs(
+        [
+            (
+                "TWENTYQ_REPLAY_CAPTURE",
+                if capture { "true" } else { "false" },
+            ),
+            ("TWENTYQ_COMMAND_PREFIX", "/스자"),
+            ("TWENTYQ_DECISION_REVIEW_ENABLED", "true"),
+        ]
+        .into_iter()
+        .chain(review_model.map(|name| ("CHAT_MODEL", name))),
+    );
+    let (decisions, first) = crate::decisions::tests::local_client_with(limits).await;
     let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let vertex = Vertex::local_gemini(&env, &decisions, &second);
+    let mut vertex = Vertex::local_gemini(&env, &decisions, &second);
+    if missing_credentials {
+        vertex.use_anonymous_credentials();
+    }
     let queue = QueueLimits {
         capacity: 5_u32.try_into().unwrap(),
         ttl: Duration::from_secs(300),
@@ -1771,4 +1809,31 @@ async fn explicitly_separated_endings_are_not_absorbed_into_a_longer_catalog_nam
         game.pending_once(SCOPE, budget()).await.unwrap(),
         Progress::Idle
     );
+}
+
+#[tokio::test]
+async fn an_existing_place_round_preserves_the_observed_dialogue_for_followups() {
+    let (_temp, store) = setup().await;
+    store.write(sqlitedb::Priority::Normal, |tx,clock| {
+        let now = clock.now()?;
+        let details = json!({"category":"장소","quality":"generic_common_topic","source":"twentyq_generic_quality_v2"});
+        let secret = json!({"category":"place","target":"병원","intro":"","description":details.to_string()});
+        tx.execute(include_str!("../queries/save_round.sql"),
+            params![SCOPE, secret.to_string(), now+600_000,now])?;
+        let item = json!({"questionNumber":1,"question":"아시아에 있어?","answer":"아니오","isChain":false});
+        tx.execute(include_str!("../queries/save_history.sql"),
+            params![SCOPE, item.to_string(), now+600_000,now])?;
+        Ok(())
+    }).await.unwrap();
+    let (game, listener) = bot(&store, &[]).await;
+    admit(&store, "next", "/스자 한국에도 있어?", "u1").await;
+    let input = evaluate(&game, listener, &property("yes", 0.98), false).await;
+    assert_eq!(input["place_kind"], "generic");
+    assert_eq!(
+        input["history"],
+        json!([{"question":"아시아에 있어?","answer":"아니오"}])
+    );
+    let text = reply(&store, "next", "reply").await;
+    assert!(text.contains("Q1 아시아에 있어? | A 아니오"));
+    assert!(text.contains("Q2 한국에도 있어? | A 예"));
 }

@@ -54,6 +54,8 @@ pub(super) struct HistoryItem {
     pub question: String,
     pub answer: String,
     pub is_chain: bool,
+    #[serde(rename = "replayTraceV1", skip_serializing_if = "Option::is_none")]
+    pub trace: Option<crate::decisions::PropertyTrace>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -93,6 +95,7 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
                 question: item.question,
                 answer: item.answer.parse().map_err(|_| Error::InvalidData)?,
                 chain: item.is_chain,
+                trace: item.trace,
                 user: item.user_id,
             }),
             -1 => hints.push(Hint {

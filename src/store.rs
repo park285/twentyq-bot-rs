@@ -21,6 +21,8 @@ mod inbox;
 mod message;
 mod outbox;
 mod queue;
+pub(crate) mod replay;
+pub use replay::{ExportError, ReplayExport};
 mod reports;
 mod snapshot;
 mod statistics;
@@ -64,6 +66,14 @@ const MIGRATIONS: &[Migration] = &[
     Migration::from_static(
         "0008_synonym_keys.sql",
         include_str!("store/migrations/0008_synonym_keys.sql"),
+    ),
+    Migration::from_static(
+        "0009_replay.sql",
+        include_str!("store/migrations/0009_replay.sql"),
+    ),
+    Migration::from_static(
+        "0010_replay_failures.sql",
+        include_str!("store/migrations/0010_replay_failures.sql"),
     ),
 ];
 
@@ -469,6 +479,10 @@ fn immutable_uri(path: &Path) -> Result<String, Error> {
 }
 
 fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error> {
+    check_connection(&read_only(path, immutable)?, now)
+}
+
+fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
     let conn = if immutable {
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
             | OpenFlags::SQLITE_OPEN_NO_MUTEX
@@ -480,7 +494,7 @@ fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error>
     };
     conn.busy_timeout(Duration::from_secs(5))?;
     conn.execute_batch("PRAGMA query_only = 1; PRAGMA temp_store = memory;")?;
-    check_connection(&conn, now)
+    Ok(conn)
 }
 
 fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
@@ -506,7 +520,15 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
-    if applied.len() != if indexed { MIGRATIONS.len() } else { 7 } {
+    let replay = tx.table_exists(None, "game_replay_transcripts")?;
+    let failures = tx.table_exists(None, "game_replay_failures")?;
+    if !matches!(
+        (applied.len(), indexed, replay, failures),
+        (7, false, false, false)
+            | (8, true, false, false)
+            | (9, true, true, false)
+            | (10, true, true, true)
+    ) {
         return Err(Error::InvalidData);
     }
     for ((version, name, sum), (expected, migration)) in
