@@ -70,6 +70,7 @@ impl Session {
 
 pub struct Mutation {
     pub change: Change,
+    pub failed_property: Option<Box<crate::store::replay::FailedProperty>>,
     pub participation: Participation,
 }
 
@@ -100,6 +101,7 @@ impl Plan {
         Self {
             mutation: Mutation {
                 change,
+                failed_property: None,
                 participation: Participation::None,
             },
             replies,

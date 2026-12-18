@@ -34,6 +34,7 @@ select_topic:
         - movie
         - idiom_proverb
     - "Prefer targets with a clear ordinary Korean meaning and a stable game boundary."
+    - "For the place category, set details.place_kind to generic for a type of place that can have multiple instances, or specific for one identifiable place or geographic feature. Omit place_kind for all other categories."
     - "When adding details, make the answer boundary explicit enough for later yes/no judgement using summary, useful attributes, aliases, and avoid_hints."
     - "Choose one concrete, guessable member rather than a broad category whose members are separate valid answers (e.g. 견과류, 감정, 색, 숫자, 계절, 스포츠, 생선, 악기, 언어)."
     - "For specific named topics, details.summary may include stable identity-level context, but avoid direct giveaway clues in avoid_hints."

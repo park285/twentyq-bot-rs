@@ -21,6 +21,8 @@ const RUNTIME: &[&str] = &[
     include_str!("queries/expire/game_runtime_categories.sql"),
     include_str!("queries/expire/game_runtime_hint_counts.sql"),
     include_str!("queries/expire/game_runtime_history.sql"),
+    include_str!("queries/expire/game_replay_transcripts.sql"),
+    include_str!("queries/expire/game_replay_failures.sql"),
     include_str!("queries/expire/game_runtime_players.sql"),
     include_str!("queries/expire/game_runtime_wrong_guesses.sql"),
     include_str!("queries/expire/game_runtime_surrender_votes.sql"),

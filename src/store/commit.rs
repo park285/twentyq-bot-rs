@@ -107,6 +107,7 @@ struct Apply<'a> {
     turn: &'a Turn,
     now: i64,
     received_at: i64,
+    capture: bool,
     expires: i64,
     retention: Duration,
 }
@@ -184,6 +185,7 @@ impl Apply<'_> {
                 turn: self.turn,
                 round,
                 correct,
+                capture: self.capture,
                 now: self.now,
             },
         )?;
@@ -298,6 +300,7 @@ impl Apply<'_> {
             question: "힌트 #1".into(),
             answer: text.to_owned(),
             is_chain: false,
+            trace: None,
             user_id: None,
             thought_signature: None,
         })?;
@@ -359,7 +362,14 @@ impl Apply<'_> {
             self.register(plan.participation)?;
         }
         match &plan.change {
-            Change::None | Change::Start(_) => (),
+            Change::None => {
+                if self.capture
+                    && let Some(failure) = &plan.failed_property
+                {
+                    failure.save(self.tx, self.now)?;
+                }
+            }
+            Change::Start(_) => (),
             Change::Clear => clear(self.tx, &self.id)?,
             Change::Ballot(vote) => self.ballot(vote)?,
             Change::Surrender => self.finish(round.ok_or(Error::Stale)?, false)?,
@@ -380,6 +390,11 @@ impl Apply<'_> {
                     question: answer.question.clone(),
                     answer: answer.answer.text().to_owned(),
                     is_chain: answer.chain,
+                    trace: if self.capture {
+                        answer.trace.clone()
+                    } else {
+                        None
+                    },
                     user_id: answer.user.clone(),
                     thought_signature: None,
                 })?;
@@ -404,7 +419,20 @@ pub struct GameCommit {
 
 type Admissions = Option<Vec<workercontract::AdmissionResult>>;
 
+#[derive(Clone, Copy, Default)]
+struct Capture {
+    enabled: bool,
+    until: Option<i64>,
+}
+
+impl Capture {
+    fn active(self, now: i64) -> bool {
+        self.enabled && self.until.is_none_or(|end| now < end)
+    }
+}
+
 struct Prepared {
+    capture: Capture,
     claim: Claim,
     turn: Turn,
     session: Session,
@@ -491,6 +519,7 @@ impl Prepared {
             turn,
             now,
             received_at: claim.received_at(tx)?,
+            capture: self.capture.active(now),
             expires: deadline(now, SESSION_TTL)?,
             retention: self.retention,
         };
@@ -516,6 +545,7 @@ impl Prepared {
 }
 
 pub struct GameWriter {
+    capture: Capture,
     store: Arc<Store>,
     jobs: Arc<WriteBatch<Prepared>>,
 }
@@ -523,9 +553,19 @@ pub struct GameWriter {
 impl GameWriter {
     pub(crate) fn new(store: &Arc<Store>) -> Self {
         Self {
+            capture: Capture::default(),
             store: Arc::clone(store),
             jobs: WriteBatch::new(store, sqlitedb::Priority::High),
         }
+    }
+
+    pub(crate) const fn with_capture(mut self, enabled: bool, until: Option<i64>) -> Self {
+        self.capture = Capture { enabled, until };
+        self
+    }
+
+    pub(crate) fn captures_replays(&self) -> Result<bool, Error> {
+        Ok(self.capture.enabled && self.capture.active(self.store.now()?))
     }
 
     pub(crate) async fn commit(
@@ -551,6 +591,7 @@ impl GameWriter {
             .checked_add(policy.timeout.saturating_mul(2))
             .ok_or(Error::Time)?;
         let request = Prepared {
+            capture: self.capture,
             timeout: policy.timeout,
             claim,
             turn,

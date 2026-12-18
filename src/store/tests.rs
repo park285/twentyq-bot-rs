@@ -2,6 +2,7 @@ mod commit;
 mod flow;
 mod plans;
 mod queue;
+mod replay;
 mod synonyms;
 use std::sync::Arc;
 

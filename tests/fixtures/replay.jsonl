@@ -1,3 +1,4 @@
 {"category":"food","topic_sha256":"2b7e75051be2c51a0337cb5b012dc696bf38c862893320029b90145ba66966ee","result":"CORRECT","hints":1,"players":[{"questions":1,"wrong":2,"won":true},{"questions":22,"wrong":1,"won":false}]}
 {"category":"object","topic_sha256":null,"result":"SURRENDER","hints":0,"players":[{"questions":0,"wrong":0,"won":false},{"questions":1,"wrong":0,"won":false}]}
 {"category":"organism","topic_sha256":"fbd1f98ced90a29bfbc97ad6b7a582d8f33dc75e487722dd61ed5afb56d731a3","result":"CORRECT","hints":0,"players":[{"questions":0,"wrong":0,"won":true}]}
+{"category":"place","topic_sha256":"ca6c419327ce5a9d7e624ccac8219f676ea74b4c3cd58c6032ed39a8536aca67","result":"CORRECT","hints":0,"players":[{"questions":2,"wrong":1,"won":true}]}

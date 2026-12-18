@@ -24,6 +24,8 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 
 ### 게임 기록 재현
 
+완료 기록이 있는 **격리된 백업 사본**에서 `twentyq-state export-games SNAPSHOT NEW_FILE`로 참가자별 집계를 내보낼 수 있습니다. 문답 수집을 켠 환경에서는 `export-replays`로 완료한 게임의 문답과 판정 경로를, `export-failures`로 속성 질문의 모델 오류를 따로 내보내 로컬에서 재생할 수 있습니다. [수집과 내보내기](docs/replay.md#문답-수집과-내보내기)에서 보관 기간, 개인정보 처리와 실행 명령을 확인하십시오.
+
 기본 Rust 테스트는 [합성 게임](tests/fixtures/replay.jsonl)과 [주제별 판정 사례](tests/fixtures/topic-checks.jsonl)를 함께 실행합니다. `make replay`는 비공개 `private/game-replay.jsonl`과 `private/topic-checks.jsonl`을 연결해 같은 절차를 실행합니다. [게임 재현 절차](docs/replay.md)에서 필요한 입력과 결과 해석 방법을 확인하십시오.
 
 ## 게임 진행
@@ -41,6 +43,8 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `/20q 포기`, `/20q 동의` | 시작·질문·정답 시도·힌트로 참여한 사람만 투표합니다. 투표 중 합류한 사람까지 포함한 과반수의 동의로 종료합니다. 필요한 표는 최대 3표입니다. |
 | `/20q 전적`, `/20q 전적 룸 일간` | 개인 또는 방 전적 조회 |
 | `/20q 모델` | 모델과 전송 방식 조회 |
+
+장소 게임에서 ‘한국에 있어?’라고 물으면 공항 같은 장소 유형은 한국에 실제 사례가 있는지, 서울 같은 지명은 그곳 자체가 한국에 있는지 판단합니다. ‘한국에만 있어?’는 다른 나라에 있는지도 따집니다. [장소 질문의 판정 기준](docs/decisions.md#장소-질문의-범위)을 참고하십시오.
 
 생물·음식·사물·장소·개념·영화·사자성어/속담의 7개 분류를 제공합니다. 분류를 생략하면 영화는 제외합니다. 형식 오류·정책 차단·외부 확인 필요 응답과 공급자 오류에서는 점수와 정답 대기 시간을 바꾸지 않습니다. [판정 설계와 한국어 평가 방법](docs/decisions.md)에서 임계값을 정하는 절차를 확인하십시오.
 
@@ -64,6 +68,8 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `TWENTYQ_API_KEY`, `ADMIN_API_KEY` | 조회 및 관리용 `X-API-Key`. 서로 다른 값을 사용 |
 | `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
 | `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
+| `TWENTYQ_REPLAY_CAPTURE` | 기본값 `false`. 켜면 완료한 게임의 문답과 판정 근거, 실패한 속성 질문과 오류 정보를 각각 7일간 보관합니다. 질문 본문에 개인정보가 포함될 수 있습니다 |
+| `TWENTYQ_REPLAY_CAPTURE_UNTIL` | 선택 사항. RFC 3339 시각에 새 기록 수집을 종료합니다. 생략하면 수집을 끌 때까지 유지합니다 |
 | `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
 | `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-4-hydrogen`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |

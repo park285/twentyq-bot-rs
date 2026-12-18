@@ -43,6 +43,8 @@ pub enum Error {
     Config(#[from] envutil::Error),
     #[error("invalid worker budget or command prefix")]
     Settings,
+    #[error("TWENTYQ_REPLAY_CAPTURE_UNTIL must be an RFC 3339 timestamp")]
+    CaptureDeadline,
     #[error("game preparation timed out")]
     Timeout,
 }
@@ -126,6 +128,19 @@ pub struct Bot {
     queue: QueueLimits,
 }
 
+fn capture_deadline(env: &Env) -> Result<Option<i64>, Error> {
+    let Some(value) = env.get("TWENTYQ_REPLAY_CAPTURE_UNTIL") else {
+        return Ok(None);
+    };
+    let deadline =
+        time::OffsetDateTime::parse(value, &time::format_description::well_known::Rfc3339)
+            .map_err(|_| Error::CaptureDeadline)?;
+    let millis = deadline.unix_timestamp_nanos().div_euclid(1_000_000);
+    Ok(Some(
+        i64::try_from(millis).map_err(|_| Error::CaptureDeadline)?,
+    ))
+}
+
 impl Bot {
     pub fn new(
         store: Arc<Store>,
@@ -141,7 +156,10 @@ impl Bot {
             return Err(Error::Settings);
         }
         Ok(Self {
-            writer: store::GameWriter::new(&store),
+            writer: store::GameWriter::new(&store).with_capture(
+                env.bool("TWENTYQ_REPLAY_CAPTURE")?.unwrap_or(false),
+                capture_deadline(env)?,
+            ),
             store,
             prefix,
             access: Access::from_env(env)?,
@@ -157,7 +175,9 @@ impl Bot {
         &mut self,
         category: crate::category::Category,
         reference: Option<&str>,
+        limits: Vec<(f64, f64)>,
     ) -> String {
+        self.decisions.replay_limits = limits;
         self.catalog.pin_replay_topic(category, reference)
     }
 
@@ -298,6 +318,7 @@ impl Bot {
             | Error::Generation(_)
             | Error::Topics(_)
             | Error::Config(_)
+            | Error::CaptureDeadline
             | Error::Settings => return Err(error),
         };
         self.store.fail(claim, failure, policy).await?;
@@ -404,29 +425,31 @@ impl Bot {
     fn response_plan(action: Result<Plan, Error>, command: &Command<'_>) -> Result<Plan, Error> {
         Ok(match action {
             Ok(plan) => plan,
-            Err(Error::Decisions(error)) => {
-                let key = match error {
-                    decisions::Error::Blocked => "error.ai_safety_block",
-                    decisions::Error::InvalidInput => "error.invalid_question.default",
-                    decisions::Error::Timeout => "error.ai_timeout",
-                    _ => "error.generic_error",
-                };
-                Plan::reply(fixed(key))
-            }
+            Err(Error::Decisions(error)) => Self::decision_error(&error),
             Err(Error::State(store::Error::InvalidData))
                 if matches!(command, Command::UserStats(_)) =>
             {
                 Plan::reply(fixed("error.generic_error"))
             }
-            Err(Error::Generation(error)) => {
-                let key = match error {
-                    vertex::Error::Timeout => "error.ai_timeout",
-                    _ => "error.generic_error",
-                };
-                Plan::reply(fixed(key))
-            }
+            Err(Error::Generation(error)) => Self::generation_error(&error),
             Err(error) => return Err(error),
         })
+    }
+
+    fn decision_error(error: &decisions::Error) -> Plan {
+        Plan::reply(fixed(match error {
+            decisions::Error::Blocked => "error.ai_safety_block",
+            decisions::Error::InvalidInput => "error.invalid_question.default",
+            decisions::Error::Timeout => "error.ai_timeout",
+            _ => "error.generic_error",
+        }))
+    }
+
+    fn generation_error(error: &vertex::Error) -> Plan {
+        Plan::reply(fixed(match error {
+            vertex::Error::Timeout => "error.ai_timeout",
+            _ => "error.generic_error",
+        }))
     }
 
     fn with_prefix(&self, key: &str) -> String {
@@ -647,5 +670,24 @@ fn admin_plan(command: Admin, round: Option<&Round>) -> Plan {
                 ))],
             ),
         },
+    }
+}
+
+#[cfg(test)]
+mod capture_tests {
+    use super::*;
+
+    #[test]
+    fn capture_deadline_requires_an_absolute_time() {
+        assert_eq!(capture_deadline(&Env::default()).unwrap(), None);
+        let configured =
+            |raw| capture_deadline(&Env::from_pairs([("TWENTYQ_REPLAY_CAPTURE_UNTIL", raw)]));
+        assert_eq!(
+            configured("2027-01-15T17:00:01+09:00").unwrap(),
+            Some(1_800_000_001_000)
+        );
+        for invalid in ["2027-01-15", "2027-01-15T08:00:01", "7d", "false"] {
+            std::assert_matches!(configured(invalid), Err(Error::CaptureDeadline));
+        }
     }
 }

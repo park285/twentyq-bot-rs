@@ -54,6 +54,13 @@ impl Outcome {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PlaceKind {
+    Generic,
+    Specific,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Topic {
     pub name: String,

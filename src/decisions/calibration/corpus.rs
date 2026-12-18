@@ -64,7 +64,10 @@ impl Corpus {
             category: scenario.category,
             details: scenario.details,
         };
-        if topic.model_details(false).len() != topic.details.len() {
+        let place_kind = scenario.questions.is_some()
+            && topic.category == Category::Place
+            && topic.declared_place_kind().is_some();
+        if topic.model_details(false).len() + usize::from(place_kind) != topic.details.len() {
             return Err(Error::InvalidInput);
         }
         match (scenario.questions, scenario.guess, scenario.expected) {

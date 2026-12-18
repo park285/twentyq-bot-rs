@@ -276,9 +276,12 @@ pub async fn serve(listener: TcpListener, status: u16, response: &str) -> Value 
 }
 
 pub async fn local_client() -> (Decisions, TcpListener) {
+    local_client_with(thresholds()).await
+}
+
+pub async fn local_client_with(limits: Thresholds) -> (Decisions, TcpListener) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let mut client =
-        Decisions::new(&SecretString::new("test-only".to_owned()), thresholds()).unwrap();
+    let mut client = Decisions::new(&SecretString::new("test-only".to_owned()), limits).unwrap();
     assert!(client.key.is_sensitive());
     client.test_endpoint = Some(format!(
         "http://{}/v1beta/decisions",
@@ -517,6 +520,7 @@ fn check_history(input: &Value) -> bool {
         return false;
     };
     for item in history.as_array().unwrap() {
+        assert!(serde_json::from_value::<Scale>(item["answer"].clone()).is_ok());
         assert_eq!(item.as_object().unwrap().len(), 2);
         assert_ne!(item["question"], input["question"]);
     }
@@ -1378,4 +1382,170 @@ async fn assert_stalled_decision_timeout(partial_body: bool) {
     let mut metrics = String::new();
     client.write_metrics(&mut metrics).unwrap();
     assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"timeout\"} 1"));
+}
+
+#[test]
+fn observatory_comparison_keeps_observed_history_separate_from_expected_answers() {
+    let mut corpus =
+        calibration::Corpus::parse(include_str!("../../examples/observatory_cases.jsonl")).unwrap();
+    let observed: Vec<(String, Scale)> =
+        jsonv::from_str(include_str!("../../tests/fixtures/observatory.json")).unwrap();
+    let history: Vec<_> = observed
+        .iter()
+        .take(17)
+        .map(|(question, answer)| Exchange {
+            question,
+            answer: *answer,
+        })
+        .collect();
+    let target = crate::topics::Catalog::archived_topic(
+        Category::Place,
+        &crate::scope::digest("천문대".as_bytes()),
+    )
+    .unwrap();
+    let batch = Batch::property(target, &observed[17].0, &history).unwrap();
+    let request = serde_json::to_value(batch).unwrap();
+    let id = corpus
+        .requests()
+        .find(|(_, item)| **item == request)
+        .unwrap()
+        .0
+        .to_owned();
+    let input = batch_input(&id, &request);
+    assert_eq!(input["place_kind"], "generic");
+    assert_eq!(input["history"].as_array().unwrap().len(), 17);
+    assert_eq!(input["history"], serde_json::to_value(&history).unwrap());
+    let mut scores = calibration::Scorecard::default();
+    let wrong = json!({"id":id, "response":property("no", 0.98)});
+    assert!(
+        !corpus
+            .evaluate(&wrong.to_string(), thresholds(), &mut scores)
+            .unwrap()
+    );
+    assert_eq!(scores.samples(), 1);
+}
+
+#[test]
+fn place_followups_can_distinguish_which_region_was_affirmed() {
+    let corpus =
+        calibration::Corpus::parse(include_str!("../../examples/place_history_cases.jsonl"))
+            .unwrap();
+    let cases: Vec<_> = corpus
+        .labeled_inputs()
+        .map(|(input, label)| {
+            let data: Value = jsonv::from_str(input).unwrap();
+            assert_eq!(data["place_kind"], "specific");
+            assert_eq!(data["history"][0]["answer"], label);
+            data
+        })
+        .collect();
+    assert_eq!(cases.len(), 2);
+    assert_eq!(cases[0]["question"], cases[1]["question"]);
+    assert_ne!(cases[0]["history"], cases[1]["history"]);
+}
+
+#[test]
+fn place_questions_keep_scope_in_the_input_and_share_one_rule_set() {
+    let corpus =
+        calibration::Corpus::parse(include_str!("../../examples/place_cases.jsonl")).unwrap();
+    let mut counts = (0, 0);
+    let mut rules = None;
+    for (id, batch) in corpus.requests() {
+        let input = batch_input(id, batch);
+        let instructions = &batch["questions"]["answer"]["instructions"];
+        let first = rules.get_or_insert_with(|| instructions.clone());
+        assert_eq!(instructions, first);
+        match input["place_kind"].as_str() {
+            Some("generic") => counts.0 += 1,
+            Some("specific") => counts.1 += 1,
+            _ => panic!("place request without a scope"),
+        }
+        assert!(input["details"].get("place_kind").is_none());
+        check_history(&input);
+    }
+    assert_eq!(counts, (12, 10));
+    let instructions = rules.unwrap();
+    assert!(
+        instructions
+            .as_str()
+            .unwrap()
+            .contains(include_str!("../game/place_rules.txt"))
+    );
+    let other = Batch::property(&topic(), "한국에 있어?", &[]).unwrap();
+    assert_ne!(
+        serde_json::to_value(other).unwrap()["questions"]["answer"]["instructions"],
+        instructions
+    );
+}
+
+#[test]
+fn place_metadata_is_typed_and_does_not_override_explicit_context() {
+    let scenario = |category: &str, details: Value| {
+        json!({
+        "category":category, "target":"공항", "details":details, "questions":[["한 지역에만 있어?", "아니오"]]
+    }).to_string()
+    };
+    let input = |details| {
+        let corpus = calibration::Corpus::parse(&scenario("place", details)).unwrap();
+        let (id, batch) = corpus.requests().next().unwrap();
+        batch_input(id, batch)
+    };
+    assert_eq!(input(json!({}))["place_kind"], "generic");
+    assert_eq!(
+        input(json!({"place_kind":"specific"}))["place_kind"],
+        "specific"
+    );
+    let custom = input(json!({"scope":"이야기 속에서 지정된 단일 공항"}));
+    assert!(custom.get("place_kind").is_none());
+    assert!(custom["details"].get("scope").is_some());
+    for invalid in [
+        json!(false),
+        json!("anything"),
+        json!({"generic":null}),
+        Value::Null,
+    ] {
+        assert!(
+            calibration::Corpus::parse(&scenario("place", json!({"place_kind":invalid}))).is_err()
+        );
+    }
+    assert!(
+        calibration::Corpus::parse(&scenario("food", json!({"place_kind":"generic"}))).is_err()
+    );
+}
+
+#[test]
+fn observatory_reference_labels_flag_the_recorded_location_mistakes() {
+    let corpus =
+        calibration::Corpus::parse(include_str!("../../examples/observatory_cases.jsonl")).unwrap();
+    let observed: Vec<(String, Scale)> =
+        jsonv::from_str(include_str!("../../tests/fixtures/observatory.json")).unwrap();
+    let mut isolated = Vec::new();
+    let mut contextual = Vec::new();
+    for (raw, expected) in corpus.labeled_inputs() {
+        let input: Value = jsonv::from_str(raw).unwrap();
+        let Some(i) = observed
+            .iter()
+            .position(|(question, _)| input["question"] == *question)
+        else {
+            continue;
+        };
+        if input["target"] != "천문대" {
+            continue;
+        }
+        assert_eq!((expected, observed[i].1.text()), ("예", "아니오"));
+        if let Some(history) = input.get("history") {
+            let prefix: Vec<_> = observed[..i]
+                .iter()
+                .map(|(q, a)| json!({"question":q, "answer":a}))
+                .collect();
+            assert_eq!(*history, json!(prefix));
+            contextual.push(i + 1);
+        } else {
+            isolated.push(i + 1);
+        }
+    }
+    isolated.sort_unstable();
+    contextual.sort_unstable();
+    assert_eq!(isolated, [2, 3, 4, 6, 15, 16, 18]);
+    assert_eq!(contextual, isolated);
 }

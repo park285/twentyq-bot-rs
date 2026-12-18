@@ -1,6 +1,6 @@
 use super::{Action, Bot, Error};
 use crate::command::{Condition, Question};
-use crate::decisions::Outcome as Screened;
+use crate::decisions::{FailedJudgment, Outcome as Screened, PropertyTrace};
 use crate::game::judgment::Resolved;
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
 use crate::game::{Outcome, Verdict};
@@ -32,6 +32,17 @@ impl<'a> Prompt<'a> {
         Some(first)
     }
 
+    fn rejection(&self, round: &Round, body: &str) -> Option<Plan> {
+        if matches!(self.question, Question::Property(_))
+            && round.questions.len() >= crate::game::round::MAX_QUESTIONS
+        {
+            return Some(Plan::reply(fixed("error.round_limit")));
+        }
+        let rest = self.chain.as_ref().map_or(&[][..], |chain| chain.rest);
+        (crate::guard::blocks(body) || rest.iter().any(|q| crate::guard::blocks(q)))
+            .then(|| Plan::reply(fixed("error.ai_safety_block")))
+    }
+
     pub(super) const fn single(question: Question<'a>) -> Self {
         Self {
             question,
@@ -48,6 +59,52 @@ impl<'a> Prompt<'a> {
             question,
             chain: Some(Chain { condition, rest }),
         }
+    }
+}
+
+struct PropertyTurn<'a> {
+    round: &'a Round,
+    turn: &'a Turn,
+    text: &'a str,
+    chain: Option<Chain<'a>>,
+    capture: bool,
+}
+
+impl PropertyTurn<'_> {
+    fn failed(&self, mut plan: Plan, evidence: impl FnOnce() -> Option<FailedJudgment>) -> Plan {
+        if self.capture
+            && let Some(failure) = evidence()
+        {
+            plan.mutation.failed_property =
+                Some(Box::new(crate::store::replay::FailedProperty::new(
+                    self.round,
+                    self.text,
+                    self.turn.lane,
+                    failure,
+                )));
+        }
+        plan
+    }
+
+    fn complete(
+        self,
+        result: Resolved<crate::game::Scale>,
+        trace: impl FnOnce() -> PropertyTrace,
+    ) -> Plan {
+        let Resolved::Judged(answer) = result else {
+            return decline(&result);
+        };
+        let item = QuestionRecord {
+            question: self.text.to_owned(),
+            answer,
+            trace: self.capture.then(trace),
+            chain: matches!(self.turn.lane, Lane::Chain { .. }),
+            user: Some(self.turn.user_id.clone()),
+        };
+        let replies = self.round.status(Some(&item));
+        let mut plan = Plan::new(Change::Question(item), replies);
+        finish(&mut plan, self.turn, Outcome::Answer(answer), self.chain);
+        plan
     }
 }
 
@@ -73,24 +130,42 @@ impl Bot {
         }
     }
 
-    async fn resolve_property(
+    async fn answer_property(
         &self,
         claim: &crate::store::Claim,
-        round: &Round,
-        text: &str,
-    ) -> Result<Resolved<crate::game::Scale>, Error> {
+        property: PropertyTurn<'_>,
+    ) -> Result<Plan, Error> {
         self.store.begin_model(claim).await?;
-        let screened = self
+        let round = property.round;
+        let screened = match self
             .decisions
-            .screen_property(&round.topic, text, &round.recent())
-            .await?;
-        match screened.outcome {
-            Screened::Final(result) => Ok(result),
+            .screen_property(&round.topic, property.text, &round.recent())
+            .await
+        {
+            Ok(screened) => screened,
+            Err(error) => {
+                return Ok(property.failed(Self::decision_error(&error), || {
+                    self.decisions.failed_primary(&error)
+                }));
+            }
+        };
+        let (outcome, model) = match &screened.outcome {
+            Screened::Final(result) => (Ok(*result), None),
             Screened::Review(evidence, input) => {
                 self.store.check_review_lease(claim).await?;
-                Ok(self.vertex.review_property(evidence, &input).await?)
+                let result = self
+                    .vertex
+                    .review_property(*evidence, round.topic.category, input)
+                    .await;
+                (result, Some(self.vertex.model()))
             }
-        }
+        };
+        Ok(match outcome {
+            Ok(result) => property.complete(result, || screened.into_trace(model)),
+            Err(error) => property.failed(Self::generation_error(&error), || {
+                FailedJudgment::review(&error, screened.into_trace(model))
+            }),
+        })
     }
 
     pub(super) async fn answer(
@@ -105,16 +180,10 @@ impl Bot {
         else {
             return Ok(Plan::reply(fixed("error.question_length")));
         };
-        let Prompt { question, chain } = prompt;
-        let rest = chain.as_ref().map_or(&[][..], |chain| chain.rest);
-        if matches!(question, Question::Property(_))
-            && round.questions.len() >= crate::game::round::MAX_QUESTIONS
-        {
-            return Ok(Plan::reply(fixed("error.round_limit")));
+        if let Some(reply) = prompt.rejection(round, body) {
+            return Ok(reply);
         }
-        if crate::guard::blocks(body) || rest.iter().any(|q| crate::guard::blocks(q)) {
-            return Ok(Plan::reply(fixed("error.ai_safety_block")));
-        }
+        let chain = prompt.chain;
         let (mut plan, outcome) = match next {
             Next::Duplicate => {
                 return Ok(Plan::reply(fixed(
@@ -137,11 +206,14 @@ impl Bot {
                 guess(turn, round, body, decision)
             }
             Next::Answer(text) => {
-                let result = self.resolve_property(claim, round, text).await?;
-                let Resolved::Judged(scale) = result else {
-                    return Ok(decline(&result));
+                let property = PropertyTurn {
+                    round,
+                    turn,
+                    text,
+                    chain,
+                    capture: self.writer.captures_replays()?,
                 };
-                property(turn, round, text, scale)
+                return self.answer_property(claim, property).await;
             }
         };
         finish(&mut plan, turn, outcome, chain);
@@ -219,19 +291,6 @@ fn guess(turn: &Turn, round: &Round, text: &str, result: Guess) -> (Plan, Outcom
     (plan, Outcome::Guess(verdict))
 }
 
-fn property(turn: &Turn, round: &Round, text: &str, scale: crate::game::Scale) -> (Plan, Outcome) {
-    let item = QuestionRecord {
-        question: text.to_owned(),
-        answer: scale,
-        chain: matches!(turn.lane, Lane::Chain { .. }),
-        user: Some(turn.user_id.clone()),
-    };
-    let replies = round.status(Some(&item));
-    (
-        Plan::new(Change::Question(item), replies),
-        Outcome::Answer(scale),
-    )
-}
 impl Chain<'_> {
     fn apply(self, plan: &mut Plan, turn: &Turn, outcome: Outcome) {
         let Self { condition, rest } = self;

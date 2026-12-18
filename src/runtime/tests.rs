@@ -27,11 +27,16 @@ fn settings(dir: &Path, peer: SocketAddr) -> Env {
 }
 
 fn test_settings(dir: &Path, peer: SocketAddr, review: bool) -> Env {
+    service_settings(dir, peer, review, false)
+}
+
+fn service_settings(dir: &Path, peer: SocketAddr, review: bool, capture: bool) -> Env {
     let root = dir.to_str().unwrap();
     Env::from_pairs([
         ("STACK_WORKER_PROFILE_FILE", PROFILE.to_owned()),
         ("TWENTYQ_COMMAND_PREFIX", "/스자".into()),
         ("TWENTYQ_DECISION_REVIEW_ENABLED", review.to_string()),
+        ("TWENTYQ_REPLAY_CAPTURE", capture.to_string()),
         ("TWENTYQ_IRIS_BASE_URL", format!("https://{peer}")),
         ("TWENTYQ_IRIS_H3_CA_FILE", format!("{root}/ca.pem")),
         ("TWENTYQ_IRIS_H3_SERVER_NAME", "localhost".into()),

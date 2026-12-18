@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use envutil::Env;
 
+use crate::category::Category;
 use crate::game::Topic;
 
 pub const DECISION_MODEL: &str = "gemini-decision-2";
@@ -27,6 +28,29 @@ impl Timeout {
 
     pub const fn duration(self) -> Duration {
         self.0
+    }
+}
+
+pub struct PropertyPrompt {
+    pub common: &'static str,
+    place: std::sync::OnceLock<String>,
+}
+
+impl PropertyPrompt {
+    pub const fn new(common: &'static str) -> Self {
+        Self {
+            common,
+            place: std::sync::OnceLock::new(),
+        }
+    }
+
+    pub fn for_category(&'static self, category: Category) -> &'static str {
+        if category == Category::Place {
+            self.place
+                .get_or_init(|| [self.common, include_str!("game/place_rules.txt")].concat())
+        } else {
+            self.common
+        }
     }
 }
 

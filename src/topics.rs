@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::category::Category;
 use crate::command::TopicRequest;
-use crate::game::Topic;
+use crate::game::{PlaceKind, Topic};
 
 const SOURCES: [&str; 7] = [
     include_str!("../assets/topics/concept.json"),
@@ -138,45 +138,67 @@ pub fn eligible(topic: &Topic) -> bool {
     true
 }
 
+impl Topic {
+    pub(crate) fn declared_place_kind(&self) -> Option<PlaceKind> {
+        let kind = self.details.get("place_kind")?;
+        kind.as_str()?;
+        PlaceKind::deserialize(kind).ok()
+    }
+
+    pub(crate) fn place_kind(&self) -> Option<PlaceKind> {
+        if self.category != Category::Place {
+            return None;
+        }
+        if self.details.contains_key("place_kind")
+            || ["summary", "scope", "answer_scope"]
+                .iter()
+                .any(|key| self.details.contains_key(*key))
+        {
+            return self.declared_place_kind();
+        }
+        let hash = crate::scope::digest(self.name.trim().as_bytes());
+        Catalog::archived_topic(self.category, &hash)?.declared_place_kind()
+    }
+}
+
+type Archive = BTreeMap<Category, BTreeMap<String, Topic>>;
+
+fn archive() -> Archive {
+    let mut archive = Archive::new();
+    for source in SOURCES {
+        let groups: BTreeMap<Category, Vec<Entry>> =
+            jsonv::from_str(source).expect("embedded topic catalog must be valid");
+        for (category, entries) in groups {
+            index_archive(archive.entry(category).or_default(), category, entries);
+        }
+    }
+    archive
+}
+
+fn index_archive(topics: &mut BTreeMap<String, Topic>, category: Category, entries: Vec<Entry>) {
+    for entry in entries {
+        let name = entry.name.trim();
+        let key = crate::scope::digest(name.as_bytes());
+        topics.entry(key).or_insert_with(|| Topic {
+            category,
+            name: name.to_owned(),
+            details: entry.details,
+        });
+    }
+}
+
+impl Catalog {
+    pub(crate) fn archived_topic(category: Category, hash: &str) -> Option<&'static Topic> {
+        static ARCHIVE: std::sync::LazyLock<Archive> = std::sync::LazyLock::new(archive);
+        ARCHIVE.get(&category)?.get(hash)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    type Archive = BTreeMap<Category, BTreeMap<String, Topic>>;
-
-    fn archive() -> Archive {
-        let mut archive = Archive::new();
-        for source in SOURCES {
-            let groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source).unwrap();
-            for (category, entries) in groups {
-                index_archive(archive.entry(category).or_default(), category, entries);
-            }
-        }
-        archive
-    }
-
-    fn index_archive(
-        topics: &mut BTreeMap<String, Topic>,
-        category: Category,
-        entries: Vec<Entry>,
-    ) {
-        for entry in entries {
-            let name = entry.name.trim();
-            let key = crate::scope::digest(name.as_bytes());
-            topics.entry(key).or_insert_with(|| Topic {
-                category,
-                name: name.to_owned(),
-                details: entry.details,
-            });
-        }
-    }
-
     impl Catalog {
-        pub(crate) fn archived_topic(category: Category, hash: &str) -> Option<&'static Topic> {
-            static ARCHIVE: std::sync::LazyLock<Archive> = std::sync::LazyLock::new(archive);
-            ARCHIVE.get(&category)?.get(hash)
-        }
-
         pub(crate) fn pin_replay_topic(
             &mut self,
             category: Category,
@@ -213,6 +235,23 @@ mod tests {
                 .map(|topic| topic.name.to_uppercase())
                 .collect();
             assert!(catalog.select(request, &banned).is_none());
+        }
+    }
+
+    #[test]
+    fn every_catalog_place_has_a_kind_and_legacy_topics_retain_their_scope() {
+        for (category, entries) in archive() {
+            for mut topic in entries.into_values() {
+                let kind = topic.declared_place_kind();
+                assert_eq!(
+                    kind.is_some(),
+                    category == Category::Place,
+                    "{}",
+                    topic.name
+                );
+                topic.details.remove("place_kind");
+                assert_eq!(topic.place_kind(), kind, "{}", topic.name);
+            }
         }
     }
 

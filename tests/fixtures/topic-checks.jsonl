@@ -4,3 +4,6 @@
 {"category":"organism","target":"토끼","guess":"「토끼」","expected":"ACCEPT"}
 {"category":"organism","target":"토끼","guess":"비행기","expected":"REJECT"}
 {"category":"organism","target":"토끼","questions":[["이 게임의 분류가 생물인가요?","예"],["이름이 한글 3글자인가요?","아니오"],["이름이 한글 2글자인가요?","예"]]}
+{"category":"place","target":"서울","questions":[["이 게임의 분류가 장소인가요?","예"],["이름이 한글 2글자인가요?","예"],["이름이 한글 3글자인가요?","아니오"]]}
+{"category":"place","target":"서울","guess":"비행기","expected":"REJECT"}
+{"category":"place","target":"서울","guess":"「서울」","expected":"ACCEPT"}
