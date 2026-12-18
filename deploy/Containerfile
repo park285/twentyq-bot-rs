@@ -1,4 +1,4 @@
-FROM gcr.io/distroless/cc-debian13@sha256:6a1c55cc3c7f42a62b6d4ee219e6aedd988e79761ecfb7c2ecb09c7542febee9
+FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
 ARG VERSION
 ARG REVISION
 LABEL org.opencontainers.image.title="twentyq-bot-rs" \
