@@ -36,9 +36,9 @@ jobs:
       - name: Python runtime
         uses: ./.github/actions/python-runtime
       - name: Install ShellCheck
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c
         with:
-          tool: shellcheck@0.11.0
+          tool: shellcheck@0.12.0
       - name: Source and workflow checks
         run: make lint
       - name: Formal verification
