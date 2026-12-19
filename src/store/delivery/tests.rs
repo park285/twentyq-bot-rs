@@ -1,7 +1,7 @@
 use super::*;
 use crate::scope::Scope;
 use crate::store::tests::setup;
-use crate::turn::{Lane, Reply, Turn};
+use crate::turn::{Input, Lane, Reply, Turn};
 use iris_client::{self as sdk, HttpError, ReplyPayload};
 use std::sync::atomic::Ordering;
 use tempfile::TempDir;
@@ -29,9 +29,8 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
         message_id: "msg".into(),
         user_id: "user".into(),
         sender: None,
-        content: String::new(),
+        input: Input::Message(String::new()),
         lane: Lane::Direct,
-        chain_rest: Vec::new(),
     };
     let records = outbox::prepare(&turn, &replies).unwrap();
     store
@@ -92,6 +91,190 @@ async fn inspect(publisher: &Publisher) -> (String, String, bool, u32, u32) {
         Ok(db.query_row("SELECT status,client_request_id,payload IS NOT NULL,coalesce(c.chunks_sent,0),(SELECT count(*) FROM iris_reply_outbox WHERE phase='fallback') FROM iris_reply_outbox o LEFT JOIN game_reply_chunk_cursor c ON c.reply_id=o.id WHERE phase='reply' AND ordinal=0",
         [],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?)
     }).await.unwrap()
+}
+
+fn observatory_round() -> crate::game::round::Round {
+    use crate::game::round::{QuestionRecord, Round};
+    let observed: Vec<(String, crate::game::Scale)> =
+        jsonv::from_str(include_str!("../../../tests/fixtures/observatory.json")).unwrap();
+    Round {
+        topic: crate::game::Topic {
+            name: "천문대".into(),
+            category: crate::category::Category::Place,
+            details: serde_json::Map::new(),
+        },
+        created_at: 0,
+        expires_at: 1,
+        questions: observed
+            .into_iter()
+            .map(|(question, answer)| QuestionRecord {
+                question,
+                answer,
+                trace: None,
+                chain: false,
+                user: None,
+            })
+            .collect(),
+        hints: Vec::new(),
+        wrong: crate::game::round::WrongGuesses::default(),
+        players: std::collections::BTreeMap::new(),
+        ballot: None,
+        guess_wait: 0,
+    }
+}
+
+async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
+    let replies = round.status(None);
+    assert_eq!(replies.len(), 1);
+    let (_temp, publisher) = setup_reply(replies).await;
+    let mut parts = Vec::new();
+    loop {
+        let step = publisher
+            .deliver_using(async |request| {
+                assert_eq!(request.meta.thread_id.as_deref(), Some("100"));
+                let payload::Content::Text(text) = request.content else {
+                    panic!()
+                };
+                assert!(text.chars().count() <= 500);
+                parts.push(text);
+                Ok(receipt("text"))
+            })
+            .await
+            .unwrap();
+        if step == Delivery::Accepted {
+            return parts;
+        }
+        assert_eq!(step, Delivery::Advanced);
+    }
+}
+
+#[tokio::test]
+async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions() {
+    let mut round = observatory_round();
+    assert_eq!(round.status_text().chars().count(), 519);
+    let last = round.questions.pop().unwrap();
+    let [before]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
+    assert_eq!(round.status_text().chars().count(), 491);
+    assert!(before.starts_with("[장소] 힌트 1회 남음\n\n▶ Q19 "));
+    let pending = round.status(Some(&last));
+    round.questions.push(last);
+    let [text]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
+    assert!(matches!(&pending[..], [Reply::Text(reply)] if *reply == text));
+    assert_eq!(text.chars().count(), 489);
+    assert!(text.starts_with(
+        "[장소] 힌트 1회 남음\n\n▶ Q20 동식물을 위한 공간이기도함? → 아니오\n\n이전 문답\n"
+    ));
+    for (i, item) in round.questions.iter().take(19).enumerate() {
+        let expected = format!("Q{} {} → {}", i + 1, item.question, item.answer.text());
+        assert_eq!(text.lines().nth(i + 5), Some(expected.as_str()));
+    }
+}
+
+#[tokio::test]
+async fn compact_history_splits_only_above_500_characters() {
+    let mut round = observatory_round();
+    round.questions[0].question.push_str(&"가".repeat(19));
+    let [exact]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
+    assert_eq!(exact.chars().count(), 500);
+    round.questions[0].question.push('나');
+    let parts = delivered_status(&round).await;
+    assert_eq!(parts.len(), 2);
+    assert!(parts[0].contains("▶ Q20 동식물을 위한 공간이기도함? → 아니오\n이전 문답\nQ1 "));
+}
+
+#[tokio::test]
+async fn history_heading_never_costs_an_extra_message() {
+    let mut round = observatory_round();
+    round.questions.truncate(3);
+    for (question, (word, count)) in
+        round
+            .questions
+            .iter_mut()
+            .zip([("가", 240), ("나", 250), ("다", 220)])
+    {
+        question.question = word.repeat(count);
+        question.answer = crate::game::Scale::No;
+    }
+    let parts = delivered_status(&round).await;
+    assert_eq!(parts.len(), 2);
+    assert_eq!(
+        parts[0],
+        format!(
+            "[장소] 힌트 1회 남음\n▶ Q3 {} → 아니오\nQ1 {} → 아니오",
+            "다".repeat(220),
+            "가".repeat(240)
+        )
+    );
+    assert_eq!(parts[1], format!("Q2 {} → 아니오", "나".repeat(250)));
+}
+
+#[tokio::test]
+async fn history_heading_never_ends_a_message_without_the_first_entry() {
+    let mut round = observatory_round();
+    round.questions.truncate(2);
+    round.questions[0].question = "가".repeat(250);
+    round.questions[1].question = "나".repeat(250);
+    let [latest, previous]: [String; 2] = delivered_status(&round).await.try_into().unwrap();
+    assert!(latest.contains("▶ Q2 "));
+    assert!(!latest.contains("이전 문답"));
+    assert!(previous.starts_with("Q1 "));
+}
+
+#[test]
+fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
+    let mut round = observatory_round();
+    round.questions.truncate(18);
+    let last = round.questions.pop().unwrap();
+    round.hints.push(crate::game::round::Hint {
+        text: "밤하늘을 보세요.".into(),
+        after: 13,
+    });
+    let skipped = crate::messages::render(
+        "chain.condition_not_met",
+        &[("questions", "미국과 같은 대륙에 있는 장소인가요?")],
+    );
+    let Reply::Text(text) = round.status_reply(Some(&last), Some(skipped)) else {
+        panic!()
+    };
+    assert_eq!(crate::messages::chunks::split(&text).len(), 1);
+    assert!(text.contains("▶ Q18 한국에 있는 장소임? → 아니오"));
+    assert!(
+        text.ends_with("💡#1 밤하늘을 보세요.\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?")
+    );
+}
+
+#[tokio::test]
+async fn long_status_keeps_latest_chain_answer_first_and_all_history_and_hints_once() {
+    let mut round = observatory_round();
+    round.wrong.recent.push("공원".into());
+    round.wrong.total = 1;
+    round.hints.push(crate::game::round::Hint {
+        text: "밤하늘".into(),
+        after: 15,
+    });
+    let last = round.questions.last_mut().unwrap();
+    last.chain = true;
+    last.question = "별".repeat(250);
+    let parts = delivered_status(&round).await;
+    assert_eq!(parts.len(), 2);
+    let latest = format!("▶ Q20 {} → 아니오", "별".repeat(250));
+    assert_eq!(parts[0].lines().nth(1), Some(latest.as_str()));
+    let joined = parts.join("\n");
+    for text in [joined, round.resume()] {
+        assert!(
+            text.lines()
+                .next()
+                .unwrap()
+                .contains("[장소] 힌트 0회 남음")
+        );
+        assert_eq!(text.lines().nth(1), Some(latest.as_str()));
+        assert!(!text.contains("(체인)"));
+        for item in &round.questions {
+            assert_eq!(text.matches(&item.question).count(), 1);
+        }
+        assert_eq!(text.matches("💡#1 밤하늘").count(), 1);
+        assert_eq!(text.matches("틀린 정답: 공원").count(), 1);
+    }
 }
 
 #[tokio::test]

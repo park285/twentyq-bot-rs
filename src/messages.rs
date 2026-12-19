@@ -8,6 +8,7 @@ use crate::game::round::{MAX_WRONG_SHOWN, QuestionRecord, Round, WrongGuesses};
 use crate::scope::digest;
 use crate::turn::Reply;
 
+pub mod chunks;
 pub mod reports;
 
 static MESSAGES: LazyLock<Value> = LazyLock::new(|| {
@@ -84,15 +85,19 @@ pub fn help(prefix: &str) -> Reply {
     }
 }
 
-fn question(index: usize, item: &QuestionRecord) -> String {
+fn api_question(index: usize, item: &QuestionRecord) -> String {
     let mut number = (index + 1).to_string();
     if item.chain {
         number.push_str(&fixed("status.chain_suffix"));
     }
+    question(&number, item, "status.question_answer")
+}
+
+fn question(number: &str, item: &QuestionRecord, template: &str) -> String {
     render(
-        "status.question_answer",
+        template,
         &[
-            ("number", &number),
+            ("number", number),
             ("question", &item.question),
             ("answer", item.answer.text()),
         ],
@@ -122,6 +127,35 @@ fn format_wrong_guesses(wrong: &WrongGuesses) -> String {
         write!(rendered, " 외 {hidden}개").expect("String writes are infallible");
     }
     rendered
+}
+
+fn chat_text(mut lines: Vec<String>, has_history: bool) -> String {
+    if has_history {
+        lines.insert(2, fixed("status.history"));
+    }
+    let breaks = lines.len() - 1;
+    let size = breaks + lines.iter().map(|line| line.chars().count()).sum::<usize>();
+    if size + 1 + usize::from(lines.len() > 2) <= chunks::LIMIT {
+        if lines.len() > 2 {
+            lines.insert(2, String::new());
+        }
+        lines.insert(1, String::new());
+    }
+    let text = lines.join("\n");
+    if !has_history || size <= chunks::LIMIT {
+        return text;
+    }
+    let heading = lines.remove(2);
+    let plain = lines.join("\n");
+    let parts = chunks::split(&text);
+    if parts.len() > chunks::split(&plain).len()
+        || parts
+            .iter()
+            .any(|part| part.lines().next_back() == Some(heading.as_str()))
+    {
+        return plain;
+    }
+    text
 }
 
 impl Round {
@@ -154,71 +188,87 @@ impl Round {
     }
 
     pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Vec<Reply> {
-        self.status_parts(pending)
-            .into_iter()
-            .map(Reply::Text)
-            .collect()
+        vec![self.status_reply(pending, None)]
     }
 
-    pub(crate) fn status_text(&self) -> String {
-        self.status_parts(None).join("\n")
+    pub(crate) fn status_reply(
+        &self,
+        pending: Option<&QuestionRecord>,
+        skipped: Option<String>,
+    ) -> Reply {
+        let header = self.status_header("status.chat_header");
+        Reply::Text(self.chat_status(header, pending, skipped))
     }
 
-    fn status_parts(&self, pending: Option<&QuestionRecord>) -> Vec<String> {
+    fn status_header(&self, template: &str) -> String {
         let remaining = if self.hints.is_empty() { "1" } else { "0" };
-        let mut lines = vec![render(
-            "status.header_with_category",
+        render(
+            template,
             &[
                 ("category", self.topic.category.label()),
                 ("remaining", remaining),
             ],
-        )];
+        )
+    }
+
+    pub(crate) fn status_text(&self) -> String {
+        let mut lines = vec![self.status_header("status.header_with_category")];
         lines.extend(self.wrong_line());
-        let entries = self.questions.iter().chain(pending);
         lines.extend(
-            entries
+            self.questions
+                .iter()
                 .enumerate()
-                .map(|(index, item)| question(index, item)),
+                .map(|(i, item)| api_question(i, item)),
         );
-        let mut replies = vec![lines.join("\n")];
-        if let Some(hint) = self.hints.last() {
-            let count = self.questions.len() + usize::from(pending.is_some()) - hint.after;
-            if (pending.is_none() || (count > 0 && count.is_multiple_of(5)))
-                && let Some(text) = self.hint_lines()
-            {
-                replies.push(text);
-            }
+        lines.extend(self.hint_lines());
+        lines.join("\n")
+    }
+
+    fn status_hint(&self, pending: Option<&QuestionRecord>) -> Option<String> {
+        let hint = self.hints.last()?;
+        let count = self.questions.len() + usize::from(pending.is_some()) - hint.after;
+        if pending.is_none() || (count > 0 && count.is_multiple_of(5)) {
+            self.hint_lines()
+        } else {
+            None
         }
-        replies
+    }
+
+    fn chat_status(
+        &self,
+        header: String,
+        pending: Option<&QuestionRecord>,
+        skipped: Option<String>,
+    ) -> String {
+        let mut entries = self
+            .questions
+            .iter()
+            .chain(pending)
+            .enumerate()
+            .map(|(i, item)| question(&(i + 1).to_string(), item, "status.entry"))
+            .collect::<Vec<_>>();
+        let mut lines = vec![header];
+        let latest = entries.pop();
+        if let Some(entry) = &latest {
+            lines.push(render("status.latest", &[("entry", entry)]));
+        }
+        let has_history = !entries.is_empty();
+        lines.extend(entries);
+        lines.extend(self.wrong_line());
+        lines.extend(self.status_hint(pending));
+        lines.extend(skipped);
+        if latest.is_none() {
+            return lines.join("\n");
+        }
+        chat_text(lines, has_history)
     }
 
     pub(crate) fn resume(&self) -> String {
-        let category = render(
-            "start.resume_category_line",
-            &[("category", self.topic.category.label())],
-        );
-        let mut parts = vec![render(
+        let header = render(
             "start.resume_header",
-            &[("categoryLine", &category)],
-        )];
-        if let Some(hint) = self.hint_lines() {
-            parts.push(format!("{}\n{hint}", fixed("start.resume_hint_header")));
-        }
-        parts.extend(self.wrong_line());
-        if !self.questions.is_empty() {
-            let history = self
-                .questions
-                .iter()
-                .enumerate()
-                .map(|(i, entry)| question(i, entry))
-                .collect::<Vec<_>>();
-            parts.push(format!(
-                "{}\n{}",
-                fixed("start.resume_qna_header"),
-                history.join("\n")
-            ));
-        }
-        parts.join("\n\n")
+            &[("header", &self.status_header("status.chat_header"))],
+        );
+        self.chat_status(header, None, None)
     }
 
     pub(crate) fn success(&self) -> String {

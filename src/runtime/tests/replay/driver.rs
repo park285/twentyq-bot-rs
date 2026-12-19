@@ -50,30 +50,21 @@ impl<'a> Driver<'a> {
     }
 
     async fn receive(&mut self, id: &str) -> String {
-        self.receive_status(id, false).await
-    }
-
-    async fn receive_status(&mut self, id: &str, repeated_hint: bool) -> String {
         let mut text = receive_thread(&mut self.replies, "100", id, "reply").await;
         let delivered = self.store.wait_for_replay_delivery();
         tokio::pin!(delivered);
         let mut chunk = 1;
-        let mut hint = false;
+        assert!(text.chars().count() <= 500);
         loop {
             let piece = tokio::select! {
                 biased;
                 Some(piece) = self.replies.recv() => piece,
                 () = &mut delivered => break,
             };
-            if is_hint(&piece, id, chunk, hint) {
-                hint = true;
-                continue;
-            }
             text.push('\n');
-            text.push_str(piece["data"].as_str().unwrap());
+            text.push_str(continuation(&piece, id, chunk));
             chunk += 1;
         }
-        assert_eq!(hint, repeated_hint);
         text
     }
 
@@ -98,7 +89,7 @@ impl<'a> Driver<'a> {
         }
         let text = self.receive(&id).await;
         assert!(
-            text.contains(&format!("Q{index} {prompt} | A {label}")),
+            text.contains(&format!("▶ Q{index} {prompt} → {label}")),
             "question {index} did not match, lines {} bytes {} matched prompt {}",
             text.lines().count(),
             text.len(),
@@ -272,16 +263,8 @@ impl<'a> Driver<'a> {
         if step.trace.review_model.is_some() {
             self.review(&input, step.answer.text()).await;
         }
-        let repeated = script
-            .hint_after
-            .is_some_and(|after| i >= after && (i + 1 - after).is_multiple_of(5));
-        let text = self.receive_status(&id, repeated).await;
-        let expected = format!("Q{} {} | A {}", i + 1, step.question, step.answer.text());
-        assert!(
-            text.contains(&expected),
-            "unexpected answer at question {}",
-            i + 1
-        );
+        let text = self.receive(&id).await;
+        verify_recorded_status(script, i, &text);
     }
 
     async fn turns(&mut self, game: &Game, target: &str, hint: Option<usize>) {
@@ -340,18 +323,29 @@ impl<'a> Driver<'a> {
     }
 }
 
-fn is_hint(piece: &Value, id: &str, chunk: usize, already_shown: bool) -> bool {
+fn continuation<'a>(piece: &'a Value, id: &str, chunk: usize) -> &'a str {
     assert_eq!(piece["threadId"], "100");
-    assert!(!already_shown);
-    if piece["clientRequestId"] == format!("twentyq:v1:{id}:reply:1") {
-        assert!(piece["data"].as_str().unwrap().contains("띠리링"));
-        return true;
-    }
     assert_eq!(
         piece["clientRequestId"],
         format!("twentyq:v1:{id}:reply:0:c{chunk}")
     );
-    false
+    let text = piece["data"].as_str().unwrap();
+    assert!(text.chars().count() <= 500);
+    text
+}
+
+fn verify_recorded_status(script: &Transcript, i: usize, text: &str) {
+    let step = &script.questions[i];
+    let repeated = script
+        .hint_after
+        .is_some_and(|after| i >= after && (i + 1 - after).is_multiple_of(5));
+    assert_eq!(text.matches("💡#1 띠리링").count(), usize::from(repeated));
+    let expected = format!("▶ Q{} {} → {}", i + 1, step.question, step.answer.text());
+    assert!(
+        text.contains(&expected),
+        "unexpected answer at question {}",
+        i + 1
+    );
 }
 
 fn verify_place_rules(instructions: &Value, input: &Value) {

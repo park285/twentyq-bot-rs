@@ -117,8 +117,15 @@ impl Pending {
 }
 
 pub(super) enum Source {
-    Inbox { message_token: String, body: String },
-    Pending { scope_id: String, item: Pending },
+    Inbox {
+        message_token: String,
+        body: String,
+        legacy_if: bool,
+    },
+    Pending {
+        scope_id: String,
+        item: Pending,
+    },
     InvalidRow,
 }
 

@@ -78,3 +78,7 @@
 ## 기본 생성·2차 심사 모델 전환
 
 기준 커밋 `1a808fbdc143f82d370dcef19927a101947876e1`의 정상 설정 4개와 반례를 먼저 확인한 뒤 `src/vertex.rs`의 기본 모델 상수(`DEFAULT_MODEL`)를 `gemini-4-hydrogen`에서 `gemini-helium`으로 바꿨습니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 순서, 임대 검사, 단일 호출 보장과 정산 조건은 그대로이므로 TLA+ 모델과 불변식은 변경하지 않고 `seal.sha256`의 `src/vertex.rs` 해시만 갱신했습니다. 모델별 정확도와 응답 지연은 TLA+ 검증 범위 밖입니다.
+
+`src/bot/answer.rs`는 일반 문항과 복구된 문항을 하나씩 판정합니다. 저장된 문항이 있으면 `src/turn/legacy.rs`에서 남은 문항의 진행 여부를 정하고 건너뛴 문항은 현황에 표시합니다. 이 순서 변경은 `Invoke`와 `ReviewInvoke`의 호출 조건, 호출 표식과 `Settle`의 쓰기 경계에 영향을 주지 않습니다. 표시 문구와 분할은 Rust 시험에서 검사합니다.
+
+이관 뒤 새로 들어온 `if` 명령은 `Reserve`에 도달하기 전에 안내로 끝납니다. `retired_if_only_replies_with_guidance`에서 모델 호출이 없는지 확인합니다. `commas_in_questions_and_guesses_survive_judgment_and_storage`에서 쉼표가 들어간 질문·정답의 판정 입력과 저장 결과를 확인합니다. `0011_retire_if.sql`은 기존 행의 호출 표식과 시도 횟수를 유지합니다.
