@@ -255,7 +255,7 @@ async fn force_end_preserves_uncertain_calls_until_retention_or_explicit_reset()
         store.clock.millis.store(NOW, Ordering::Relaxed);
         let (game, listener) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
         local(&store, &game, ("s", "/스자 시작 생물"), "a").await;
-        admit(&store, "chain", "/스자 if 생물인가요, 물에 사나요", "a").await;
+        admit_legacy(&store, "chain", "/스자 if 생물인가요, 물에 사나요", "a").await;
         evaluate(&game, listener, &property("yes", 0.95), false).await;
         let claim = store
             .claim_pending(SCOPE, budget().lease)

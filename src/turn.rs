@@ -2,21 +2,30 @@ use crate::command::{Command, Condition, Participation, Question};
 use crate::game::round::{Change, Round};
 use crate::scope::Scope;
 
+mod legacy;
+
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+pub enum Input {
+    Message(String),
+    StoredQuestion { first: String, rest: Vec<String> },
+    TooManyQuestions,
+}
+
 pub struct Turn {
     pub scope: Scope,
     pub message_id: String,
     pub user_id: String,
     pub sender: Option<String>,
-    pub content: String,
+    pub input: Input,
     pub lane: Lane,
-    pub chain_rest: Vec<String>,
 }
 
 impl Turn {
     pub(crate) fn command(&self, prefix: &str) -> Option<Command<'_>> {
-        match self.lane {
-            Lane::Chain { .. } => Some(Command::Ask(Question::raw(&self.content))),
-            Lane::Direct | Lane::Queued => Command::raw(prefix, &self.content),
+        match &self.input {
+            Input::Message(text) => Command::raw(prefix, text),
+            Input::StoredQuestion { first, .. } => Some(Command::Ask(Question::raw(first))),
+            Input::TooManyQuestions => Some(Command::TooManyQuestions),
         }
     }
 

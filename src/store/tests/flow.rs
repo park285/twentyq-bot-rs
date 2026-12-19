@@ -65,6 +65,28 @@ async fn admit(store: &Arc<Store>, id: &str, text: &str, user: &str) {
     );
 }
 
+async fn mark_legacy(store: &Store, id: &str) {
+    let key = crate::scope::token(id);
+    store.write(sqlitedb::Priority::Normal, move |tx, _| {
+        let rows = tx.execute("UPDATE iris_webhook_inbox SET legacy_if=1 WHERE message_id=?1 AND status='pending'", [key])?;
+        assert_eq!(rows, 1);
+        Ok(())
+    }).await.unwrap();
+}
+
+async fn admit_legacy(store: &Arc<Store>, id: &str, text: &str, user: &str) {
+    admit(store, id, text, user).await;
+    mark_legacy(store, id).await;
+}
+
+async fn local_legacy(store: &Arc<Store>, game: &Bot, message: (&str, &str), user: &str) {
+    admit_legacy(store, message.0, message.1, user).await;
+    assert_eq!(
+        game.inbox_once(budget()).await.unwrap(),
+        Progress::Completed
+    );
+}
+
 async fn local(store: &Arc<Store>, game: &Bot, message: (&str, &str), user: &str) {
     let (id, text) = message;
     admit(store, id, text, user).await;
@@ -76,6 +98,21 @@ async fn local(store: &Arc<Store>, game: &Bot, message: (&str, &str), user: &str
 
 async fn reply(store: &Store, id: &str, phase: &str) -> String {
     reply_at(store, id, phase, 0).await
+}
+
+async fn single_reply(store: &Store, id: &str) -> String {
+    let id = id.to_owned();
+    store
+        .db
+        .read(move |db| -> Result<String, Error> {
+            Ok(db.query_one(
+                "SELECT payload ->> 'text' FROM iris_reply_outbox WHERE message_id=?1",
+                [id],
+                |row| row.get(0),
+            )?)
+        })
+        .await
+        .unwrap()
 }
 
 async fn reply_at(store: &Store, id: &str, phase: &str, ordinal: u32) -> String {
@@ -150,12 +187,159 @@ async fn signed_start_question_duplicate_and_exact_win_need_only_one_decision_re
 }
 
 #[tokio::test]
+async fn retired_if_only_replies_with_guidance() {
+    let (_dir, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    let guidance = "한 번에 한 문항씩 질문해 주세요. 예) /스자 물에 사나요?";
+    local(&store, &game, ("none", "/스자 if 가, 나"), "b").await;
+    assert_eq!(reply(&store, "none", "reply").await, guidance);
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(
+        &store,
+        &game,
+        ("retired", "/스자 IF 정답 고양이, 날 수 있나요"),
+        "b",
+    )
+    .await;
+    assert_eq!(single_reply(&store, "retired").await, guidance);
+    let round = store
+        .round(SCOPE.into(), "b".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(round.questions.is_empty());
+    assert!(!round.players.contains_key("b"));
+    assert_eq!(round.guess_wait, 0);
+    assert_eq!(
+        game.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
+    );
+    let mut metrics = String::new();
+    game.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_decisions_requests_total 0\n"));
+}
+
+#[tokio::test]
+async fn commas_in_questions_and_guesses_survive_judgment_and_storage() {
+    let (_dir, store) = setup().await;
+    let (game, listener) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let question = "강, 바다,, 호수, 갯벌, 늪, 연못에 사나요?";
+    admit(&store, "comma", &format!("/스자 {question}"), "b").await;
+    let input = evaluate(&game, listener, &property("yes", 0.95), false).await;
+    assert_eq!(input["question"], question);
+    let text = single_reply(&store, "comma").await;
+    assert!(text.contains(&format!("▶ Q1 {question} → 예")));
+
+    let (game, listener) = bot(&store, &[]).await;
+    let candidate = "가, 나,,다, 라, 마, 바";
+    admit(&store, "guess", &format!("/스자 정답 {candidate}"), "b").await;
+    let input = evaluate(&game, listener, &guess("REJECT", "REJECT", "REJECT"), false).await;
+    assert_eq!(input["guess"], candidate);
+    assert!(single_reply(&store, "guess").await.contains(candidate));
+    let round = store
+        .round(SCOPE.into(), "b".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 1);
+    assert_eq!(round.questions[0].question, question);
+    assert_eq!(round.wrong.recent, [candidate]);
+    assert_eq!(round.wrong.total, 1);
+    assert_eq!(
+        game.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
+    );
+}
+
+async fn seed_pre_retirement_inbox(path: &std::path::Path) {
+    let old = Store::connect(path).await.unwrap();
+    old.db
+        .migrate(&crate::store::MIGRATIONS[..10])
+        .await
+        .unwrap();
+    old.test_execute("INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1)")
+        .await;
+    let old = Arc::new(old);
+    for (id, text) in [
+        ("start", "/스자 시작 생물"),
+        ("old", "/스자 if 날개가 있나요, 날 수 있나요"),
+        ("pending", "/스자 if 물에 사나요, 강에 사나요"),
+    ] {
+        admit(&old, id, text, "a").await;
+    }
+    old.test_execute("UPDATE iris_webhook_inbox SET status='processing', claim_token='expired', lease_until=1, attempts=1 WHERE id=2").await;
+    old.close().await.unwrap();
+}
+
+async fn admit_after_migration(path: &std::path::Path) {
+    let migrated = Arc::new(Store::open(path).await.unwrap());
+    admit(&migrated, "old", "/스자 현황", "b").await;
+    admit(&migrated, "new", "/스자 if 동물인가요, 새인가요", "b").await;
+    migrated.close().await.unwrap();
+    assert_eq!(
+        Store::inspect(path).await.unwrap(),
+        crate::store::Origin::Fresh
+    );
+}
+
+#[tokio::test]
+async fn only_if_requests_admitted_before_migration_survive_restarts_and_duplicates() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = dir.path().join("state/game.db");
+    seed_pre_retirement_inbox(&path).await;
+    assert_eq!(
+        Store::inspect(&path).await.unwrap(),
+        crate::store::Origin::Fresh
+    );
+    admit_after_migration(&path).await;
+    let store = Arc::new(Store::open(&path).await.unwrap());
+    let (game, listener) = bot(&store, &[]).await;
+    assert_eq!(
+        game.inbox_once(budget()).await.unwrap(),
+        Progress::Completed
+    );
+    let input = evaluate(&game, listener, &property("yes", 0.95), false).await;
+    assert_eq!(input["question"], "날개가 있나요");
+    store.close().await.unwrap();
+
+    let store = Arc::new(Store::open(&path).await.unwrap());
+    let (next, listener) = bot(&store, &[]).await;
+    let step = evaluate(&next, listener, &property("no", 0.95), true).await;
+    assert_eq!(step["question"], "날 수 있나요");
+    let (last, listener) = bot(&store, &[]).await;
+    let pending = evaluate(&last, listener, &property("no", 0.95), false).await;
+    assert_eq!(pending["question"], "물에 사나요");
+    assert!(
+        reply(&store, "pending", "reply")
+            .await
+            .contains("건너뛴 질문 · 강에 사나요")
+    );
+    assert_eq!(
+        last.inbox_once(budget()).await.unwrap(),
+        Progress::Completed
+    );
+    assert!(reply(&store, "new", "reply").await.contains("한 문항씩"));
+    assert_eq!(last.inbox_once(budget()).await.unwrap(), Progress::Idle);
+    assert_eq!(
+        last.pending_once(SCOPE, budget()).await.unwrap(),
+        Progress::Idle
+    );
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.questions.len(), 3);
+}
+
+#[tokio::test]
 async fn conditional_chain_waits_for_the_previous_answer_and_rechecks_access() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (first, listener) = bot(&store, &[]).await;
     local(&store, &first, ("start", "/스자 시작"), "a").await;
-    admit(
+    admit_legacy(
         &store,
         "chain",
         "/스자 if 살아있나요, 날 수 있나요, 알을 낳나요",
@@ -192,7 +376,7 @@ async fn conditional_chain_waits_for_the_previous_answer_and_rechecks_access() {
         Progress::Completed
     );
     let status = reply(&store, "later", "reply").await;
-    assert!(status.contains("Q2(체인)") && !status.contains("알을 낳나요"));
+    assert!(status.contains("▶ Q2 날 수 있나요 → 예") && !status.contains("알을 낳나요"));
     let round = store.round(SCOPE.into(), "a".into()).await.unwrap();
     assert_eq!(round.unwrap().players.len(), 1);
 }
@@ -498,12 +682,9 @@ async fn finish_imported_game(store: &Arc<Store>, game: &Bot) {
         game.pending_once("room", budget()).await.unwrap(),
         Progress::Completed
     );
-    assert!(reply(store, "first", "queued_reply").await.contains('개'));
-    assert!(
-        reply_at(store, "first", "queued_reply", 1)
-            .await
-            .contains("야행성입니다")
-    );
+    let status = reply(store, "first", "queued_reply").await;
+    assert!(status.contains("틀린 정답: 개"));
+    assert_eq!(status.matches("야행성입니다").count(), 1);
     store.clock.millis.fetch_add(23_000, Ordering::Relaxed);
     submit_imported_win(store, game).await;
 }
@@ -588,7 +769,7 @@ async fn a_cooling_guess_ends_the_chain_without_blocking_the_next_turn() {
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
     local(&store, &game, ("start", "/스자 시작"), "a").await;
-    admit(
+    admit_legacy(
         &store,
         "chain",
         "/스자 if 생물인가요, 정답 고양이, 강에 사나요",
@@ -637,9 +818,9 @@ async fn priority_clear_ends_a_pending_chain_and_limits_reject_before_dispatch()
     )
     .await;
     assert!(reply(&store, "long", "reply").await.contains("250자"));
-    local(&store, &game, ("limit", "/스자 if 가,나,다,라,마,바"), "a").await;
+    local_legacy(&store, &game, ("limit", "/스자 if 가,나,다,라,마,바"), "a").await;
     assert!(reply(&store, "limit", "reply").await.contains("5개"));
-    admit(&store, "chain", "/스자 if 나무인가요, 물에 사나요", "a").await;
+    admit_legacy(&store, "chain", "/스자 if 나무인가요, 물에 사나요", "a").await;
     evaluate(&game, listener, &property("yes", 0.96), false).await;
     local(&store, &game, ("clear", "/스자 관리자 전체삭제"), "admin").await;
     assert_eq!(
@@ -954,8 +1135,12 @@ async fn reviewed(
     first: &Value,
     second: &str,
 ) -> String {
-    let (game, primary, reviewer) = review_bot(store).await;
     admit(store, id, command, "b").await;
+    review_admitted(store, first, second).await
+}
+
+async fn review_admitted(store: &Arc<Store>, first: &Value, second: &str) -> String {
+    let (game, primary, reviewer) = review_bot(store).await;
     let event = serde_json::json!({"candidates":[{"content":{"parts":[{"text":second}]},"finishReason":"STOP"}]});
     let bytes = format!("data: {event}\n\n");
     let (input, (headers, request)) = tokio::time::timeout(Duration::from_secs(6), async {
@@ -1179,17 +1364,17 @@ async fn shorthand_property_review_completes_all_uncertain_turns_without_abstent
         (
             ("short-no", "/스자 집"),
             (&shorthand, r#"{"status":"play","decision":"아니오"}"#),
-            ("decided", "Q1 집 | A 아니오"),
+            ("decided", "Q1 집 → 아니오"),
         ),
         (
             ("same-polarity", "/스자 실내"),
             (&soft_no, r#"{"status":"play","decision":"아마도 아니오"}"#),
-            ("decided", "Q2 실내 | A 아마도 아니오"),
+            ("decided", "Q2 실내 → 아마도 아니오"),
         ),
         (
             ("llm-override", "/스자 실외"),
             (&soft_no, r#"{"status":"play","decision":"예"}"#),
-            ("decided", "Q3 실외 | A 예"),
+            ("decided", "Q3 실외 → 예"),
         ),
     ] {
         assert_property_review(&store, turn, responses, expected).await;
@@ -1326,9 +1511,9 @@ async fn a_question_with_no_candidate_can_open_a_chain_and_the_next_answer_can_c
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
     local(&store, &game, ("start", "/스자 시작"), "a").await;
-    let stats = reviewed(
+    admit_legacy(&store, "chain", "/스자 if 뿌리가 있나요, 꽃이 피나요", "b").await;
+    let stats = review_admitted(
         &store,
-        ("chain", "/스자 if 뿌리가 있나요, 꽃이 피나요"),
         &property("other", 0.56),
         r#"{"status":"play","decision":"예"}"#,
     )
@@ -1441,13 +1626,71 @@ async fn a_missing_judge_is_not_fabricated_when_the_llm_decides() {
     assert_eq!(consensus["judges"]["identity"]["confidence"], 0.94);
 }
 
+async fn seed_observatory_history(store: &Store, count: usize) {
+    let history: Vec<(String, String)> =
+        jsonv::from_str(include_str!("../../../tests/fixtures/observatory.json")).unwrap();
+    store
+        .write(sqlitedb::Priority::Normal, move |tx, _| {
+            for (index, (question, answer)) in history.into_iter().take(count).enumerate() {
+                let item = json!({
+                    "questionNumber": index + 1, "question": question,
+                    "answer": answer, "isChain": false
+                });
+                tx.execute(
+                    include_str!("../queries/save_history.sql"),
+                    params![SCOPE, item.to_string(), NOW + 600_000, NOW],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps() {
+    for later in [false, true] {
+        let (_temp, store) = setup().await;
+        store.clock.millis.store(NOW, Ordering::Relaxed);
+        let (game, listener) = bot(&store, &[]).await;
+        local(&store, &game, ("start", "/스자 시작 장소"), "a").await;
+        seed_observatory_history(&store, if later { 16 } else { 17 }).await;
+        let first = if later {
+            "건물에 쓰이는 장소임?, "
+        } else {
+            ""
+        };
+        let input =
+            format!("/스자 if {first}한국에 있는 장소임?, 미국과 같은 대륙에 있는 장소인가요?");
+        admit_legacy(&store, "cond", &input, "a").await;
+        let phase = if later {
+            evaluate(&game, listener, &property("yes", 0.95), false).await;
+            let (next, listener) = bot(&store, &[]).await;
+            evaluate(&next, listener, &property("no", 0.95), true).await;
+            "chain_reply"
+        } else {
+            evaluate(&game, listener, &property("no", 0.95), false).await;
+            "reply"
+        };
+        let text = reply(&store, "cond", phase).await;
+        assert!(text.chars().count() <= 500);
+        assert!(text.starts_with("[장소] 힌트 1회 남음\n\n▶ Q18 한국에 있는 장소임? → 아니오"));
+        assert!(text.contains("Q1 지구에 있는 장소임? → 예"));
+        assert!(text.ends_with("건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"));
+        assert_eq!(
+            store.due_scopes("", 10).await.unwrap(),
+            Vec::<String>::new()
+        );
+    }
+}
+
 #[tokio::test]
 async fn conditional_chain_stops_when_a_followup_step_answers_no() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (first, listener) = bot(&store, &[]).await;
     local(&store, &first, ("start", "/스자 시작"), "a").await;
-    admit(
+    admit_legacy(
         &store,
         "cond",
         "/스자 if 살아있나요, 날 수 있나요, 알을 낳나요",
@@ -1474,7 +1717,7 @@ async fn legacy_chain_preserves_intermediate_close_verdicts_and_force_end_clears
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (first, listener) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
     local(&store, &first, ("start", "/스자 시작"), "a").await;
-    admit(
+    admit_legacy(
         &store,
         "seq",
         "/스자 if 생물인가요, 정답 가까운후보, 날 수 있나요",
@@ -1647,7 +1890,7 @@ async fn direct_and_conditional_guesses_use_one_body_for_scoring_and_the_provide
     assert_eq!(input["guess"], "수박");
     store.advance_replay_clock();
     let (game, listener) = bot(&store, &[]).await;
-    admit(
+    admit_legacy(
         &store,
         "two",
         &format!("/스자 if 생물인가요, 정답 수박{}이야?", " ".repeat(500)),
@@ -1668,7 +1911,7 @@ async fn direct_and_conditional_guesses_use_one_body_for_scoring_and_the_provide
 }
 
 async fn assert_first_guess_limited(store: &Arc<Store>, game: &Bot) {
-    local(
+    local_legacy(
         store,
         game,
         ("first-limited", "/스자 if 정답 고양이, 강에 사나요"),
@@ -1713,7 +1956,12 @@ async fn informal_guesses_do_not_cut_names_in_the_model_reply_or_wrong_history()
         store.advance_replay_clock();
         let (game, listener) = bot(&store, &[]).await;
         let id = format!("guess-{n}");
-        admit(&store, &id, &format!("/스자 {phrase}"), "a").await;
+        let text = format!("/스자 {phrase}");
+        if phrase.starts_with("정답") {
+            admit(&store, &id, &text, "a").await;
+        } else {
+            admit_legacy(&store, &id, &text, "a").await;
+        }
         let input = evaluate(&game, listener, &guess("REJECT", "REJECT", "REJECT"), false).await;
         assert_eq!(input["guess"], noun);
         assert!(reply(&store, &id, "reply").await.contains(noun));
@@ -1743,7 +1991,11 @@ async fn length_validation_uses_the_same_catalog_resolution_as_judgment() {
         ("first", format!("/스자 if {long}, 동물인가요")),
         ("next", format!("/스자 if 동물인가요, {long}")),
     ] {
-        local(&store, &game, (id, &text), "a").await;
+        if id == "direct" {
+            local(&store, &game, (id, &text), "a").await;
+        } else {
+            local_legacy(&store, &game, (id, &text), "a").await;
+        }
         assert!(reply(&store, id, "reply").await.contains("250자"), "{id}");
     }
     let round = store
@@ -1797,7 +2049,7 @@ async fn explicitly_separated_endings_are_not_absorbed_into_a_longer_catalog_nam
         .test_execute("UPDATE game_runtime_sessions SET secret=json_set(secret,'$.target','종')")
         .await;
     let text = format!("/스자 if 정답 종{}이야?, 큰가요", " ".repeat(249));
-    local(&store, &game, ("bell", &text), "b").await;
+    local_legacy(&store, &game, ("bell", &text), "b").await;
     assert!(
         store
             .round(SCOPE.into(), "b".into())
@@ -1834,6 +2086,6 @@ async fn an_existing_place_round_preserves_the_observed_dialogue_for_followups()
         json!([{"question":"아시아에 있어?","answer":"아니오"}])
     );
     let text = reply(&store, "next", "reply").await;
-    assert!(text.contains("Q1 아시아에 있어? | A 아니오"));
-    assert!(text.contains("Q2 한국에도 있어? | A 예"));
+    assert!(text.contains("Q1 아시아에 있어? → 아니오"));
+    assert!(text.contains("Q2 한국에도 있어? → 예"));
 }

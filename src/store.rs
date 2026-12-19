@@ -75,6 +75,10 @@ const MIGRATIONS: &[Migration] = &[
         "0010_replay_failures.sql",
         include_str!("store/migrations/0010_replay_failures.sql"),
     ),
+    Migration::from_static(
+        "0011_retire_if.sql",
+        include_str!("store/migrations/0011_retire_if.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -522,12 +526,18 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
     let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
     let replay = tx.table_exists(None, "game_replay_transcripts")?;
     let failures = tx.table_exists(None, "game_replay_failures")?;
+    let legacy_if: bool = tx.query_one(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('iris_webhook_inbox') WHERE name = 'legacy_if')",
+        [],
+        |row| row.get(0),
+    )?;
     if !matches!(
-        (applied.len(), indexed, replay, failures),
-        (7, false, false, false)
-            | (8, true, false, false)
-            | (9, true, true, false)
-            | (10, true, true, true)
+        (applied.len(), indexed, replay, failures, legacy_if),
+        (7, false, false, false, false)
+            | (8, true, false, false, false)
+            | (9, true, true, false, false)
+            | (10, true, true, true, false)
+            | (11, true, true, true, true)
     ) {
         return Err(Error::InvalidData);
     }

@@ -37,3 +37,7 @@
 `src/store/due.rs`의 조회와 상태 집계는 이 행을 건너뜁니다. 작업자는 `pending_invalid_scope.sql`에서 원래 식별자 바이트, 행 번호, 선두 순서와 임대를 다시 확인합니다. 실제 UTF-8 오류, 인접 방의 처리, 격리 기한과 호출 표식 보존은 `src/store/tests/queue.rs`의 SQLite 시험에서 확인합니다.
 
 기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
+
+`src/turn/legacy.rs`에서 저장된 후속 문항의 조건이 맞으면 기존 행을 이어 갑니다. 조건이 맞지 않으면 `src/bot/answer.rs`에서 현황에 생략 안내를 넣고 행을 종료합니다. `conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps`가 중단 후 후속 작업이 남지 않는지 확인합니다. 임대와 시도 횟수 전이는 같습니다.
+
+`0011_retire_if.sql`은 기존 대기열의 본문과 임대를 유지합니다. 이관 전에 수신한 요청과 이미 저장된 후속 문항만 연속 질문으로 처리합니다. `only_if_requests_admitted_before_migration_survive_restarts_and_duplicates`에서 수신함의 대기·처리 중 요청을 각각 재개하고 새 요청과 구분합니다. 모델은 대기열에 도달한 행의 선두 순서와 소유권을 검증합니다.

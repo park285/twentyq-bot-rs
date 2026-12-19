@@ -137,7 +137,7 @@ async fn run_property_scenarios(harness: &mut Harness) {
         .reviewed_turn(
             ("q-short", "u1", "/스자 집"),
             (&shorthand, &json!({"status":"play","decision":"아니오"})),
-            "Q1 집 | A 아니오",
+            "Q1 집 → 아니오",
         )
         .await;
 
@@ -151,7 +151,7 @@ async fn run_property_scenarios(harness: &mut Harness) {
         .direct_turn(
             ("q-stage", "u1", "/스자 실내인가요?"),
             &tendency,
-            "Q2 실내인가요? | A 아마도 아니오",
+            "Q2 실내인가요? → 아마도 아니오",
         )
         .await;
 
@@ -164,7 +164,7 @@ async fn run_property_scenarios(harness: &mut Harness) {
                 &other_scope,
                 &json!({"status":"play","decision":"아마도 예"}),
             ),
-            "Q3 사람이 많이 가나요? | A 아마도 예",
+            "Q3 사람이 많이 가나요? → 아마도 예",
         )
         .await;
 }

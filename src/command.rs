@@ -177,11 +177,6 @@ pub enum Command<'a> {
     Start(Vec<&'a str>),
     Hint(NonZeroU64),
     Ask(Question<'a>),
-    Chain {
-        condition: Condition,
-        first: Question<'a>,
-        rest: Vec<&'a str>,
-    },
     Surrender,
     Agree,
     Reject,
@@ -190,6 +185,7 @@ pub enum Command<'a> {
     UserStats(Option<&'a str>),
     RoomStats(Period),
     Admin(Admin),
+    SingleQuestionOnly(&'a str),
     TooManyQuestions,
     Unknown,
 }
@@ -197,11 +193,7 @@ pub enum Command<'a> {
 impl<'a> Command<'a> {
     pub fn parse(prefix: &str, message: &'a str) -> Option<Self> {
         let mut command = Self::raw(prefix, message)?;
-        if let Self::Ask(question)
-        | Self::Chain {
-            first: question, ..
-        } = &mut command
-        {
+        if let Self::Ask(question) = &mut command {
             *question = question.normalized();
         }
         Some(command)
@@ -245,18 +237,14 @@ impl<'a> Command<'a> {
         if let Some(admin) = tail.and_then(|action| Admin::parse(word, action)) {
             return Self::Admin(admin);
         }
-        if separated
-            && word.eq_ignore_ascii_case("if")
-            && !body.contains('\n')
-            && let Some(chain) = tail.and_then(Self::conditional)
-        {
-            return chain;
-        }
         match (word, tail) {
             ("질문" | "ask" | "?", Some(text)) if !text.contains('\n') => {
                 Self::Ask(Question::raw(text))
             }
             ("질문" | "ask" | "?" | "정답", None) => Self::Unknown,
+            _ if separated && !body.contains('\n') && word.eq_ignore_ascii_case("if") => {
+                Self::SingleQuestionOnly(body)
+            }
             _ if separated && !body.contains('\n') => Self::Ask(Question::raw(body)),
             _ => Self::Unknown,
         }
@@ -272,29 +260,9 @@ impl<'a> Command<'a> {
         }
     }
 
-    fn conditional(questions: &'a str) -> Option<Self> {
-        let mut parts = questions
-            .split(',')
-            .map(str::trim)
-            .filter(|v| !v.is_empty());
-        let first = Question::raw(parts.next()?);
-        let second = parts.next()?;
-        let rest: Vec<_> = std::iter::once(second).chain(parts).take(5).collect();
-        if rest.len() == 5 {
-            return Some(Self::TooManyQuestions);
-        }
-        Some(Self::Chain {
-            condition: Condition::IfYes,
-            first,
-            rest,
-        })
-    }
-
     pub const fn participation(&self) -> Participation {
         match self {
-            Self::Start(_) | Self::Hint(_) | Self::Ask(_) | Self::Chain { .. } => {
-                Participation::Register
-            }
+            Self::Start(_) | Self::Hint(_) | Self::Ask(_) => Participation::Register,
             Self::Surrender
             | Self::Agree
             | Self::Status
@@ -302,9 +270,11 @@ impl<'a> Command<'a> {
             | Self::Model
             | Self::UserStats(_)
             | Self::RoomStats(_) => Participation::UpdateNickname,
-            Self::Admin(_) | Self::Reject | Self::Unknown | Self::TooManyQuestions => {
-                Participation::None
-            }
+            Self::Admin(_)
+            | Self::Reject
+            | Self::Unknown
+            | Self::SingleQuestionOnly(_)
+            | Self::TooManyQuestions => Participation::None,
         }
     }
 
@@ -313,7 +283,6 @@ impl<'a> Command<'a> {
             self,
             Self::Hint(_)
                 | Self::Ask(_)
-                | Self::Chain { .. }
                 | Self::Surrender
                 | Self::Agree
                 | Self::Reject
@@ -332,7 +301,7 @@ const fn separator(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n' | '\x0c')
 }
 
-fn split_word(body: &str) -> (&str, Option<&str>) {
+pub(crate) fn split_word(body: &str) -> (&str, Option<&str>) {
     match body.split_once(separator) {
         Some((head, rest)) => (head, Some(rest.trim_start_matches(separator))),
         None => (body, None),

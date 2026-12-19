@@ -3,45 +3,10 @@ use bytes::Bytes;
 use iris_client::{ReplyMeta, ReplyPayload};
 
 use super::Attempt;
+use crate::messages::chunks::split;
 use crate::store::Error;
 use crate::store::fingerprint::matches_hash;
 use crate::store::outbox::{Fallback, Payload, Staged, request_id};
-
-const LIMIT: usize = 500;
-
-fn chunks(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let mut chunk = String::new();
-    let mut len = 0;
-    for mut line in text.split('\n') {
-        loop {
-            let end = line
-                .char_indices()
-                .nth(LIMIT)
-                .map_or(line.len(), |(n, _)| n);
-            let (part, rest) = line.split_at(end);
-            let size = part.chars().count();
-            if len + usize::from(len > 0) + size > LIMIT {
-                parts.push(std::mem::take(&mut chunk));
-                len = 0;
-            }
-            if len > 0 {
-                chunk.push('\n');
-                len += 1;
-            }
-            chunk.push_str(part);
-            len += size;
-            if rest.is_empty() {
-                break;
-            }
-            line = rest;
-        }
-    }
-    if !chunk.is_empty() || parts.is_empty() {
-        parts.push(chunk);
-    }
-    parts
-}
 
 pub(super) enum Content {
     Text(String),
@@ -74,7 +39,7 @@ impl Attempt {
         let payload = Payload::verified(&self.payload, &self.room, &self.hash)?;
         let (content, more) = match (payload.kind.as_str(), payload.image) {
             ("final" | "waiting", None) if payload.fallback.is_none() => {
-                let mut parts = chunks(&payload.text);
+                let mut parts = split(&payload.text);
                 let index = usize::try_from(self.cursor).map_err(|_| Error::InvalidData)?;
                 if index >= parts.len() || parts[index].is_empty() {
                     return Err(Error::InvalidData);
@@ -137,17 +102,17 @@ impl Attempt {
 
 #[cfg(test)]
 mod tests {
-    use super::chunks;
+    use super::split;
 
     #[test]
     fn chunk_boundaries_match_the_persisted_go_cursor() {
         let input = format!("{}\n나\n{}", "가".repeat(499), "다".repeat(501));
         assert_eq!(
-            chunks(&input),
+            split(&input),
             ["가".repeat(499), "나".into(), "다".repeat(500), "다".into()]
         );
-        assert_eq!(chunks("\n가\n\n나\n"), ["가\n\n나\n"]);
-        assert_eq!(chunks(&format!("{}\n끝", "이".repeat(498))).len(), 1);
-        assert_eq!(chunks(""), [""]);
+        assert_eq!(split("\n가\n\n나\n"), ["가\n\n나\n"]);
+        assert_eq!(split(&format!("{}\n끝", "이".repeat(498))).len(), 1);
+        assert_eq!(split(""), [""]);
     }
 }

@@ -349,8 +349,7 @@ async fn check_question(
     let request = decide(listener, 200, &property("yes", 0.99).to_string()).await;
     assert_eq!(request["model"], decisions::MODEL);
     let text = receive_thread(rx, "100", "question", "reply").await;
-    assert!(text.contains("생물") && text.contains("남은힌트1"));
-    assert!(text.contains("숲에 사나요"));
+    assert_eq!(text, "[생물] 힌트 1회 남음\n\n▶ Q1 숲에 사나요 → 예");
 }
 
 async fn verify_diagnostics(client: &reqwest::Client, metrics: SocketAddr, http: SocketAddr) {

@@ -165,6 +165,7 @@ async fn a_chain_without_a_sender_keeps_the_original_nickname() {
         handler(&store).handle(signed(&event, "chain")).await,
         StatusCode::OK
     );
+    mark_legacy(&store, "chain").await;
     evaluate(&game, listener, &property("yes", 0.95), false).await;
     store.advance_replay_clock();
     let (second, listener) = bot(&store, &[]).await;
@@ -206,7 +207,7 @@ async fn a_chain_keeps_the_nickname_timestamp_of_the_original_message() {
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
     local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
-    admit(
+    admit_legacy(
         &store,
         "chain",
         "/스자 if 동물인가요, 정답 테스트정답",

@@ -16,7 +16,6 @@ use crate::turn::{Plan, Reply, Session, Turn};
 use crate::vertex::{self, Vertex};
 
 mod answer;
-use answer::Prompt;
 
 pub struct Models {
     pub decisions: Decisions,
@@ -411,9 +410,7 @@ impl Bot {
         let id = turn.scope.id();
         let user = turn.user_id.clone();
         let loaded = match command {
-            Command::Hint(_) | Command::Ask(_) | Command::Chain { .. } => {
-                self.store.round(id, user).await
-            }
+            Command::Hint(_) | Command::Ask(_) => self.store.round(id, user).await,
             _ => self.store.round_state(id, user).await,
         };
         match loaded {
@@ -468,7 +465,10 @@ impl Bot {
             Command::Hint(_) if round.is_some_and(|game| game.hints.is_empty()) => {
                 waiting("hint.waiting").await?;
             }
-            Command::Ask(_) if action.claim.pending_id().is_none() => {
+            Command::Ask(_)
+                if action.claim.pending_id().is_none()
+                    && action.turn.initial_followups().is_empty() =>
+            {
                 return self.slow_question(action, command, round).await;
             }
             _ => (),
@@ -506,18 +506,7 @@ impl Bot {
             Command::Start(categories) => self.start(action, round, categories).await?,
             Command::Status => Plan::new(Change::None, active()?.status(None)),
             Command::Hint(_) => self.hint(claim, active()?).await?,
-            Command::Ask(question) => {
-                self.answer(action, active()?, Prompt::single(*question))
-                    .await?
-            }
-            Command::Chain {
-                condition,
-                first,
-                rest,
-            } => {
-                self.answer(action, active()?, Prompt::chain(*first, *condition, rest))
-                    .await?
-            }
+            Command::Ask(question) => self.answer(action, active()?, *question).await?,
             Command::Agree => self.vote(active()?, active()?.approve(&turn.user_id)),
             Command::Surrender => self.vote(
                 active()?,
@@ -525,6 +514,9 @@ impl Bot {
             ),
             Command::Reject => Plan::reply(fixed("vote.reject_not_supported")),
             Command::Unknown => Plan::reply(fixed("error.unknown_command")),
+            Command::SingleQuestionOnly(_) => {
+                Plan::reply(self.with_prefix("error.single_question"))
+            }
             Command::TooManyQuestions => Plan::reply(fixed("error.chain_limit")),
             Command::Admin(command) => admin_plan(*command, round),
             Command::RoomStats(period) => Plan::reply(reports::room(

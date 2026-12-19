@@ -6,7 +6,7 @@ use super::queue::{Pending, Settlement, Source};
 use super::{Claim, Error, Store};
 use crate::command::{Admin, Command};
 use crate::scope::{Scope, token};
-use crate::turn::{Lane, Turn};
+use crate::turn::{Input, Lane, Turn};
 
 const PENDING_EXISTS: &str = include_str!("queries/pending_exists.sql");
 
@@ -17,19 +17,23 @@ pub enum Incoming {
 }
 
 impl Claim {
-    fn pending_turn(scope_id: &str, item: &Pending) -> Result<Turn, Error> {
+    fn pending_turn(scope_id: &str, item: &Pending, prefix: &str) -> Result<Turn, Error> {
         let scope = Scope::from_pending(scope_id, &item.room_id, item.thread_id.as_deref())
             .ok_or(Error::Identity)?;
-        let (content, lane, chain_rest) = match item.batch_questions.split_first() {
+        let (input, lane) = match item.batch_questions.split_first() {
             Some((first, rest)) if item.is_chain_batch => (
-                first.clone(),
+                Input::StoredQuestion {
+                    first: first.clone(),
+                    rest: rest.to_vec(),
+                },
                 Lane::Chain {
                     condition: item.chain_condition,
                     step: item.chain_step,
                 },
-                rest.to_vec(),
             ),
-            None if !item.is_chain_batch => (item.content.clone(), Lane::Queued, Vec::new()),
+            None if !item.is_chain_batch => {
+                (Input::restore(prefix, item.content.clone()), Lane::Queued)
+            }
             _ => return Err(Error::InvalidData),
         };
         Ok(Turn {
@@ -37,9 +41,8 @@ impl Claim {
             message_id: item.message_id.clone(),
             user_id: item.user_id.clone(),
             sender: item.sender.clone(),
-            content,
+            input,
             lane,
-            chain_rest,
         })
     }
     pub(crate) fn decode(&self, prefix: &str) -> Result<Incoming, Error> {
@@ -47,6 +50,7 @@ impl Claim {
             Source::Inbox {
                 message_token,
                 body,
+                legacy_if,
             } => {
                 let Ok(message) = webhook::decode_message(body.as_bytes()) else {
                     return Ok(Incoming::Discard("invalid_payload"));
@@ -72,12 +76,15 @@ impl Claim {
                     message_id: message.json.message_id,
                     user_id: message.json.user_id.trim().to_owned(),
                     sender: message.sender,
-                    content: message.msg,
+                    input: if *legacy_if {
+                        Input::restore(prefix, message.msg)
+                    } else {
+                        Input::Message(message.msg)
+                    },
                     lane: Lane::Direct,
-                    chain_rest: Vec::new(),
                 }
             }
-            Source::Pending { scope_id, item } => Self::pending_turn(scope_id, item)?,
+            Source::Pending { scope_id, item } => Self::pending_turn(scope_id, item, prefix)?,
             Source::InvalidRow => return Err(Error::InvalidData),
         };
         if turn.lane == Lane::Queued

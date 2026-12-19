@@ -28,19 +28,20 @@ fn claim_head(
     let now = clock.now()?;
     let until = deadline(now, duration)?;
     let token = Uuid::new_v4().to_string();
-    let (id, ordering_key, message_token, body, attempts, model_started, received_at) = tx
-        .prepare_cached(INBOX_CLAIM)?
-        .query_row(params![now, token, until, id], |r| {
-            Ok((
-                r.get(0)?,
-                r.get(1)?,
-                r.get(2)?,
-                text(r, 3)?,
-                u32::try_from(r.get::<_, i64>(4)?).ok(),
-                r.get(5)?,
-                r.get(6)?,
-            ))
-        })?;
+    let (id, ordering_key, message_token, body, attempts, model_started, received_at, legacy_if) =
+        tx.prepare_cached(INBOX_CLAIM)?
+            .query_row(params![now, token, until, id], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    text(r, 3)?,
+                    u32::try_from(r.get::<_, i64>(4)?).ok(),
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                ))
+            })?;
     let lease = Lease {
         id,
         token,
@@ -56,6 +57,7 @@ fn claim_head(
             Some(body) => Source::Inbox {
                 message_token,
                 body,
+                legacy_if,
             },
             None => Source::InvalidRow,
         },

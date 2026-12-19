@@ -66,4 +66,6 @@ cargo run --offline --locked --example korean_decisions -- --cases private/place
 
 ## 마지막 두 메시지
 
-[상태 문구](../assets/game-messages.yml) 형식으로 조합하면 머리말부터 Q19까지 491자, Q20까지 519자입니다. [발송 코드](../src/store/delivery/payload.rs)는 500자를 넘기기 전에 줄 단위로 나눕니다. Q20만 다음 메시지에 온 모습과 일치합니다. ‘정답 천문대’는 [로컬 문자열 비교](../src/game/round.rs)로 일치하므로 앞선 지역 답변이 틀려도 승리할 수 있습니다.
+기존 [상태 문구](../assets/game-messages.yml)로 조합하면 머리말부터 Q19까지 491자, Q20까지 519자였습니다. [발송 코드](../src/messages/chunks.rs)는 500자를 넘기기 전에 줄 단위로 나누므로 Q20만 다음 메시지에 왔습니다. 현재는 머리말 바로 아래에 `▶ Q20 동식물을 위한 공간이기도함? → 아니오`를 표시하고, `이전 문답` 아래에 Q1~19를 순서대로 담습니다. 빈 줄과 제목을 포함해 489자 한 건입니다. [발송 시험](../src/store/delivery/tests.rs)에서 이 대화의 발송 횟수와 본문을 확인합니다.
+
+‘정답 천문대’는 [로컬 문자열 비교](../src/game/round.rs)로 일치하므로 앞선 지역 답변이 틀려도 승리할 수 있습니다.

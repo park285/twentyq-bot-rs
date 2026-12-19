@@ -6,6 +6,22 @@ fn parse(message: &str) -> Command<'_> {
 }
 
 #[test]
+fn retired_if_never_becomes_a_paid_question_or_requires_a_session() {
+    for message in [
+        "/스자 if",
+        "/스자 if 가",
+        "/스자 IF 정답 하나, 둘",
+        "/스자 If 하나, 둘, 셋, 넷, 다섯, 여섯",
+        "/스자 iF\t가, 나",
+    ] {
+        let command = parse(message);
+        assert_matches!(command, Command::SingleQuestionOnly(_));
+        assert_eq!(command.participation(), Participation::None);
+        assert!(!command.reads_round());
+    }
+}
+
+#[test]
 fn prefix_is_literal_and_foreign_messages_are_ignored() {
     for message in ["", "  ", "/wrong 시작", "일반 채팅 /스자"] {
         assert_eq!(Command::parse("/스자", message), None);
@@ -101,12 +117,7 @@ fn categories_prefer_recognized_labels() {
 }
 
 #[test]
-fn chain_limits_and_explicit_questions_preserve_the_input_boundary() {
-    assert_matches!(parse("/스자 if 하나,둘,셋,넷,다섯"), Command::Chain { rest, .. } if rest.len() == 4);
-    assert_eq!(
-        parse("/스자 if 하나,둘,셋,넷,다섯,여섯"),
-        Command::TooManyQuestions
-    );
+fn explicit_questions_preserve_the_input_boundary() {
     assert_eq!(
         parse("/스자 질문 하나, 둘"),
         Command::Ask(Question::Property("하나, 둘"))
@@ -141,19 +152,7 @@ fn bare_keywords_and_question_markless_meta_questions_stay_safe() {
 }
 
 #[test]
-fn conditional_only_applies_to_a_real_chain() {
-    assert_eq!(
-        parse("/스자 IF 동물인가요, , 척추동물인가요, 정답 고양이"),
-        Command::Chain {
-            condition: Condition::IfYes,
-            first: Question::Property("동물인가요"),
-            rest: vec!["척추동물인가요", "정답 고양이"],
-        }
-    );
-    assert_eq!(
-        parse("/스자 if 동물인가요"),
-        Command::Ask(Question::Property("if 동물인가요"))
-    );
+fn guesses_and_explicit_question_aliases_keep_their_content() {
     assert_eq!(
         parse("/스자 정답 고양이, 식물인가요"),
         Command::Ask(Question::Guess("고양이, 식물"))
@@ -207,25 +206,6 @@ fn participation_and_active_session_requirements_are_independent() {
 }
 
 #[test]
-fn direct_and_chained_guess_lengths_count_only_the_question_body() {
-    for length in [247, 248, 249, 250, 251] {
-        let body = "글".repeat(length);
-        let direct = format!("/스자 정답 {body}");
-        let chain = format!("/스자 if 질문인가요, 정답 {body}");
-        let Command::Ask(single) = parse(&direct) else {
-            panic!()
-        };
-        let Command::Chain { rest, .. } = parse(&chain) else {
-            panic!()
-        };
-        let next = Question::parse(rest[0]);
-        assert_eq!(single, next);
-        assert_eq!(single.checked_body(|_| false, None).is_none(), length > 250);
-        assert_eq!(next.checked_body(|_| false, None).is_none(), length > 250);
-    }
-}
-
-#[test]
 fn body_length_excludes_one_ending_for_formal_and_informal_guesses() {
     for (noun, ending) in [("나", "야"), ("글", "이야"), ("글", "인가요")] {
         for length in [250, 251] {
@@ -247,10 +227,12 @@ fn body_length_excludes_one_ending_for_formal_and_informal_guesses() {
 }
 
 #[test]
-fn only_an_explicit_if_splits_questions() {
+fn commas_in_questions_and_guesses_stay_literal() {
     for text in [
         "하나, 둘",
         "가,나,다,라,마,바",
+        ",가,,나,",
+        "가，나、다",
         "동물인가요, 정답 고양이",
         "iffy a,b",
     ] {
@@ -263,11 +245,8 @@ fn only_an_explicit_if_splits_questions() {
         parse("/스자 정답 하나, 둘"),
         Command::Ask(Question::Guess("하나, 둘"))
     );
-    assert_matches!(
-        parse("/스자 If 하나, 둘"),
-        Command::Chain {
-            condition: Condition::IfYes,
-            ..
-        }
+    assert_eq!(
+        parse("/스자 질문 if 하나, 둘"),
+        Command::Ask(Question::Property("if 하나, 둘"))
     );
 }
