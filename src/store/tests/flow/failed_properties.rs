@@ -116,7 +116,7 @@ fn check_review_exports(dir: &std::path::Path, weak: &Value) {
             "chain":false,"history":[["아시아에 있어?", "아니오"]],"after":1,
             "failure_v1":{"stage":"review","cause":"timeout","trace":{
                 "model":crate::decisions::MODEL,"scope_min":0.8,"answer_min":0.7,
-                "review_model":"gemini-4-hydrogen","answers":weak["answers"]
+                "review_model":"gemini-helium","answers":weak["answers"]
             }}
         })
     );

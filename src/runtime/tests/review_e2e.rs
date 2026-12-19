@@ -52,9 +52,7 @@ impl Harness {
         )
         .await;
         assert!(
-            headers.starts_with(
-                "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse "
-            )
+            headers.starts_with("post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse ")
         );
         assert!(headers.contains("x-goog-api-key: test-only\r\n"));
         assert!(!headers.contains("authorization:"));
@@ -99,9 +97,7 @@ impl Harness {
         self.decide(first).await;
         let (headers, _) = serve_json(&self.models, status, "application/json", "{}").await;
         assert!(
-            headers.starts_with(
-                "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse "
-            )
+            headers.starts_with("post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse ")
         );
         assert!(self.reply(turn.0).await.contains("오류가 발생했습니다"));
     }
@@ -272,7 +268,7 @@ fn verify_e2e_database(file: &Path) {
         .unwrap()
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
-    assert_eq!(models, ["gemini-4-hydrogen", "gemini-4-hydrogen"]);
+    assert_eq!(models, ["gemini-helium", "gemini-helium"]);
     let uncertain: i64 = db
         .query_one(
             "SELECT count(*) FROM iris_reply_outbox WHERE payload ->> 'text' LIKE '%판정하기 어렵습니다%'",
@@ -304,7 +300,7 @@ fn config_rejects_disabling_decision_review() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn uncertain_decisions_complete_end_to_end_via_hydrogen_without_abstention() {
+async fn uncertain_decisions_complete_end_to_end_via_helium_without_abstention() {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     tls::certificate(dir.path());
     let endpoint = tls::server(dir.path());
@@ -337,7 +333,7 @@ async fn uncertain_decisions_complete_end_to_end_via_hydrogen_without_abstention
         run_journey(&mut harness, metrics_addr),
     )
     .await
-    .expect("end-to-end Hydrogen completion flow must settle");
+    .expect("end-to-end Helium completion flow must settle");
     harness.client.client.close().await;
     stop.cancel();
     timeout(Duration::from_secs(5), work)

@@ -185,9 +185,7 @@ impl<'a> Driver<'a> {
         )
         .await;
         assert!(
-            headers.starts_with(
-                "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse "
-            )
+            headers.starts_with("post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse ")
         );
         let data: Value =
             jsonv::from_str(request["contents"][0]["parts"][0]["text"].as_str().unwrap()).unwrap();

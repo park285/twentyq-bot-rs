@@ -1008,7 +1008,7 @@ async fn bot_rejects_disabling_decision_review() {
 }
 
 #[tokio::test]
-async fn independent_review_rejects_malformed_outputs_and_records_hydrogen_model() {
+async fn independent_review_rejects_malformed_outputs_and_records_helium_model() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
@@ -1047,7 +1047,7 @@ async fn independent_review_rejects_malformed_outputs_and_records_hydrogen_model
         .await
         .unwrap();
     let saved: Value = serde_json::from_str(&raw).unwrap();
-    assert_eq!(saved["review"]["model"], "gemini-4-hydrogen");
+    assert_eq!(saved["review"]["model"], "gemini-helium");
     assert_eq!(saved["review"]["confirmed"], "ACCEPT");
     assert_eq!(saved["judges"]["alias"]["confidence"], 0.84);
 }

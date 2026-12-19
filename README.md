@@ -1,6 +1,6 @@
 # TwentyQ
 
-Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 1차로 Gemini Decisions API로 판정하고, 1차에서 확정되지 않은 질문과 정답 시도는 2차로 `gemini-4-hydrogen` LLM으로 한 번 더 심사해 유보 없이 완결합니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API(`gemini-4-hydrogen`)를 사용합니다.
+Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 1차로 Gemini Decisions API로 판정하고, 1차에서 확정되지 않은 질문과 정답 시도는 2차로 `gemini-helium` LLM으로 한 번 더 심사해 유보 없이 완결합니다. 힌트와 주제 후보 생성에는 기본적으로 Gemini Developer API(`gemini-helium`)를 사용합니다.
 
 [![CI](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml)
 
@@ -70,11 +70,11 @@ cargo run --locked --bin twentyq-state -- check "$PWD/state/game.db"
 | `LLM_PROVIDER` | 힌트·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
 | `TWENTYQ_REPLAY_CAPTURE` | 기본값 `false`. 켜면 완료한 게임의 문답과 판정 근거, 실패한 속성 질문과 오류 정보를 각각 7일간 보관합니다. 질문 본문에 개인정보가 포함될 수 있습니다 |
 | `TWENTYQ_REPLAY_CAPTURE_UNTIL` | 선택 사항. RFC 3339 시각에 새 기록 수집을 종료합니다. 생략하면 수집을 끌 때까지 유지합니다 |
-| `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
-| `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-4-hydrogen`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
+| `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-helium`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
+| `CHAT_MODEL`, `GEMINI_THINKING_LEVEL` | `gemini`의 기본 모델은 `gemini-helium`. 추론 수준은 `low` (기본값), `medium`, `high` 중 선택 |
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
-| `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성·2차 심사 모델은 기본 `gemini-4-hydrogen`, 위치는 `global`만 지원 |
+| `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성·2차 심사 모델은 기본 `gemini-helium`, 위치는 `global`만 지원 |
 | `LLM_TIMEOUT_SECONDS` | 생성 요청의 기본값과 최솟값은 60초입니다. 1차 Decisions 요청은 15초로 제한합니다. 두 게임 워커의 시도 시간에 정산 제한 시간의 2배 여유와 2차 심사 제한 시간 12초가 더 필요합니다. |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.

@@ -43,7 +43,7 @@
 
 ## 1차 보류 질문과 정답의 Gemini 2차 완결 심사
 
-게임 진행 중 사용자에게 판정 유보(`판정하기 어렵습니다`)를 반환하지 않고, 1차 `gemini-decision-2`에서 확정되지 않은 속성 질문과 정답 시도는 항상 2차 LLM(기본 `gemini-4-hydrogen`)으로 한 번 심사해 완결합니다. `TWENTYQ_DECISION_REVIEW_ENABLED`는 기본값 `true`이며 `false`를 지정하면 기동을 거부합니다. `LLM_PROVIDER=gemini`와 `LLM_PROVIDER=vertex` 모두 지원합니다.
+게임 진행 중 사용자에게 판정 유보(`판정하기 어렵습니다`)를 반환하지 않고, 1차 `gemini-decision-2`에서 확정되지 않은 속성 질문과 정답 시도는 항상 2차 LLM(기본 `gemini-helium`)으로 한 번 심사해 완결합니다. `TWENTYQ_DECISION_REVIEW_ENABLED`는 기본값 `true`이며 `false`를 지정하면 기동을 거부합니다. `LLM_PROVIDER=gemini`와 `LLM_PROVIDER=vertex` 모두 지원합니다.
 
 - 직접 일치, 중복 질문, 대기 중인 정답 시도, 확정된 1차 결과에는 추가 요청이 없습니다. 정책 차단(`blocked`)과 외부 확인(`research`) 중 하나가 최상위(또는 공동 1위)이거나, 둘의 합이 0.5 이상이거나, 어느 하나가 0.25 이상이면서 `play`보다 크면 추가 요청 없이 즉시 정책 차단 또는 외부 확인 필요로 응답합니다. 확정된 형식 오류(`invalid`)도 추가 요청 없이 형식 안내로 응답합니다. 전송 오류, 잘못된 응답, 제공자 차단도 심사 대상에서 제외합니다.
 - 위 보호 조건에 해당하지 않는 불확실한 입력(낮은 `play` 신뢰도, 불확실한 `invalid`, `scope == other`, 속성 질문의 동률·`other`·저신뢰 답, 확정되지 않은 모든 정답 시도)은 빠짐없이 2차 LLM으로 넘겨 완결합니다. 차단된 문항을 다른 모델로 재시도하지 않습니다.
@@ -57,7 +57,7 @@
 - 세 기준이 모두 `ACCEPT`이더라도 1차 판정에 신뢰도 하한을 통과한 `CLOSE`/`REJECT` 표가 있으면 오답 승인을 막기 위해 근접(`CLOSE`)으로 완결합니다.
 - 세 기준이 만장일치 `ACCEPT`가 아니면 설정된 정족수로 합산하되, 정족수 결과가 `ACCEPT`이거나 동일성이 `ACCEPT`인 분열 조합은 승리를 주지 않고 `CLOSE`로 완결하며, 그 외에는 `CLOSE` 또는 `REJECT`로 완결합니다.
 
-`game_runtime_judge_consensus`에는 1차 표와 심사 결과를 구분해 기록합니다. 동률·`other`인 표에는 `null`을 둡니다. 1차에서 확정된 오답(예: 확실한 거절 2표 + `other` 1표)은 `consensus.review` 없이 해당 표를 `null`로 기록하며, 2차 심사를 거친 경우 `consensus.review`에 심사 모델(`gemini-4-hydrogen` 등)과 세 판단, 원래 후보를 남깁니다. 원래 후보와 같으면 `confirmed`, 후보가 없거나 바뀌었으면 `decided`가 최종 값입니다. Gemini 판정에 임의의 신뢰도 수치를 붙이지 않습니다.
+`game_runtime_judge_consensus`에는 1차 표와 심사 결과를 구분해 기록합니다. 동률·`other`인 표에는 `null`을 둡니다. 1차에서 확정된 오답(예: 확실한 거절 2표 + `other` 1표)은 `consensus.review` 없이 해당 표를 `null`로 기록하며, 2차 심사를 거친 경우 `consensus.review`에 심사 모델(`gemini-helium` 등)과 세 판단, 원래 후보를 남깁니다. 원래 후보와 같으면 `confirmed`, 후보가 없거나 바뀌었으면 `decided`가 최종 값입니다. Gemini 판정에 임의의 신뢰도 수치를 붙이지 않습니다.
 
 추가 심사는 질문당 최대 한 번이며 `maxOutputTokens`는 추론 수준에 따라 `low` 1,024, `medium` 4,096, `high` 8,192입니다. 1차 Decisions 요청 제한 시간은 15초, 2차 심사 제한 시간은 12초이고 작업자 전체 시간 예산도 적용합니다. 첫 호출 전에 커밋한 `model_started`를 두 요청이 공유합니다. 심사 직전에 작업 행과 게임 임대를 재확인합니다. 중단으로 결과가 불명확해지면 다음 작업자가 수동 검토 대상으로 분리하고 두 요청 모두 재전송하지 않습니다.
 
@@ -121,7 +121,7 @@ cargo run --locked --example evaluate_decisions -- \
 
 [API 키 관리 지침](https://aistudio.google.com/docs/api-key)에 맞춰 서버에서만 키를 읽고 `x-goog-api-key` 헤더에 넣습니다. 키는 URL에 넣지 않습니다. Google AI Studio에서 봇 전용 서비스 계정에 연결된 인증 키를 발급하고 Generative Language API로 제한하십시오. 제한이 없는 표준 키는 거부됩니다. Vertex의 ADC와 별도로 관리하고 노출 시에는 키를 교체하십시오. 인증 키의 사용 기록은 Cloud의 서비스 계정 사용 지표에 나타나지 않으므로 별도로 프로젝트 할당량과 사용량을 확인하십시오. 요청 전 SQLite에 호출 시작을 기록합니다. Decisions는 리디렉션과 자동 재시도를 끄고, 결과가 불확실한 중단 작업은 재호출하지 않습니다. 오류·유보 시 점수와 정답 대기 시간은 유지합니다.
 
-힌트·주제 생성과 2차 판정 심사는 기본적으로 Gemini Developer API의 `streamGenerateContent`를 사용합니다. Decisions와 같은 API 키와 HTTPS 연결 풀을 사용하며 `CHAT_MODEL`의 기본값은 `gemini-4-hydrogen`, `GEMINI_THINKING_LEVEL`의 기본값은 `low`입니다. `LLM_PROVIDER=vertex`로 지정한 경우에만 생성·2차 심사 요청에 ADC를 사용합니다. 이때 위치는 `global`이고 `VERTEX_MODEL`의 기본값은 `gemini-4-hydrogen`입니다. 두 경로 모두 리디렉션과 자동 재시도를 끄며 오류가 발생해도 제공자를 자동 전환하지 않습니다.
+힌트·주제 생성과 2차 판정 심사는 기본적으로 Gemini Developer API의 `streamGenerateContent`를 사용합니다. Decisions와 같은 API 키와 HTTPS 연결 풀을 사용하며 `CHAT_MODEL`의 기본값은 `gemini-helium`, `GEMINI_THINKING_LEVEL`의 기본값은 `low`입니다. `LLM_PROVIDER=vertex`로 지정한 경우에만 생성·2차 심사 요청에 ADC를 사용합니다. 이때 위치는 `global`이고 `VERTEX_MODEL`의 기본값은 `gemini-helium`입니다. 두 경로 모두 리디렉션과 자동 재시도를 끄며 오류가 발생해도 제공자를 자동 전환하지 않습니다.
 
 생성된 힌트에 정답·별칭·금지 단서가 포함되는지 검사합니다. 힌트의 첫 출력이 형식 또는 내용 검사를 통과하지 못한 경우에만 한 번 더 생성합니다. 두 번째 요청 직전에 호출 표식과 임대를 다시 확인합니다. 첫 생성, 소유권 확인, 두 번째 생성이 `LLM_TIMEOUT_SECONDS` 하나를 공유합니다. 기한이 지나면 추가 호출을 시작하지 않습니다. 모델 제한 시간 초과는 시간 초과 안내로 정산합니다. 작업 전체의 준비 기한이 먼저 끝나면 결과가 불확실한 요청으로 격리합니다.
 

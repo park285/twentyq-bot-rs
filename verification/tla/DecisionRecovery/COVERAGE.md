@@ -74,3 +74,7 @@
 `src/store/tests/flow/failed_properties.rs`는 답장 저장 실패 시 `SettlementRollback`이 실패 기록도 취소하는지, 임대 만료 후 미확정 호출이 재전송 없이 검토로 넘어가는지 확인합니다. `src/store/tests/flow/failed_properties/playback.rs`와 `src/runtime/tests/replay/capture.rs`에서 모의 오류 재현, 문항별 하한과 심사 경로를 검사합니다. TLA+ 모델은 파일 형식, 오류 코드, 문답 원문과 확률을 상태로 저장하지 않습니다.
 
 수집 종료 시각을 지정한 경우 `src/store/commit.rs`의 정산 시계로 문답과 실패 기록의 저장 여부를 결정합니다. 종료 후에도 `Settle`의 게임 상태와 답장, 호출 횟수는 유지합니다. `src/store/tests/flow/failed_properties.rs`는 요청 중 종료 시각에 도달하는 경우와 재기동 후의 기록 여부를 검사합니다. 절대 시각은 상태 공간에 추가하지 않습니다.
+
+## 기본 생성·2차 심사 모델 전환
+
+기준 커밋 `1a808fbdc143f82d370dcef19927a101947876e1`의 정상 설정 4개와 반례를 먼저 확인한 뒤 `src/vertex.rs`의 기본 모델 상수(`DEFAULT_MODEL`)를 `gemini-4-hydrogen`에서 `gemini-helium`으로 바꿨습니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 순서, 임대 검사, 단일 호출 보장과 정산 조건은 그대로이므로 TLA+ 모델과 불변식은 변경하지 않고 `seal.sha256`의 `src/vertex.rs` 해시만 갱신했습니다. 모델별 정확도와 응답 지연은 TLA+ 검증 범위 밖입니다.

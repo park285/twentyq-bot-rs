@@ -72,7 +72,7 @@ async fn serve(listener: &TcpListener, value: &Value) -> Value {
         &format!("data: {event}\n\n"),
     )
     .await;
-    assert!(header.starts_with("post /v1/projects/local-project/locations/global/publishers/google/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse http/1.1"));
+    assert!(header.starts_with("post /v1/projects/local-project/locations/global/publishers/google/models/gemini-helium:streamgeneratecontent?alt=sse http/1.1"));
     assert!(header.contains("authorization: bearer local\r\n"));
     assert!(!header.contains("x-goog-api-key:"));
     assert!(request.get("tools").is_none());
@@ -246,7 +246,7 @@ impl Vertex {
         listener: &TcpListener,
     ) -> Self {
         let mut generator = Self::for_bot(env, decisions).unwrap();
-        let model = env.get("CHAT_MODEL").unwrap_or("gemini-4-hydrogen");
+        let model = env.get("CHAT_MODEL").unwrap_or("gemini-helium");
         assert_eq!(
             generator.endpoint,
             format!(
@@ -275,9 +275,11 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
         serve_json(&listener, 200, "text/event-stream", &body)
     );
     assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
-    assert!(headers.starts_with(
-        "post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse http/1.1"
-    ));
+    assert!(
+        headers.starts_with(
+            "post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse http/1.1"
+        )
+    );
     assert!(headers.contains("x-goog-api-key: test-only\r\n"));
     assert!(!headers.contains("authorization:"));
     assert_eq!(
@@ -308,7 +310,7 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
     }
     let direct = Env::from_pairs([
         ("LLM_PROVIDER", "gemini"),
-        ("CHAT_MODEL", "gemini-4-hydrogen"),
+        ("CHAT_MODEL", "gemini-helium"),
         ("GEMINI_THINKING_LEVEL", "high"),
     ]);
     let generator = Vertex::for_bot(&direct, &decisions).unwrap();
