@@ -20,7 +20,7 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-const DEFAULT_MODEL: &str = "gemini-4-hydrogen";
+const DEFAULT_MODEL: &str = "gemini-helium";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

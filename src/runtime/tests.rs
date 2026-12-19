@@ -320,7 +320,7 @@ async fn serve_hint(listener: &TcpListener) {
     )
     .await;
     assert!(
-        headers.starts_with("post /v1beta/models/gemini-4-hydrogen:streamgeneratecontent?alt=sse ")
+        headers.starts_with("post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse ")
     );
     assert!(headers.contains("x-goog-api-key: test-only\r\n"));
     assert!(!headers.contains("authorization:"));
@@ -335,7 +335,7 @@ async fn check_room_reply(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>
     assert_eq!(reply["clientRequestId"], "twentyq:v1:room:reply:0");
     assert!(reply["threadId"].is_null());
     let text = reply["data"].as_str().unwrap();
-    assert!(text.contains("Gemini API") && text.contains("gemini-4-hydrogen"));
+    assert!(text.contains("Gemini API") && text.contains("gemini-helium"));
 }
 
 async fn check_question(

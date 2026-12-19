@@ -47,7 +47,7 @@ fn observatory() -> Game {
             json!({
                 "actor":index % 2, "question":text, "answer":observed, "chain":false,
                 "trace":{"model":decisions::MODEL, "scope_min":scope_min,"answer_min":answer_min,
-                "answers":primary["answers"], "review_model":review.then_some("gemini-4-hydrogen")}
+                "answers":primary["answers"], "review_model":review.then_some("gemini-helium")}
             })
         })
         .collect();
