@@ -129,23 +129,30 @@ fn format_wrong_guesses(wrong: &WrongGuesses) -> String {
     rendered
 }
 
-fn chat_text(mut lines: Vec<String>, has_history: bool) -> String {
+fn chat_text(mut lines: Vec<String>, mut entries: Vec<String>) -> String {
+    let Some(latest) = entries.pop() else {
+        return lines.join("\n");
+    };
+    let history_start = lines.len();
+    let has_history = !entries.is_empty();
     if has_history {
-        lines.insert(2, fixed("status.history"));
+        lines.push(fixed("status.history"));
+        lines.extend(entries);
     }
+    lines.push(render("status.latest", &[("entry", &latest)]));
     let breaks = lines.len() - 1;
     let size = breaks + lines.iter().map(|line| line.chars().count()).sum::<usize>();
-    if size + 1 + usize::from(lines.len() > 2) <= chunks::LIMIT {
-        if lines.len() > 2 {
-            lines.insert(2, String::new());
+    if size < chunks::LIMIT {
+        lines.insert(breaks, String::new());
+        if has_history && size + 2 <= chunks::LIMIT {
+            lines.insert(history_start, String::new());
         }
-        lines.insert(1, String::new());
     }
     let text = lines.join("\n");
     if !has_history || size <= chunks::LIMIT {
         return text;
     }
-    let heading = lines.remove(2);
+    let heading = lines.remove(history_start);
     let plain = lines.join("\n");
     let parts = chunks::split(&text);
     if parts.len() > chunks::split(&plain).len()
@@ -240,7 +247,7 @@ impl Round {
         pending: Option<&QuestionRecord>,
         skipped: Option<String>,
     ) -> String {
-        let mut entries = self
+        let entries = self
             .questions
             .iter()
             .chain(pending)
@@ -248,19 +255,10 @@ impl Round {
             .map(|(i, item)| question(&(i + 1).to_string(), item, "status.entry"))
             .collect::<Vec<_>>();
         let mut lines = vec![header];
-        let latest = entries.pop();
-        if let Some(entry) = &latest {
-            lines.push(render("status.latest", &[("entry", entry)]));
-        }
-        let has_history = !entries.is_empty();
-        lines.extend(entries);
         lines.extend(self.wrong_line());
         lines.extend(self.status_hint(pending));
         lines.extend(skipped);
-        if latest.is_none() {
-            return lines.join("\n");
-        }
-        chat_text(lines, has_history)
+        chat_text(lines, entries)
     }
 
     pub(crate) fn resume(&self) -> String {
