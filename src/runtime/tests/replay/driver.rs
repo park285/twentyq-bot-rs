@@ -89,7 +89,7 @@ impl<'a> Driver<'a> {
         }
         let text = self.receive(&id).await;
         assert!(
-            text.contains(&format!("▶ Q{index} {prompt} → {label}")),
+            text.ends_with(&format!("▶ Q{index} {prompt} → {label}")),
             "question {index} did not match, lines {} bytes {} matched prompt {}",
             text.lines().count(),
             text.len(),
@@ -342,7 +342,7 @@ fn verify_recorded_status(script: &Transcript, i: usize, text: &str) {
     assert_eq!(text.matches("💡#1 띠리링").count(), usize::from(repeated));
     let expected = format!("▶ Q{} {} → {}", i + 1, step.question, step.answer.text());
     assert!(
-        text.contains(&expected),
+        text.ends_with(&expected),
         "unexpected answer at question {}",
         i + 1
     );

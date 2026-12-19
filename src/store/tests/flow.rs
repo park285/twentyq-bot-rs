@@ -1674,9 +1674,11 @@ async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps(
         };
         let text = reply(&store, "cond", phase).await;
         assert!(text.chars().count() <= 500);
-        assert!(text.starts_with("[장소] 힌트 1회 남음\n\n▶ Q18 한국에 있는 장소임? → 아니오"));
+        assert!(text.starts_with(
+            "[장소] 힌트 1회 남음\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"
+        ));
         assert!(text.contains("Q1 지구에 있는 장소임? → 예"));
-        assert!(text.ends_with("건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"));
+        assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
         assert_eq!(
             store.due_scopes("", 10).await.unwrap(),
             Vec::<String>::new()

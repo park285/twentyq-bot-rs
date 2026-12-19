@@ -155,19 +155,54 @@ async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions(
     let last = round.questions.pop().unwrap();
     let [before]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
     assert_eq!(round.status_text().chars().count(), 491);
-    assert!(before.starts_with("[장소] 힌트 1회 남음\n\n▶ Q19 "));
+    assert!(before.ends_with("\n\n▶ Q19 사람을 위한 장소임? → 예"));
     let pending = round.status(Some(&last));
     round.questions.push(last);
     let [text]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
     assert!(matches!(&pending[..], [Reply::Text(reply)] if *reply == text));
     assert_eq!(text.chars().count(), 489);
-    assert!(text.starts_with(
-        "[장소] 힌트 1회 남음\n\n▶ Q20 동식물을 위한 공간이기도함? → 아니오\n\n이전 문답\n"
-    ));
+    assert!(text.starts_with("[장소] 힌트 1회 남음\n\n이전 문답\n"));
+    assert!(text.ends_with("\n\n▶ Q20 동식물을 위한 공간이기도함? → 아니오"));
     for (i, item) in round.questions.iter().take(19).enumerate() {
         let expected = format!("Q{} {} → {}", i + 1, item.question, item.answer.text());
-        assert_eq!(text.lines().nth(i + 5), Some(expected.as_str()));
+        assert_eq!(text.lines().nth(i + 3), Some(expected.as_str()));
     }
+}
+
+#[tokio::test]
+async fn food_status_keeps_wrong_guesses_above_history_and_question_27_at_the_bottom() {
+    use crate::game::{Scale, round::QuestionRecord};
+    let mut round = observatory_round();
+    round.topic.category = crate::category::Category::Food;
+    round.wrong.recent.push("사과".into());
+    round.wrong.total = 1;
+    round.questions = (1..=27)
+        .map(|i| QuestionRecord {
+            question: match i {
+                1 => "맵나요".into(),
+                27 => "쉽게 녹음".into(),
+                _ => format!("항목 {i}번"),
+            },
+            answer: if i == 26 { Scale::UsuallyNo } else { Scale::No },
+            trace: None,
+            chain: false,
+            user: None,
+        })
+        .collect();
+    let [text]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
+    assert_eq!(text.chars().count(), 475);
+    assert!(
+        text.starts_with(
+            "[음식] 힌트 1회 남음\n틀린 정답: 사과\n\n이전 문답\nQ1 맵나요 → 아니오\n"
+        )
+    );
+    assert!(text.ends_with("Q26 항목 26번 → 아마도 아니오\n\n▶ Q27 쉽게 녹음 → 아니오"));
+    assert_eq!(round.resume(), format!("🔄 게임 재개 · {text}"));
+    round.questions[0].question.push_str(&"가".repeat(34));
+    let [first, last]: [String; 2] = delivered_status(&round).await.try_into().unwrap();
+    assert!(first.ends_with("Q26 항목 26번 → 아마도 아니오"));
+    assert!(!first.contains("Q27"));
+    assert_eq!(last, "▶ Q27 쉽게 녹음 → 아니오");
 }
 
 #[tokio::test]
@@ -176,10 +211,13 @@ async fn compact_history_splits_only_above_500_characters() {
     round.questions[0].question.push_str(&"가".repeat(19));
     let [exact]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
     assert_eq!(exact.chars().count(), 500);
+    assert!(exact.ends_with("▶ Q20 동식물을 위한 공간이기도함? → 아니오"));
     round.questions[0].question.push('나');
     let parts = delivered_status(&round).await;
     assert_eq!(parts.len(), 2);
-    assert!(parts[0].contains("▶ Q20 동식물을 위한 공간이기도함? → 아니오\n이전 문답\nQ1 "));
+    assert!(parts[0].contains("\n이전 문답\nQ1 "));
+    assert!(!parts[0].contains("Q20"));
+    assert_eq!(parts[1], "▶ Q20 동식물을 위한 공간이기도함? → 아니오");
 }
 
 #[tokio::test]
@@ -190,7 +228,7 @@ async fn history_heading_never_costs_an_extra_message() {
         round
             .questions
             .iter_mut()
-            .zip([("가", 240), ("나", 250), ("다", 220)])
+            .zip([("가", 222), ("나", 241), ("다", 250)])
     {
         question.question = word.repeat(count);
         question.answer = crate::game::Scale::No;
@@ -200,24 +238,28 @@ async fn history_heading_never_costs_an_extra_message() {
     assert_eq!(
         parts[0],
         format!(
-            "[장소] 힌트 1회 남음\n▶ Q3 {} → 아니오\nQ1 {} → 아니오",
-            "다".repeat(220),
-            "가".repeat(240)
+            "[장소] 힌트 1회 남음\nQ1 {} → 아니오\nQ2 {} → 아니오",
+            "가".repeat(222),
+            "나".repeat(241)
         )
     );
-    assert_eq!(parts[1], format!("Q2 {} → 아니오", "나".repeat(250)));
+    assert_eq!(parts[1], format!("▶ Q3 {} → 아니오", "다".repeat(250)));
 }
 
 #[tokio::test]
 async fn history_heading_never_ends_a_message_without_the_first_entry() {
     let mut round = observatory_round();
     round.questions.truncate(2);
+    round.wrong.recent = (0..9).map(|i| format!("{i}{}", "과".repeat(29))).collect();
+    round.wrong.total = round.wrong.recent.len();
     round.questions[0].question = "가".repeat(250);
     round.questions[1].question = "나".repeat(250);
-    let [latest, previous]: [String; 2] = delivered_status(&round).await.try_into().unwrap();
-    assert!(latest.contains("▶ Q2 "));
-    assert!(!latest.contains("이전 문답"));
+    let [header, previous, latest]: [String; 3] =
+        delivered_status(&round).await.try_into().unwrap();
+    assert!(header.contains("틀린 정답: "));
+    assert!(!header.contains("이전 문답"));
     assert!(previous.starts_with("Q1 "));
+    assert_eq!(latest, format!("▶ Q2 {} → 아니오", "나".repeat(250)));
 }
 
 #[test]
@@ -237,14 +279,14 @@ fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
         panic!()
     };
     assert_eq!(crate::messages::chunks::split(&text).len(), 1);
-    assert!(text.contains("▶ Q18 한국에 있는 장소임? → 아니오"));
+    assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
     assert!(
-        text.ends_with("💡#1 밤하늘을 보세요.\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?")
+        text.contains("💡#1 밤하늘을 보세요.\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?")
     );
 }
 
 #[tokio::test]
-async fn long_status_keeps_latest_chain_answer_first_and_all_history_and_hints_once() {
+async fn long_status_keeps_latest_chain_answer_last_and_all_history_and_hints_once() {
     let mut round = observatory_round();
     round.wrong.recent.push("공원".into());
     round.wrong.total = 1;
@@ -258,7 +300,7 @@ async fn long_status_keeps_latest_chain_answer_first_and_all_history_and_hints_o
     let parts = delivered_status(&round).await;
     assert_eq!(parts.len(), 2);
     let latest = format!("▶ Q20 {} → 아니오", "별".repeat(250));
-    assert_eq!(parts[0].lines().nth(1), Some(latest.as_str()));
+    assert!(parts[1].ends_with(&latest));
     let joined = parts.join("\n");
     for text in [joined, round.resume()] {
         assert!(
@@ -267,7 +309,7 @@ async fn long_status_keeps_latest_chain_answer_first_and_all_history_and_hints_o
                 .unwrap()
                 .contains("[장소] 힌트 0회 남음")
         );
-        assert_eq!(text.lines().nth(1), Some(latest.as_str()));
+        assert!(text.ends_with(&latest));
         assert!(!text.contains("(체인)"));
         for item in &round.questions {
             assert_eq!(text.matches(&item.question).count(), 1);
