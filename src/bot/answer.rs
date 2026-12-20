@@ -1,11 +1,17 @@
 use super::{Action, Bot, Error};
+use crate::category::Category;
 use crate::command::Question;
 use crate::decisions::{FailedJudgment, Outcome as Screened, PropertyTrace};
-use crate::game::judgment::Resolved;
+use crate::game::judgment::{PropertyEvidence, Resolved};
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
-use crate::game::{Outcome, Verdict};
+use crate::game::{Outcome, Scale, Verdict};
 use crate::message_templates::{Messages, Rendered};
 use crate::turn::{Lane, Plan, Reply, Turn};
+
+type Reviewed<'a> = (
+    Result<Resolved<Scale>, crate::vertex::Error>,
+    Option<&'a str>,
+);
 
 fn classify<'a>(
     question: Question<'a>,
@@ -63,7 +69,7 @@ impl PropertyTurn<'_> {
 
     fn complete(
         self,
-        result: Resolved<crate::game::Scale>,
+        result: Resolved<Scale>,
         trace: impl FnOnce() -> PropertyTrace,
     ) -> Rendered<Plan> {
         let Resolved::Judged(answer) = result else {
@@ -124,23 +130,34 @@ impl Bot {
                     }));
             }
         };
-        let (outcome, model) = match &screened.outcome {
-            Screened::Final(result) => (Ok(*result), None),
-            Screened::Review(evidence, input) => {
-                self.store.check_review_lease(claim).await?;
-                let result = self
-                    .vertex
-                    .review_property(*evidence, round.topic.category, input)
-                    .await;
-                (result, Some(self.vertex.model()))
-            }
-        };
+        let (outcome, model) = self
+            .resolve_property(claim, round.topic.category, &screened.outcome)
+            .await?;
         Ok(match outcome {
             Ok(result) => property.complete(result, || screened.into_trace(model))?,
             Err(error) => property
                 .failed(Self::generation_error(property.messages, &error), || {
                     FailedJudgment::review(&error, screened.into_trace(model))
                 }),
+        })
+    }
+
+    pub(super) async fn resolve_property(
+        &self,
+        claim: &crate::store::Claim,
+        category: Category,
+        outcome: &Screened<Scale, PropertyEvidence>,
+    ) -> Result<Reviewed<'_>, Error> {
+        Ok(match outcome {
+            Screened::Final(result) => (Ok(*result), None),
+            Screened::Review(evidence, input) => {
+                self.store.check_review_lease(claim).await?;
+                let result = self
+                    .vertex
+                    .review_property(*evidence, category, input)
+                    .await;
+                (result, Some(self.vertex.model()))
+            }
         })
     }
 

@@ -314,7 +314,7 @@ fn legacy_or_unrecognized_detail_never_becomes_a_public_clue() {
     for value in ["사과", "동물", "식사·요리", "무관한 문구\n정답"] {
         topic.details.insert("subcategory".into(), value.into());
         assert_eq!(messages.topic_title(&topic).unwrap(), "음식");
-        assert!(topic.model_details(false).is_empty());
+        assert!(topic.model_details().is_empty());
     }
     topic.details.insert("subcategory".into(), "식재료".into());
     assert_eq!(messages.topic_title(&topic).unwrap(), "음식 → 식재료");
@@ -324,8 +324,7 @@ fn legacy_or_unrecognized_detail_never_becomes_a_public_clue() {
 fn the_model_receives_the_same_clue_as_the_players() {
     let catalog = Catalog::load().unwrap();
     let topic = catalog.topics.iter().find(|t| t.name == "사과").unwrap();
-    assert_eq!(topic.model_details(false)["subcategory"], "식재료");
-    assert_eq!(topic.model_details(true)["subcategory"], "식재료");
+    assert_eq!(topic.model_details()["subcategory"], "식재료");
 }
 
 fn check_details(topic: &Topic) {

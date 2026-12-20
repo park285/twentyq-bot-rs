@@ -304,6 +304,13 @@ mod tests {
         assert_eq!(workers.inbox.count.get(), 16);
         assert_eq!(workers.inbox.budget.attempt, Duration::from_secs(85));
         assert_eq!(workers.inbox.budget.lease, Duration::from_secs(30));
+        for budget in [workers.inbox.budget, workers.pending.budget] {
+            let hint = crate::model::HINT_QUESTION_TIMEOUT
+                + crate::model::DECISION_TIMEOUT
+                + crate::model::REVIEW_TIMEOUT
+                + budget.settlement * 2;
+            assert!(hint <= budget.attempt);
+        }
         assert_queue_lifetimes(&workers);
     }
 

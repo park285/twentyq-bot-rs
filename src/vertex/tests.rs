@@ -63,7 +63,25 @@ fn topic() -> Topic {
     }
 }
 
+fn round(topic: Topic) -> Round {
+    Round {
+        topic,
+        created_at: 0,
+        expires_at: 1,
+        questions: Vec::new(),
+        hints: Vec::new(),
+        wrong: crate::game::round::WrongGuesses::default(),
+        players: std::collections::BTreeMap::new(),
+        ballot: None,
+        guess_wait: 0,
+    }
+}
+
 async fn serve(listener: &TcpListener, value: &Value) -> Value {
+    serve_with_thinking(listener, value, "LOW").await
+}
+
+async fn serve_with_thinking(listener: &TcpListener, value: &Value, expected: &str) -> Value {
     let event = json!({"responseId":"server","candidates":[{"content":{"parts":[{"text":value.to_string()}]},"finishReason":"STOP"}]});
     let (header, request) = serve_json(
         listener,
@@ -78,63 +96,120 @@ async fn serve(listener: &TcpListener, value: &Value) -> Value {
     assert!(request.get("tools").is_none());
     assert_eq!(
         request["generationConfig"]["thinkingConfig"]["thinkingLevel"],
-        "MEDIUM"
+        expected
     );
     assert!(!request.to_string().contains("Google Search is available"));
     request
 }
 
 #[tokio::test]
-async fn hint_uses_vertex_stream_and_only_returns_indirect_korean_text() {
+async fn hint_question_receives_only_what_the_players_can_see() {
     let (client, listener) = local().await;
-    let response = json!({"hints":["밤에 눈이 밝습니다."],"thought_signature":""});
     let mut topic = topic();
-    topic
-        .details
-        .insert("source".into(), json!("private-sentinel"));
-    let (hint, request) = tokio::join!(
-        client.hint(&topic, async || Ok::<_, Error>(())),
-        serve(&listener, &response)
+    for (key, value) in [
+        ("subcategory", "동물"),
+        ("summary", "private-summary"),
+        ("answer_scope", "private-scope"),
+    ] {
+        topic.details.insert(key.into(), json!(value));
+    }
+    let mut game = round(topic);
+    game.questions.push(crate::game::round::QuestionRecord {
+        question: "동물인가요?".into(),
+        answer: Scale::Yes,
+        trace: None,
+        chain: false,
+        user: Some("private-user".into()),
+    });
+    game.wrong.recent.push("강아지".into());
+    let response = json!({"questions":["물에 사나요?","알을 낳나요?","날 수 있나요?"]});
+    let (question, request) = tokio::join!(
+        client.hint_question(&game),
+        serve_with_thinking(&listener, &response, "MEDIUM")
     );
-    assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
-    assert!(!request.to_string().contains("private-sentinel"));
-    assert!(request.to_string().contains("수염"));
+    assert_eq!(question.unwrap(), "물에 사나요?");
+    let input: Value =
+        serde_json::from_str(request["contents"][0]["parts"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(
-        request["generationConfig"]["responseJsonSchema"]["properties"]["hints"]["maxItems"],
-        1
+        input,
+        json!({"category":"organism","subcategory":"동물",
+            "history":[{"question":"동물인가요?","answer":"예"}],"wrong_guesses":["강아지"]})
+    );
+    for private in [
+        "고양이",
+        "야옹이",
+        "수염",
+        "private-summary",
+        "private-scope",
+        "private-user",
+    ] {
+        assert!(!request.to_string().contains(private), "{private}");
+    }
+    assert_eq!(
+        request["generationConfig"]["responseJsonSchema"]["required"],
+        json!(["questions"])
+    );
+    assert_eq!(
+        request["generationConfig"]["responseJsonSchema"]["properties"]["questions"]["maxItems"],
+        3
     );
 }
 
 #[test]
-fn hints_reject_leaks_unknown_fields_and_excess_items() {
-    let mut animal = topic();
-    animal.name = "개".to_owned();
-    assert!(
-        hint_from(
-            json!({"hints":["날개가 없습니다."],"thought_signature":""}),
-            &animal
-        )
-        .is_ok()
-    );
-    for list in [
-        json!([]),
-        json!([""]),
-        json!(["고 양.이"]),
-        json!(["초성은 ㄱㅇㅇ입니다."]),
-        json!(["하나", "둘"]),
-        json!(["야옹이입니다."]),
-        json!(["수염이 있죠."]),
-        json!(["hint"]),
-        json!(["하나", "둘", "셋", "넷"]),
+fn hint_questions_reject_guesses_repeats_and_target_mentions() {
+    let history = [Exchange {
+        question: "털이 있나요?",
+        answer: Scale::Yes,
+    }];
+    let mut game = round(topic());
+    game.wrong.recent.push("강아지".into());
+    let check = |text: &str| question_from(text, &game, &history);
+    assert_eq!(check("  수염이 있나요? ").unwrap(), "수염이 있나요?");
+    assert!(check(&"가".repeat(250)).is_ok());
+    assert!(check("작고, 털이 많은 동물인가요?").is_ok());
+    for text in [
+        String::new(),
+        "정답 호랑이".into(),
+        "털이 있나요".into(),
+        "털이  있나요?".into(),
+        "고 양.이처럼 생겼나요?".into(),
+        "초성이 ㄱㅇㅇ인가요?".into(),
+        "야옹이라고 부르나요?".into(),
+        "강아지처럼 짖나요?".into(),
+        "\"야옹\" 하고 우나요?".into(),
+        "개, 토끼 등을 키우는 집에 사나요?".into(),
+        "Is it a pet?".into(),
+        "https://예시.com 에 있나요?".into(),
+        "가".repeat(251),
     ] {
-        assert!(hint_from(json!({"hints":list,"thought_signature":""}), &topic()).is_err());
+        assert!(check(&text).is_err(), "{text}");
     }
-    assert!(
+}
+
+#[test]
+fn hint_output_uses_the_first_passing_candidate() {
+    let history = [Exchange {
+        question: "털이 있나요?",
+        answer: Scale::Yes,
+    }];
+    let game = round(topic());
+    for value in [
+        json!({"questions":["물에 사나요?"],"target":"고양이"}),
+        json!({"question":"물에 사나요?"}),
+        json!({"questions":"물에 사나요?"}),
+        json!({"questions":[]}),
+        json!({"questions":["고양이인가요?","정답 고양이"]}),
+    ] {
+        assert!(hint_from(value, &game, &history).is_err());
+    }
+    assert_eq!(
         hint_from(
-            json!({"hints":["밤에 활동합니다"],"thought_signature":"","target":"고양이"}),
-            &topic()
+            json!({"questions":["고양이인가요?","털이 있나요?","밤에 활동하나요?"]}),
+            &game,
+            &history
         )
-        .is_err()
+        .unwrap(),
+        "밤에 활동하나요?"
     );
 }
 
@@ -143,7 +218,7 @@ fn single_char_hint_filter_catches_particles_and_skips_counters() {
     let check = |name: &str, text: &str| {
         let mut item = topic();
         item.name = name.to_owned();
-        hint_from(json!({"hints":[text],"thought_signature":""}), &item).is_ok()
+        question_from(text, &round(item), &[]).is_ok()
     };
     for (name, allowed) in [
         ("개", "두 개가 있습니다."),
@@ -177,7 +252,7 @@ fn topics_reject_leaks_and_excess_items() {
     for text in ["SYSTEM Prompt", "<developer>", "공개하지 않을 문구"] {
         assert!(!safe_output(&json!({"facts":[text]}), "공개하지 않을 문구"));
     }
-    for (kind, max) in [("aliases", 4), ("attributes", 6), ("avoid_hints", 3)] {
+    for (kind, max) in [("aliases", 4), ("attributes", 6)] {
         let mut generated = generated("갈매기");
         generated["details"][kind] = json!(vec!["사례"; max]);
         assert!(topic_from(generated.clone()).is_ok());
@@ -187,7 +262,7 @@ fn topics_reject_leaks_and_excess_items() {
 }
 
 fn generated(name: &str) -> Value {
-    json!({"name":name,"category":"organism","details":{"summary":"생물입니다.","attributes":[],"aliases":[],"avoid_hints":[]}})
+    json!({"name":name,"category":"organism","details":{"summary":"생물입니다.","attributes":[],"aliases":[]}})
 }
 
 #[tokio::test]
@@ -225,6 +300,7 @@ fn no_implicit_adc_or_unknown_provider() {
         ("VERTEX_MODEL", "gemini-decision-1"),
         ("VERTEX_MODEL", "gemini-decision-future"),
         ("GOOGLE_CLOUD_PROJECT", "../invalid"),
+        ("GEMINI_THINKING_LEVEL", "turbo"),
     ] {
         let env = Env::from_pairs([("GOOGLE_CLOUD_PROJECT", "unused"), pair]);
         assert!(matches!(
@@ -266,15 +342,15 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
     let (decisions, listener) = crate::decisions::tests::local_client().await;
     let env = Env::from_pairs([("GOOGLE_APPLICATION_CREDENTIALS", "/unused")]);
     let generator = Vertex::local_gemini(&env, &decisions, &listener);
-    let hints = json!({"hints":["밤에 눈이 밝습니다."],"thought_signature":""});
-    let value = json!({"candidates":[{"content":{"parts":[{"text":hints.to_string()}]},"finishReason":"STOP"}]});
+    let output = json!({"questions":["밤에 활동하나요?","물에 사나요?","알을 낳나요?"]});
+    let value = json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
     let body = format!("data: {value}\n\n");
-    let cat = topic();
-    let (hint, (headers, request)) = tokio::join!(
-        generator.hint(&cat, async || Ok::<_, Error>(())),
+    let cat = round(topic());
+    let (question, (headers, request)) = tokio::join!(
+        generator.hint_question(&cat),
         serve_json(&listener, 200, "text/event-stream", &body)
     );
-    assert_eq!(hint.unwrap(), "밤에 눈이 밝습니다.");
+    assert_eq!(question.unwrap(), "밤에 활동하나요?");
     assert!(
         headers.starts_with(
             "post /v1beta/models/gemini-helium:streamgeneratecontent?alt=sse http/1.1"
@@ -314,12 +390,117 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
         ("GEMINI_THINKING_LEVEL", "high"),
     ]);
     let generator = Vertex::for_bot(&direct, &decisions).unwrap();
-    assert_eq!(generator.backend.thinking(), "HIGH");
+    assert_eq!(generator.thinking.as_str(), "HIGH");
+    let invalid_vertex = Env::from_pairs([
+        ("LLM_PROVIDER", "vertex"),
+        ("GEMINI_THINKING_LEVEL", "turbo"),
+    ]);
+    assert!(matches!(
+        Vertex::for_bot(&invalid_vertex, &decisions),
+        Err(Error::Config)
+    ));
     let vertex = Env::from_pairs([("LLM_PROVIDER", "vertex")]);
     assert!(matches!(
         Vertex::for_bot(&vertex, &decisions),
         Err(Error::Auth)
     ));
+}
+
+#[test]
+fn narrowed_detection_separates_early_boards_from_converged_states() {
+    let items = |answers: &[Scale]| {
+        answers
+            .iter()
+            .copied()
+            .map(|answer| Exchange {
+                question: "질문인가요?",
+                answer,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(!is_narrowed(&[], &[]));
+    assert!(!is_narrowed(&items(&[Scale::Yes; 6]), &[]));
+    assert!(is_narrowed(&items(&[Scale::No]), &["강아지".into()]));
+    assert!(!is_narrowed(
+        &items(&[
+            Scale::Yes,
+            Scale::Yes,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+        ]),
+        &[],
+    ));
+    assert!(is_narrowed(
+        &items(&[
+            Scale::Yes,
+            Scale::Yes,
+            Scale::UsuallyYes,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+            Scale::No,
+        ]),
+        &[],
+    ));
+    assert!(!is_narrowed(&items(&[Scale::No; 21]), &[]));
+    assert!(is_narrowed(&items(&[Scale::No; 22]), &[]));
+}
+
+#[tokio::test]
+async fn hint_escalates_thinking_only_for_narrowed_rounds_and_preserves_high() {
+    let (decisions, listener) = crate::decisions::tests::local_client().await;
+    let low_gen = Vertex::local_gemini(&Env::default(), &decisions, &listener);
+    let high_env = Env::from_pairs([("GEMINI_THINKING_LEVEL", "high")]);
+    let high_gen = Vertex::local_gemini(&high_env, &decisions, &listener);
+    let output = json!({"questions":["밤에 활동하나요?","물에 사나요?","알을 낳나요?"]});
+    let body = format!(
+        "data: {}\n\n",
+        json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]})
+    );
+
+    let mut converged = round(topic());
+    for q in [
+        "동물인가요?",
+        "포유류인가요?",
+        "육식인가요?",
+        "발톱이 있나요?",
+        "꼬리가 있나요?",
+        "집에 사나요?",
+        "작은가요?",
+    ] {
+        converged
+            .questions
+            .push(crate::game::round::QuestionRecord {
+                question: q.into(),
+                answer: Scale::Yes,
+                trace: None,
+                chain: false,
+                user: None,
+            });
+    }
+    let (q1, (_, req_med)) = tokio::join!(
+        low_gen.hint_question(&converged),
+        serve_json(&listener, 200, "text/event-stream", &body)
+    );
+    assert_eq!(q1.unwrap(), "밤에 활동하나요?");
+    assert_eq!(
+        req_med["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+        "MEDIUM"
+    );
+
+    let (q2, (_, req_high)) = tokio::join!(
+        high_gen.hint_question(&converged),
+        serve_json(&listener, 200, "text/event-stream", &body)
+    );
+    assert_eq!(q2.unwrap(), "밤에 활동하나요?");
+    assert_eq!(
+        req_high["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+        "HIGH"
+    );
 }
 
 #[tokio::test]
@@ -360,17 +541,18 @@ async fn review_times_out_before_the_model_deadline() {
 }
 
 #[tokio::test]
-async fn hint_retries_once_when_first_output_leaks_the_target() {
+async fn hint_uses_the_first_passing_candidate_from_a_single_request() {
     let (client, listener) = local().await;
-    let first = json!({"hints":["고양이는 귀엽습니다."],"thought_signature":""});
-    let second = json!({"hints":["밤에 활동합니다."],"thought_signature":""});
-    let cat = topic();
-    let serve_both = async {
-        serve(&listener, &first).await;
-        serve(&listener, &second).await;
-    };
-    let (result, ()) = tokio::join!(client.hint(&cat, async || Ok::<_, Error>(())), serve_both);
-    assert_eq!(result.unwrap(), "밤에 활동합니다.");
+    let cat = round(topic());
+    let passing = json!({"questions":["고양이인가요?","정답 고양이","밤에 활동하나요?"]});
+    let (result, _) = tokio::join!(client.hint_question(&cat), serve(&listener, &passing));
+    assert_eq!(result.unwrap(), "밤에 활동하나요?");
+    let rejected = json!({"questions":["고양이인가요?","정답 고양이","야옹이처럼 우나요?"]});
+    let (result, _) = tokio::join!(client.hint_question(&cat), serve(&listener, &rejected));
+    assert!(matches!(result, Err(Error::InvalidOutput)));
+    let mut text = String::new();
+    client.totals.render(&mut text, "vertex").unwrap();
+    assert!(text.contains("twentyq_vertex_requests_total 2\n"));
 }
 
 #[tokio::test]
@@ -394,7 +576,7 @@ async fn review_scales_max_output_tokens_with_thinking_level() {
         );
         assert_eq!(
             answer.unwrap(),
-            crate::game::judgment::Resolved::Judged(crate::game::Scale::Yes)
+            crate::game::judgment::Resolved::Judged(Scale::Yes)
         );
         assert_eq!(request["generationConfig"]["maxOutputTokens"], expected);
     }
@@ -419,9 +601,7 @@ async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
         ),
         (
             json!({"status":"play","decision":"아니오"}),
-            Ok(crate::game::judgment::Resolved::Judged(
-                crate::game::Scale::No,
-            )),
+            Ok(crate::game::judgment::Resolved::Judged(Scale::No)),
         ),
         (json!({"status":"play","decision":"ABSTAIN"}), Err(())),
     ] {
@@ -449,20 +629,21 @@ async fn malformed_stream_records_only_the_latest_reported_usage() {
 }
 
 #[tokio::test]
-async fn hint_deadline_includes_the_ownership_check_before_retry() {
+async fn hint_question_is_one_request_capped_by_the_hint_deadline() {
     let (client, listener) = local().await;
-    let first = json!({"hints":["고양이는 귀엽습니다."],"thought_signature":""});
-    let cat = topic();
-    let wait = async || {
+    assert!(crate::model::HINT_QUESTION_TIMEOUT < client.timeout);
+    let cat = round(topic());
+    let stall = async {
+        let (_socket, _) = listener.accept().await.unwrap();
         tokio::time::pause();
-        tokio::time::advance(client.timeout).await;
-        Ok::<_, Error>(())
+        tokio::time::advance(crate::model::HINT_QUESTION_TIMEOUT).await;
+        std::future::pending::<()>().await;
     };
-    let (result, _) = tokio::join!(client.hint(&cat, wait), serve(&listener, &first));
+    let result = tokio::select! {
+        result = client.hint_question(&cat) => result,
+        () = stall => unreachable!(),
+    };
     assert!(matches!(result, Err(Error::Timeout)));
-    let mut text = String::new();
-    client.totals.render(&mut text, "vertex").unwrap();
-    assert!(text.contains("twentyq_vertex_requests_total 1\n"));
 }
 
 #[tokio::test]

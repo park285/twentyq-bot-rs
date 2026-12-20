@@ -302,8 +302,14 @@ impl<'a> Driver<'a> {
 
     async fn hint(&mut self, actor: usize) {
         let id = self.send(actor, "힌트").await;
-        serve_hint(&self.models).await;
-        check_wait_and_reply(&mut self.replies, "100", &id, "띠리링").await;
+        serve_hint(&self.models, &property("yes", 1.0)).await;
+        check_wait_and_reply(
+            &mut self.replies,
+            "100",
+            &id,
+            &format!("{HINT_QUESTION} → 예"),
+        )
+        .await;
     }
 
     pub(super) async fn run(
@@ -339,7 +345,10 @@ fn verify_recorded_status(script: &Transcript, i: usize, text: &str) {
     let repeated = script
         .hint_after
         .is_some_and(|after| i >= after && (i + 1 - after).is_multiple_of(5));
-    assert_eq!(text.matches("💡#1 띠리링").count(), usize::from(repeated));
+    assert_eq!(
+        text.matches(&format!("💡#1 {HINT_QUESTION} → 예")).count(),
+        usize::from(repeated)
+    );
     let expected = format!("▶ Q{} {} → {}", i + 1, step.question, step.answer.text());
     assert!(
         text.ends_with(&expected),

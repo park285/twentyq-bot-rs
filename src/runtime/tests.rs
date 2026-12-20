@@ -309,9 +309,23 @@ async fn check_hint_thread(
     client.in_thread("other", "/스자 시작 음식", thread).await;
     check_wait_and_reply(rx, thread, "other", "음식").await;
 
+    check_unjudged_hint(client, listener, rx, thread).await;
     client.in_thread("hint", "/스자 힌트", thread).await;
-    serve_hint(listener).await;
-    check_wait_and_reply(rx, thread, "hint", "띠리링").await;
+    serve_hint(listener, &property("yes", 0.99)).await;
+    check_wait_and_reply(rx, thread, "hint", &format!("💡#1 {HINT_QUESTION} → 예")).await;
+}
+
+async fn check_unjudged_hint(
+    client: &WebhookClient,
+    listener: &TcpListener,
+    rx: &mut mpsc::Receiver<Value>,
+    thread: &str,
+) {
+    let mut unjudged = property("yes", 0.99);
+    unjudged["answers"]["scope"] = decisions::tests::scope("invalid");
+    client.in_thread("hint-invalid", "/스자 힌트", thread).await;
+    serve_hint(listener, &unjudged).await;
+    check_wait_and_reply(rx, thread, "hint-invalid", "오류가 발생했습니다").await;
 }
 
 async fn check_wait_and_reply(
@@ -341,10 +355,23 @@ async fn receive_thread(
     reply["data"].as_str().unwrap().to_owned()
 }
 
-async fn serve_hint(listener: &TcpListener) {
-    let hints = json!({"hints":["띠리링"],"thought_signature":""});
-    let body = json!({"candidates":[{"content":{"parts":[{"text":hints.to_string()}]},"finishReason":"STOP"}]});
-    let (headers, _) = crate::test_http::serve_json(
+const HINT_QUESTION: &str = "손바닥보다 큰가요?";
+
+async fn serve_hint(listener: &TcpListener, decision: &Value) {
+    serve_hint_question(listener).await;
+    let (headers, request) =
+        crate::test_http::serve_json(listener, 200, "application/json", &decision.to_string())
+            .await;
+    assert!(headers.starts_with("post /v1beta/decisions "));
+    let judged: Value = serde_json::from_str(request["input"].as_str().unwrap()).unwrap();
+    assert_eq!(judged["question"], HINT_QUESTION);
+    assert!(judged["target"].is_string());
+}
+
+async fn serve_hint_question(listener: &TcpListener) {
+    let output = json!({"questions": [HINT_QUESTION, "물에 사나요?", "날 수 있나요?"]});
+    let body = json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
+    let (headers, request) = crate::test_http::serve_json(
         listener,
         200,
         "text/event-stream",
@@ -356,6 +383,14 @@ async fn serve_hint(listener: &TcpListener) {
     );
     assert!(headers.contains("x-goog-api-key: test-only\r\n"));
     assert!(!headers.contains("authorization:"));
+    let generation: Value =
+        serde_json::from_str(request["contents"][0]["parts"][0]["text"].as_str().unwrap()).unwrap();
+    let mut fields = generation.as_object().unwrap().keys().collect::<Vec<_>>();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        ["category", "history", "subcategory", "wrong_guesses"]
+    );
 }
 
 async fn check_room_reply(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
@@ -428,19 +463,20 @@ async fn check_workers(client: &reqwest::Client, endpoint: &str) {
 
 fn check_metrics(data: &str) {
     for expected in [
-        "twentyq_decisions_requests_total 1\n",
-        "twentyq_gemini_requests_total 1\n",
-        "twentyq_decisions_input_tokens_total 81\n",
-        "twentyq_decisions_observed_usage_total 1\n",
+        "twentyq_decisions_requests_total 3\n",
+        "twentyq_gemini_requests_total 2\n",
+        "twentyq_decisions_input_tokens_total 243\n",
+        "twentyq_decisions_observed_usage_total 3\n",
         "twentyq_pending_queue_rows",
         "iris_stack_worker_",
-        "twentyq_decisions_results_total{outcome=\"judged\"} 1",
+        "twentyq_decisions_results_total{outcome=\"judged\"} 2",
     ] {
         assert!(data.contains(expected), "{expected}");
     }
     for private in [
         "guest",
         "숲에 사나요",
+        HINT_QUESTION,
         "test-only-metrics",
         "local-test-only-hmac-key",
         "synthetic-admin",

@@ -10,6 +10,7 @@ pub const DECISION_MODEL: &str = "gemini-decision-2";
 pub const MIN_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DECISION_TIMEOUT: Duration = Duration::from_secs(15);
 pub const REVIEW_TIMEOUT: Duration = Duration::from_secs(12);
+pub const HINT_QUESTION_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy)]
 pub struct Timeout(Duration);
@@ -55,7 +56,7 @@ impl PropertyPrompt {
 }
 
 impl Topic {
-    pub(crate) fn model_details(&self, hint: bool) -> BTreeMap<&'static str, &serde_json::Value> {
+    pub(crate) fn model_details(&self) -> BTreeMap<&'static str, &serde_json::Value> {
         [
             "subcategory",
             "summary",
@@ -63,18 +64,14 @@ impl Topic {
             "answer_scope",
             "attributes",
             "aliases",
-            "avoid_hints",
             "note",
         ]
         .into_iter()
         .filter_map(|key| {
-            if !hint && key == "avoid_hints" {
-                return None;
-            }
             let value = self.details.get(key)?;
             let allowed = match key {
                 "subcategory" => self.subcategory().is_some(),
-                "aliases" | "attributes" | "avoid_hints" => value
+                "aliases" | "attributes" => value
                     .as_array()
                     .is_some_and(|items| items.iter().all(serde_json::Value::is_string)),
                 _ => value.is_string(),

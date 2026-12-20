@@ -279,6 +279,95 @@ fn verify_e2e_database(file: &Path) {
     assert_eq!(uncertain, 0);
 }
 
+const STEAL_CLAIM: &str = "UPDATE iris_webhook_inbox SET claim_token = 'stolen' WHERE status = 'processing' AND model_started = 1";
+
+async fn start_hint_game(harness: &mut Harness, id: &str, thread: &str) {
+    harness
+        .client
+        .in_thread(id, "/스자 시작 장소", thread)
+        .await;
+    check_wait_and_reply(&mut harness.replies, thread, id, "장소").await;
+}
+
+async fn check_blocked_hint(harness: &mut Harness) {
+    harness.send_as("hint-blocked", "u1", "/스자 힌트").await;
+    serve_hint_question(&harness.models).await;
+    let blocked = json!({"prompt_feedback":{"block_reason":"SAFETY"},"answers":{}});
+    let (headers, _) = serve_json(
+        &harness.models,
+        200,
+        "application/json",
+        &blocked.to_string(),
+    )
+    .await;
+    assert!(headers.starts_with("post /v1beta/decisions "));
+    check_wait_and_reply(
+        &mut harness.replies,
+        THREAD,
+        "hint-blocked",
+        "오류가 발생했습니다",
+    )
+    .await;
+}
+
+async fn check_reviewed_hint(harness: &mut Harness) {
+    harness.send_as("hint-review", "u1", "/스자 힌트").await;
+    serve_hint_question(&harness.models).await;
+    let input = harness.decide(&property("yes", 0.55)).await;
+    harness
+        .review(&input, &json!({"status":"play","decision":"예"}))
+        .await;
+    let expected = format!("💡#1 {HINT_QUESTION} → 예");
+    check_wait_and_reply(&mut harness.replies, THREAD, "hint-review", &expected).await;
+}
+
+fn steal_model_claim(database: &Path) -> usize {
+    let db = Connection::open(database).unwrap();
+    db.busy_timeout(Duration::from_secs(5)).unwrap();
+    for _ in 0..250 {
+        let changed = db.execute(STEAL_CLAIM, []).unwrap();
+        if changed > 0 {
+            return changed;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    0
+}
+
+async fn steal_after_model_start(database: &Path) {
+    let path = database.to_owned();
+    let stolen = tokio::task::spawn_blocking(move || steal_model_claim(&path))
+        .await
+        .unwrap();
+    assert_eq!(stolen, 1);
+}
+
+async fn check_fenced_hint(harness: &mut Harness, database: &Path) {
+    let thread = "200";
+    start_hint_game(harness, "fenced-start", thread).await;
+    harness
+        .client
+        .in_thread("fenced-hint", "/스자 힌트", thread)
+        .await;
+    steal_after_model_start(database).await;
+    serve_hint_question(&harness.models).await;
+    check_hint_stopped_before_decisions(harness, thread).await;
+}
+
+async fn check_hint_stopped_before_decisions(harness: &mut Harness, thread: &str) {
+    let next = timeout(Duration::from_secs(1), harness.models.accept()).await;
+    assert!(next.is_err());
+    let notice = receive_thread(&mut harness.replies, thread, "fenced-hint", "waiting").await;
+    assert!(notice.contains("잠시만"));
+}
+
+async fn run_hint_scenarios(harness: &mut Harness, database: &Path) {
+    start_hint_game(harness, "hint-start", THREAD).await;
+    check_blocked_hint(harness).await;
+    check_reviewed_hint(harness).await;
+    check_fenced_hint(harness, database).await;
+}
+
 async fn run_journey(harness: &mut Harness, metrics_addr: SocketAddr) {
     assert_eq!(
         harness.client.post("start", "/스자 시작 장소", None).await,
@@ -289,6 +378,11 @@ async fn run_journey(harness: &mut Harness, metrics_addr: SocketAddr) {
     run_guard_and_error_scenarios(harness).await;
     run_guess_scenarios(harness).await;
     verify_e2e_metrics(metrics_addr).await;
+}
+
+async fn run_full_journey(harness: &mut Harness, metrics_addr: SocketAddr, database: &Path) {
+    run_journey(harness, metrics_addr).await;
+    run_hint_scenarios(harness, database).await;
 }
 
 #[test]
@@ -330,7 +424,7 @@ async fn uncertain_decisions_complete_end_to_end_via_helium_without_abstention()
     };
     timeout(
         Duration::from_secs(15),
-        run_journey(&mut harness, metrics_addr),
+        run_full_journey(&mut harness, metrics_addr, &dir.path().join("db/game.db")),
     )
     .await
     .expect("end-to-end Helium completion flow must settle");
