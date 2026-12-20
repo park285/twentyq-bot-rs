@@ -1,6 +1,8 @@
 # SQLite 백업과 복구
 
-한 호스트의 단일 서버 프로세스가 게임과 전적, 수신·발송 상태를 관리합니다. `iris-shared-sqlitedb`가 파일 잠금, WAL, `synchronous=FULL`, 외래 키와 쓰기 순서를 관리합니다. 기존 DB를 계속 사용할 때는 `TWENTYQ_SQLITE_PATH`와 실제 마운트가 일치하는지 먼저 확인합니다. 파일이 보이지 않으면 중단합니다. `twentyq-state fresh PATH`는 빈 전용 디렉터리에 새 DB를 만드는 명령입니다.
+한 호스트의 단일 서버 프로세스가 게임과 전적, 수신·발송 상태를 관리합니다. `iris-shared-sqlitedb`가 파일 잠금, WAL, `synchronous=FULL`, 외래 키와 쓰기 순서를 관리합니다.
+
+초기화·이관·파일 이동 전에 현재 서비스와 대상 서비스 각각의 최종 `TWENTYQ_SQLITE_PATH`와 마운트를 확인합니다. 게임 DB와 같은 디렉터리의 `templates.db`까지 호스트의 원본·대상 경로와 대조합니다. 경로가 불명확하거나 기존 파일이 보이지 않으면 중단합니다. `twentyq-state fresh PATH`는 최초 설치에서만 확인한 빈 전용 디렉터리에 새 DB를 만드는 명령입니다.
 
 ## 백업과 점검
 
@@ -87,24 +89,43 @@
 
 ## 게임 메시지 게시
 
-서비스 UID로 `TWENTYQ_SQLITE_PATH`의 부모 디렉터리(0700)에 `templates.db`를 둡니다. 게임 DB에는 `templates.db`와 그 보조 파일 이름(`-wal`, `-shm`, `-journal`, `.lock`)을 사용할 수 없습니다. 템플릿 명령도 다른 DB의 보조 파일을 거부합니다. 최초 설치 때는 `fresh`를 먼저 실행합니다. 기존 게임 DB를 유지하는 경우에는 템플릿만 초기화합니다.
+서비스 UID로 `TWENTYQ_SQLITE_PATH`의 부모 디렉터리(0700)에 `templates.db`를 둡니다. 게임 DB에는 `templates.db`와 그 보조 파일 이름(`-wal`, `-shm`, `-journal`, `.lock`)을 사용할 수 없습니다. 템플릿 명령도 다른 DB의 보조 파일을 거부합니다. 최초 설치 때는 `fresh`를 먼저 실행합니다. 게임 DB가 이미 있다면 유지합니다. `templates init`은 게시 이력이 없는 최초 설치·전환에만 사용합니다.
+
+**`templates status`와 `templates operation`은 읽기 전용 명령이 아닙니다.** 소유자 잠금을 얻고 게시 계약을 검증하기 전에 미적용 DB 이관을 커밋할 수 있습니다. 조회가 실패해도 원본이 그대로라고 단정하지 마십시오. 사전 점검은 보존용 백업과 분리한 쓰기 가능한 격리 사본에서만 합니다. 운영 원본은 변경 승인, 서비스 정지, DB와 보조 파일의 백업을 확인한 뒤에만 엽니다. 기존 v1 게시본을 확인할 때는 v1과 호환되는 명령을 사용하십시오.
+
+`target_game_db`는 대상 컨테이너에서 확인한 게임 DB의 절대 경로입니다. 아래에서 `db`는 서버가 열 게시본 경로입니다.
 
 ```sh
-db=/app/state/templates.db
+case "${target_game_db:?}" in
+  /*[!/]) db=${target_game_db%/*}/templates.db ;;
+  *) printf '%s\n' '게임 DB 파일의 절대 경로가 필요합니다.' >&2; exit 1 ;;
+esac
+```
+
+게시 이력이 없는 경우에만 다음 두 명령을 실행합니다.
+
+```sh
 /app/twentyq-state templates init "$db"
 /app/twentyq-state templates status "$db"
 ```
 
 `init`은 바이너리에 포함된 `toon` 문구(`twentyq/ko/v2`, 대·중분류 조합 `topic.category_path` 포함)를 1번으로 게시하며 기존 파일을 덮어쓰지 않습니다. 명령에 쓰는 이름은 `toon.`을 제외한 키입니다. 도움말 카탈로그와 PNG의 일치 검사는 기존 자산을 사용합니다.
 
-기존 `twentyq/ko/v1` 게시본을 `twentyq/ko/v2`로 전환할 때는 서비스를 멈춘 뒤 원본을 백업하고 `migrate`로 전역·방별 오버라이드를 승계한 새 `templates.db`를 생성합니다.
+기존 `twentyq/ko/v1` 게시본을 `twentyq/ko/v2`로 전환할 때는 작업 ID를 먼저 정해 보관합니다. `migrate`는 v1에 새 순번을 게시하지 않지만 원본을 열 때 소유자 잠금을 얻습니다. `old_v1_db`는 서비스 UID가 쓸 수 있는 별도 `0700` 디렉터리 안의 v1 DB 파일 절대 경로입니다. `db`와 다른 파일임을 확인하고 보존용 백업을 따로 확보한 뒤 v1 파일과 남은 보조 파일(`-wal`, `-shm`, `-journal`, `.lock`)을 함께 옮기십시오. `db` 위치에 파일이나 보조 파일이 남아 있으면 중단합니다.
 
 ```sh
-/app/twentyq-state templates migrate "$old_v1_db" "$new_v2_db" mig-v2 operator 'twentyq/ko/v2 전환'
-/app/twentyq-state templates status "$new_v2_db"
+/app/twentyq-state templates migrate "${old_v1_db:?}" "$db" "${migration_id:?}" operator 'twentyq/ko/v2 전환'
 ```
 
-`migrate`는 기존 `v1` 파일에 새 순번을 게시하지 않으며, 새 경로에 기존 파일이나 SQLite 보조 파일이 있거나 경로·작업 인수가 잘못되면 `v1` 파일을 열기 전에 중단합니다. `OLD`를 열 때 소유자 잠금을 획득하므로 `OLD`는 서비스 UID가 쓸 수 있는 `0700` 디렉터리의 절대 경로에 있어야 합니다. 기존 `/app/state/templates.db`를 교체할 때는 전환 전 `v1` 파일과 보조 파일(`-wal`, `-shm`, `-journal`, `.lock`)을 모두 별도 `0700` 백업 디렉터리로 옮긴 뒤 새 경로에 생성하십시오. 작업이 중간에 끊겼다면 `templates status "$new_v2_db"`와 `templates operation "$new_v2_db" <ID>`로 완료 여부를 먼저 확인합니다.
+정상 반환과 중단 복구 모두 아래 두 결과를 확인합니다. 중단된 경우 위 이관 명령을 다시 실행하지 않습니다.
+
+```sh
+/app/twentyq-state templates status "$db"
+/app/twentyq-state templates operation "$db" "${migration_id:?}"
+```
+
+- `operation`은 종료 코드가 0이어도 `null`이면 작업을 확인하지 못한 것입니다. `operation_id`는 미리 정한 ID, `bundle_id`는 `migrate/` 뒤에 그 ID를 붙인 값, `action`은 `publish`, `generation`은 1이어야 합니다. 이관 명령의 반환 기록이 있으면 같은 작업과 묶음, 순번인지 대조합니다.
+- `status`의 `stored_generation`과 `applied_generation`이 모두 위 순번과 같고 전역·방별 편집이 승계됐는지 확인합니다. 최초 초기화도 순번 1이므로 순번만으로는 이관을 입증할 수 없습니다. 조회 실패·불일치·결과 불명 시 초기화, 이관 재실행, 기동을 중단합니다.
 
 ```sh
 printf '%s' '한 문항씩 입력해 주세요. 예) {prefix} 동물인가요?' > /tmp/single.txt
@@ -115,7 +136,7 @@ printf '%s' '한 문항씩 입력해 주세요. 예) {prefix} 동물인가요?' 
 
 `set`은 기준 순번, 고유 작업 ID, 작업자, 사유, 키, UTF-8 파일과 선택적 방 ID를 받습니다. 방 ID를 생략하면 전역에 적용합니다. ID가 비거나 앞뒤에 공백이 있으면 거부합니다. 방별 변경은 같은 방의 모든 스레드에 적용하며 방, 전역, 기본 문구 순으로 선택합니다. 줄바꿈도 파일의 일부입니다. 필수 변수 생략, 알 수 없는 변수·키, 중복·빈 본문은 게시할 수 없습니다. 원문은 16 KiB, 한 번의 치환 결과는 4 MiB 이내여야 합니다. 말풍선 분할은 렌더링 이후에 적용합니다.
 
-작업 결과가 불명확하면 같은 ID를 조회합니다. 동일한 요청만 같은 ID로 재시도할 수 있습니다. 기준 순번이 바뀌었으면 최신 상태를 확인한 뒤 변경을 합쳐 새 ID로 게시합니다. 롤백은 과거 묶음을 참조하는 새 순번을 추가합니다. 이력과 원문이 보존되므로 게임 DB와 별도로 백업하고 용량을 관리하십시오.
+`set`이나 `rollback` 결과가 불명확하면 먼저 같은 ID를 조회합니다. 동일한 편집·롤백 요청만 같은 ID로 재시도할 수 있습니다. 기준 순번이 바뀌었으면 최신 상태를 확인한 뒤 변경을 합쳐 새 ID로 게시합니다. 롤백은 과거 묶음을 참조하는 새 순번을 추가합니다. 이력과 원문이 보존되므로 게임 DB와 별도로 백업하고 용량을 관리하십시오.
 
 초기화가 중단되면 서비스를 정지한 상태에서 `templates status`와 `templates operation "$db" built-in`으로 첫 게시 여부를 확인하십시오. 파일이 비어 있거나 상태를 읽지 못하면 원본과 보조 파일을 모두 서비스 UID 전용 별도 디렉터리(0700)에 보존합니다. 이전 게시 이력이 있었다면 검증한 백업을 복원합니다. 처음 설치 중 게시가 없었음을 확인한 경우에만 비어 있는 경로에 다시 초기화합니다. 게임 DB는 그대로 둡니다.
 
