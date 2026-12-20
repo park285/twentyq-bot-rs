@@ -628,11 +628,11 @@ impl Bot {
             )?));
         }
         self.store.begin_model(claim).await?;
-        let question = self.vertex.hint_question(round).await?;
+        let plan = self.vertex.hint_questions(round).await?;
         self.store.check_review_lease(claim).await?;
         let screened = match self
             .decisions
-            .screen_property(&round.topic, &question, &round.recent())
+            .screen_hint(&round.topic, &plan.questions, &round.recent())
             .await
         {
             Err(decisions::Error::Blocked | decisions::Error::InvalidInput) => {
@@ -640,13 +640,27 @@ impl Bot {
             }
             screened => screened?,
         };
-        let (outcome, _) = self
-            .resolve_property(claim, round.topic.category, &screened.outcome)
-            .await?;
-        let Resolved::Judged(answer) = outcome? else {
-            return Ok(Plan::reply(messages.fixed("error.generic_error")));
+        let hint = match screened {
+            decisions::HintOutcome::Judged(judged) => render_hint_choices(&judged, plan.narrowed),
+            decisions::HintOutcome::Review {
+                question,
+                evidence,
+                input,
+            } => {
+                self.store.check_review_lease(claim).await?;
+                let Resolved::Judged(answer) = self
+                    .vertex
+                    .review_property(evidence, round.topic.category, &input)
+                    .await?
+                else {
+                    return Ok(Plan::reply(messages.fixed("error.generic_error")));
+                };
+                format_hint_pair(&question, answer)
+            }
+            decisions::HintOutcome::Declined => {
+                return Ok(Plan::reply(messages.fixed("error.generic_error")));
+            }
         };
-        let hint = format!("{question} → {}", answer.text());
         let message =
             messages.render("hint.generated", &[("hintNumber", "1"), ("content", &hint)])?;
         Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))
@@ -736,6 +750,56 @@ fn admin_plan(messages: &Messages<'_>, command: Admin, round: Option<&Round>) ->
             ),
         },
     })
+}
+
+const fn is_positive_hint(scale: crate::game::Scale) -> bool {
+    matches!(
+        scale,
+        crate::game::Scale::Yes | crate::game::Scale::UsuallyYes
+    )
+}
+
+fn format_hint_pair(question: &str, answer: crate::game::Scale) -> String {
+    format!("{question} → {}", answer.text())
+}
+
+fn select_second_hint(
+    first: crate::game::Scale,
+    rest: &[(String, crate::game::Scale)],
+) -> &(String, crate::game::Scale) {
+    let (preferred, fallback) = if is_positive_hint(first) {
+        (crate::game::Scale::No, crate::game::Scale::UsuallyNo)
+    } else {
+        (crate::game::Scale::Yes, crate::game::Scale::UsuallyYes)
+    };
+    rest.iter()
+        .find(|(_, scale)| *scale == preferred)
+        .or_else(|| rest.iter().find(|(_, scale)| *scale == fallback))
+        .unwrap_or(&rest[0])
+}
+
+pub(crate) fn render_hint_choices(
+    judged: &[(String, crate::game::Scale)],
+    narrowed: bool,
+) -> String {
+    let (first_q, first_a) = &judged[0];
+    if narrowed || judged.len() == 1 {
+        return format_hint_pair(first_q, *first_a);
+    }
+    let (second_q, second_a) = select_second_hint(*first_a, &judged[1..]);
+    if !is_positive_hint(*first_a) && is_positive_hint(*second_a) {
+        format!(
+            "{} · {}",
+            format_hint_pair(second_q, *second_a),
+            format_hint_pair(first_q, *first_a)
+        )
+    } else {
+        format!(
+            "{} · {}",
+            format_hint_pair(first_q, *first_a),
+            format_hint_pair(second_q, *second_a)
+        )
+    }
 }
 
 #[cfg(test)]

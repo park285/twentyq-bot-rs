@@ -8,14 +8,24 @@ pub async fn serve_json(
     media: &str,
     response: &str,
 ) -> (String, Value) {
+    serve_json_with(listener, status, media, |_| response.to_owned()).await
+}
+
+pub async fn serve_json_with(
+    listener: &TcpListener,
+    status: u16,
+    media: &str,
+    reply: impl FnOnce(&Value) -> String,
+) -> (String, Value) {
     let (mut stream, _) = listener.accept().await.unwrap();
     let (header, value) = read_request(&mut stream).await;
+    let body = reply(&value);
     let head = format!(
         "HTTP/1.1 {status} Mock\r\nContent-Type: {media}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        response.len()
+        body.len()
     );
     stream.write_all(head.as_bytes()).await.unwrap();
-    let _ = stream.write_all(response.as_bytes()).await;
+    let _ = stream.write_all(body.as_bytes()).await;
     (header, value)
 }
 
