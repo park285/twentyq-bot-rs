@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::category::Category;
-use crate::command::TopicRequest;
-use crate::game::{PlaceKind, Topic};
+use crate::command::{Question, TopicRequest};
+use crate::game::round::Round;
+use crate::game::{Exchange, PlaceKind, Scale, Topic, equality_key};
 use crate::model::Timeout;
 use crate::topics;
 
@@ -57,7 +58,7 @@ impl From<reqwest::Error> for Error {
 #[derive(Deserialize)]
 struct Prompts {
     invariants: Vec<String>,
-    generate_hints: TaskPrompt,
+    next_question: TaskPrompt,
     select_topic: TaskPrompt,
 }
 
@@ -70,7 +71,7 @@ struct TaskPrompt {
 
 static PROMPTS: LazyLock<Prompts> = LazyLock::new(|| {
     yaml_serde::from_str(include_str!("../assets/generation.yml"))
-        .expect("embedded generation prompts must contain the hint and topic roles")
+        .expect("embedded generation prompts must contain the question and topic roles")
 });
 
 fn instructions(role: &TaskPrompt) -> String {
@@ -88,28 +89,53 @@ fn instructions(role: &TaskPrompt) -> String {
         .join("\n")
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum ThinkingLevel {
+    #[default]
+    Low,
+    Medium,
+    High,
+}
+
+impl ThinkingLevel {
+    fn from_env(env: &Env) -> Result<Self, Error> {
+        match env.get("GEMINI_THINKING_LEVEL").map(str::trim) {
+            None | Some("low") => Ok(Self::Low),
+            Some("medium") => Ok(Self::Medium),
+            Some("high") => Ok(Self::High),
+            _ => Err(Error::Config),
+        }
+    }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "LOW",
+            Self::Medium => "MEDIUM",
+            Self::High => "HIGH",
+        }
+    }
+
+    const fn review_max_tokens(self) -> u32 {
+        match self {
+            Self::Low => 1024,
+            Self::Medium => 4096,
+            Self::High => 8192,
+        }
+    }
+}
+
 enum Backend {
-    Developer {
-        key: HeaderValue,
-        thinking: &'static str,
-    },
+    Developer(HeaderValue),
     Vertex(Credentials),
 }
 
 impl Backend {
-    const fn thinking(&self) -> &'static str {
-        match self {
-            Self::Developer { thinking, .. } => thinking,
-            Self::Vertex(_) => "MEDIUM",
-        }
-    }
-
     async fn authorize(
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<reqwest::RequestBuilder, Error> {
         match self {
-            Self::Developer { key, .. } => Ok(request.header("x-goog-api-key", key.clone())),
+            Self::Developer(key) => Ok(request.header("x-goog-api-key", key.clone())),
             Self::Vertex(credentials) => {
                 let CacheableResource::New {
                     data: mut headers, ..
@@ -157,6 +183,7 @@ pub struct Vertex {
     client: reqwest::Client,
     timeout: Duration,
     backend: Backend,
+    thinking: ThinkingLevel,
     endpoint: String,
     model: String,
     totals: metrics::Totals,
@@ -168,18 +195,13 @@ impl Vertex {
         env: &Env,
         decisions: &crate::decisions::Decisions,
     ) -> Result<Self, Error> {
+        let thinking = ThinkingLevel::from_env(env)?;
         match env.get("LLM_PROVIDER").map(str::trim) {
             Some("vertex") => return Self::authenticated(env, decisions.timeout),
             Some("gemini") | None => (),
             _ => return Err(Error::Config),
         }
         let model = model_name(env, "CHAT_MODEL")?;
-        let thinking = match env.get("GEMINI_THINKING_LEVEL").map(str::trim) {
-            None | Some("low") => "LOW",
-            Some("medium") => "MEDIUM",
-            Some("high") => "HIGH",
-            _ => return Err(Error::Config),
-        };
         let timeout = decisions.timeout.duration();
         let (client, key) = decisions.gemini_transport();
         let endpoint = format!(
@@ -188,7 +210,8 @@ impl Vertex {
         Ok(Self {
             client,
             timeout,
-            backend: Backend::Developer { key, thinking },
+            backend: Backend::Developer(key),
+            thinking,
             endpoint,
             model,
             totals: metrics::Totals::default(),
@@ -220,6 +243,7 @@ impl Vertex {
     }
 
     fn configured(env: &Env, credentials: Credentials, timeout: Timeout) -> Result<Self, Error> {
+        let thinking = ThinkingLevel::from_env(env)?;
         let project = env
             .require("GOOGLE_CLOUD_PROJECT")
             .map_err(|_| Error::Config)?;
@@ -245,6 +269,7 @@ impl Vertex {
             client,
             timeout,
             backend: Backend::Vertex(credentials),
+            thinking,
             endpoint,
             model,
             totals: metrics::Totals::default(),
@@ -265,20 +290,20 @@ impl Vertex {
         &self.model
     }
 
-    fn request(&self, system: &str, input: &str, schema: &Value) -> Value {
+    fn request(system: &str, input: &str, schema: &Value, thinking: ThinkingLevel) -> Value {
         json!({
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": input}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
                 "responseJsonSchema": schema,
-                "thinkingConfig": {"thinkingLevel": self.backend.thinking(), "includeThoughts": false}
+                "thinkingConfig": {"thinkingLevel": thinking.as_str(), "includeThoughts": false}
             }
         })
     }
 
     async fn generate(&self, system: &str, input: &Value, schema: &Value) -> Result<Value, Error> {
-        let request = self.request(system, &input.to_string(), schema);
+        let request = Self::request(system, &input.to_string(), schema, self.thinking);
         self.output(system, request, self.timeout).await
     }
 
@@ -333,37 +358,30 @@ impl Vertex {
         stream.finish()
     }
 
-    async fn hint_once(&self, topic: &Topic) -> Result<String, Error> {
-        let schema = json!({
-            "type":"object","additionalProperties":false, "required":["hints","thought_signature"],
-            "properties":{"hints":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":1},
-                          "thought_signature":{"type":"string"}}
-        });
-        let input = json!({"target": topic.name, "category": topic.category, "details": topic.model_details(true)});
-        let system = instructions(&PROMPTS.generate_hints);
-        let value = self.generate(&system, &input, &schema).await?;
-        hint_from(value, topic)
+    fn hint_thinking(&self, history: &[Exchange<'_>], wrong_guesses: &[String]) -> ThinkingLevel {
+        if is_narrowed(history, wrong_guesses) {
+            self.thinking.max(ThinkingLevel::Medium)
+        } else {
+            self.thinking
+        }
     }
 
-    pub(crate) async fn hint<E: From<Error>>(
-        &self,
-        topic: &Topic,
-        before_retry: impl AsyncFnOnce() -> Result<(), E>,
-    ) -> Result<String, E> {
-        let deadline = tokio::time::Instant::now() + self.timeout;
-        tokio::time::timeout_at(deadline, async {
-            let first = self.hint_once(topic).await;
-            if !matches!(first, Err(Error::InvalidOutput)) {
-                return first.map_err(E::from);
-            }
-            before_retry().await?;
-            if tokio::time::Instant::now() >= deadline {
-                return Err(Error::Timeout.into());
-            }
-            self.hint_once(topic).await.map_err(E::from)
-        })
-        .await
-        .map_err(|_| Error::Timeout)?
+    pub(crate) async fn hint_question(&self, round: &Round) -> Result<String, Error> {
+        let schema = json!({
+            "type":"object","additionalProperties":false,"required":["questions"],
+            "properties":{"questions":{"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3}}
+        });
+        let history = round.recent();
+        let input = json!({
+            "category": round.topic.category, "subcategory": round.topic.subcategory(),
+            "history": history, "wrong_guesses": round.wrong.recent
+        });
+        let system = instructions(&PROMPTS.next_question);
+        let thinking = self.hint_thinking(&history, &round.wrong.recent);
+        let request = Self::request(&system, &input.to_string(), &schema, thinking);
+        let limit = self.timeout.min(crate::model::HINT_QUESTION_TIMEOUT);
+        let value = self.output(&system, request, limit).await?;
+        hint_from(value, round, &history)
     }
 
     pub(crate) async fn select(
@@ -419,41 +437,73 @@ fn safe_output(value: &Value, system: &str) -> bool {
     }
 }
 
-fn hint_from(value: Value, topic: &Topic) -> Result<String, Error> {
+fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
+    if !wrong_guesses.is_empty() || history.len() >= 22 {
+        return true;
+    }
+    if history.len() < 7 {
+        return false;
+    }
+    let score: usize = history
+        .iter()
+        .map(|item| match item.answer {
+            Scale::Yes => 2,
+            Scale::UsuallyYes => 1,
+            _ => 0,
+        })
+        .sum();
+    score >= 5
+}
+
+fn hint_from(value: Value, round: &Round, history: &[Exchange<'_>]) -> Result<String, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Hints {
-        hints: Vec<String>,
-        #[serde(rename = "thought_signature")]
-        _signature: String,
+    struct Next {
+        questions: Vec<String>,
     }
-    let response: Hints = serde_json::from_value(value).map_err(|_| Error::InvalidOutput)?;
-    if response.hints.len() != 1 {
-        return Err(Error::InvalidOutput);
-    }
-    let first = response
-        .hints
+    let Next { questions } =
+        serde_json::from_value::<Next>(value).map_err(|_| Error::InvalidOutput)?;
+    questions
         .iter()
-        .map(|v| v.trim())
-        .find(|v| !v.is_empty())
-        .ok_or(Error::InvalidOutput)?;
-    if !first.chars().any(|ch| ('가'..='힣').contains(&ch)) || first.contains("://") {
-        return Err(Error::InvalidOutput);
+        .find_map(|question| question_from(question, round, history).ok())
+        .ok_or(Error::InvalidOutput)
+}
+
+fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Result<String, Error> {
+    let parsed = Question::raw(question);
+    let text = match parsed {
+        Question::Property(_) => parsed.checked_body(|_| false, None),
+        Question::Guess(_) => None,
     }
-    let key = crate::guard::compact(first);
-    let restricted = ["aliases", "avoid_hints"]
-        .into_iter()
-        .filter_map(|name| topic.details.get(name).and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .chain(std::iter::once(topic.name.as_str()));
-    if restricted
-        .map(crate::guard::compact)
-        .any(|s| hint_mentions(first, &key, &s))
+    .ok_or(Error::InvalidOutput)?;
+    let asked = equality_key(text);
+    if !text.chars().any(|ch| ('가'..='힣').contains(&ch))
+        || text.contains("://")
+        || quotes_or_lists(text)
+        || history
+            .iter()
+            .any(|item| equality_key(item.question) == asked)
     {
         return Err(Error::InvalidOutput);
     }
-    Ok(first.to_owned())
+    let key = crate::guard::compact(text);
+    let topic = &round.topic;
+    let restricted = topic
+        .details
+        .get("aliases")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .chain(std::iter::once(topic.name.as_str()))
+        .chain(round.wrong.recent.iter().map(String::as_str));
+    if restricted
+        .map(crate::guard::compact)
+        .any(|s| hint_mentions(text, &key, &s))
+    {
+        return Err(Error::InvalidOutput);
+    }
+    Ok(text.to_owned())
 }
 
 fn is_counter_determiner(word: &str) -> bool {
@@ -583,6 +633,15 @@ fn single_char_match(words: &[&str], index: usize, answer: &str) -> bool {
         )
 }
 
+fn quotes_or_lists(text: &str) -> bool {
+    text.contains(['"', '\'', '“', '”', '‘', '’', '「', '」', '『', '』'])
+        || (text.contains(',')
+            && text
+                .split(|c: char| !c.is_alphanumeric())
+                .filter_map(|word| word.strip_prefix('등'))
+                .any(|suffix| SINGLE_CHAR_SUFFIXES.contains(&suffix)))
+}
+
 fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {
     if answer.is_empty() {
         return false;
@@ -613,7 +672,7 @@ fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {
 }
 
 fn topic_schema(request: TopicRequest) -> Value {
-    let mut required = vec!["summary", "attributes", "aliases", "avoid_hints"];
+    let mut required = vec!["summary", "attributes", "aliases"];
     if matches!(request, TopicRequest::Specific(Category::Place)) {
         required.push("place_kind");
     }
@@ -623,7 +682,7 @@ fn topic_schema(request: TopicRequest) -> Value {
         "properties":{
             "name":{"type":"string"}, "category":{"type":"string","enum":Category::ALL},
             "details":{"type":"object","additionalProperties":false,"required":required,
-                "properties":{"summary":{"type":"string"},"attributes":list(6),"aliases":list(4),"avoid_hints":list(3),
+                "properties":{"summary":{"type":"string"},"attributes":list(6),"aliases":list(4),
                     "place_kind":{"type":"string","enum":[PlaceKind::Generic, PlaceKind::Specific]}}}
         }
     })
@@ -643,7 +702,6 @@ fn topic_from(value: Value) -> Result<Topic, Error> {
         summary: String,
         attributes: Vec<String>,
         aliases: Vec<String>,
-        avoid_hints: Vec<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         place_kind: Option<PlaceKind>,
     }
@@ -652,7 +710,6 @@ fn topic_from(value: Value) -> Result<Topic, Error> {
     if (generated.category == Category::Place) != details.place_kind.is_some()
         || details.attributes.len() > 6
         || details.aliases.len() > 4
-        || details.avoid_hints.len() > 3
     {
         return Err(Error::InvalidOutput);
     }

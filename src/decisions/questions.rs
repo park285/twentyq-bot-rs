@@ -91,7 +91,7 @@ struct Context<'a> {
 
 impl<'a> Context<'a> {
     fn new(topic: &'a Topic) -> Self {
-        let details = topic.model_details(false);
+        let details = topic.model_details();
         Self {
             target: &topic.name,
             category: topic.category,

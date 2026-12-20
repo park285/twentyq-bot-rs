@@ -67,7 +67,7 @@
 
 ## 주제 선택과 분류 단서
 
-`src/bot.rs`의 게임 시작은 최근 기록을 읽은 뒤 로컬 문제를 고릅니다. 세부 분류를 지정했는데 후보가 없으면 외부 호출 전에 끝냅니다. 일반 게임의 후보 생성은 기존처럼 `begin_model` 이후에만 실행합니다. `src/model.rs`는 화면에 표시한 세부 분류를 판정과 힌트 입력에도 포함합니다. 호출 표식과 임대 확인, 호출 횟수, 정산 순서는 유지합니다.
+`src/bot.rs`의 게임 시작은 최근 기록을 읽은 뒤 로컬 문제를 고릅니다. 세부 분류를 지정했는데 후보가 없으면 외부 호출 전에 끝냅니다. 일반 게임의 후보 생성은 기존처럼 `begin_model` 이후에만 실행합니다. `src/model.rs`는 화면에 표시한 세부 분류를 판정 입력에 포함하고 `src/vertex.rs`는 같은 이름을 힌트 질문 생성 입력에 넣습니다. 호출 표식과 임대 확인, 호출 횟수, 정산 순서는 유지합니다.
 
 분류별 후보 수와 추첨, 표시 문구는 상태 모델의 범위 밖입니다. `src/topics/tests.rs`에서 후보 소진과 단서 범위를, `src/store/tests/flow.rs`에서 새 게임과 재개의 단서 일치를 확인합니다.
 
@@ -98,3 +98,11 @@
 이전 대기 안내 복구와 수신 작업은 `src/store/message.rs`의 명령 해석을 공유합니다. 안내를 검증할 때는 모델 호출을 예약하지 않습니다. 게임을 불러올 때 `src/store/snapshot.rs`가 판정에 사용할 동의어를 거르는 기준도 `Reserve`와 `Invoke`의 순서를 바꾸지 않습니다. 명칭 선택은 모델 밖이며 `src/store/tests/synonyms.rs`의 `newly_reserved_names_stay_out_of_legacy_aliases_after_reopening`에서 재기동 전후를 확인합니다.
 
 통계 보존이 밀려도 런타임 정리 주기는 독립적으로 유지됩니다. 두 작업은 `Reserve`, `Invoke`와 정산 경로에 참여하지 않습니다. 재시도 간격은 `src/runtime/tests.rs`에서 확인합니다.
+
+## 힌트 질문 예측
+
+`src/bot.rs`의 힌트는 `Reserve` 뒤에 정답을 모르는 생성 요청으로 다음 질문을 받고, 그 질문을 속성 질문과 같은 `Invoke`로 판정합니다. 생성 요청은 한 번만 보내 후보 질문 세 개를 받고, `Invoke` 직전에 `check_review_lease`로 호출 표식과 임대를 확인합니다. 1차 결과가 보류이면 질문과 같은 `src/bot/answer.rs`의 `resolve_property`가 `ReviewLease`와 `ReviewInvoke`를 처리합니다. `Invoke`, `ReviewInvoke`, `Settle`의 조건과 횟수는 질문과 같습니다.
+
+생성 요청은 상태 공간에 넣지 않습니다. 생성 요청은 호출 표식을 커밋한 뒤에만 시작하므로, 중단 뒤 다시 점유하면 `Claim`이 검토로 보내고 생성과 판정을 모두 재전송하지 않습니다. 판정이 `invalid`·`blocked`·`research`로 끝나면 힌트를 차감하지 않는 오류 답장으로 정산하며 점수는 바뀌지 않습니다. `src/workers.rs`의 시험은 생성 30초, 1차 판정 15초, 2차 심사 12초에 정산 제한 시간 두 번을 더해도 작업자 시도 예산을 넘지 않는지 확인합니다. `src/runtime/tests/review_e2e.rs`는 생성 뒤 처리 토큰을 잃은 힌트가 Decisions를 호출하지 않는지, 차단 응답과 2차 심사를 거친 힌트가 어떻게 정산되는지 확인합니다.
+
+`src/vertex/tests.rs`는 생성 입력에 정답·별칭·상세 정보가 없는지, 생성 요청이 한 번뿐이고 30초 상한 안에서 끝나는지, `GEMINI_THINKING_LEVEL`이 두 제공자에 공통으로 적용되고 수렴한 판의 힌트 생성만 최소 `MEDIUM`으로 승격되는지 확인합니다. 생각 수준 선택과 프롬프트 문구, 질문의 정보량과 생성 품질은 상태 모델의 범위 밖이며 `Reserve`, 단일 생성 호출, `check_review_lease`, `Invoke`, `ReviewInvoke`, `Settle`의 순서와 횟수는 바뀌지 않습니다. `src/runtime/tests.rs`는 생성 요청과 Decisions 요청의 순서, 확정되지 않은 판정의 미차감, 이어진 성공을 웹훅 경로로 대조합니다. 기준 커밋 `7daebc6` 위의 작업본에서 정상 설정 4개와 반례 48개를 대조했습니다.

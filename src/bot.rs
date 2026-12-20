@@ -8,6 +8,7 @@ use workercontract::AttemptOutcome;
 use crate::access::{Access, Denial};
 use crate::command::{Admin, Command, Participation, TopicRequest};
 use crate::decisions::{self, Decisions};
+use crate::game::judgment::Resolved;
 use crate::game::round::{Change, Round, VoteResult};
 use crate::message_templates::{Messages, Rendered};
 use crate::messages::help;
@@ -627,15 +628,25 @@ impl Bot {
             )?));
         }
         self.store.begin_model(claim).await?;
-        let hint = self
-            .vertex
-            .hint(&round.topic, async || {
-                self.store
-                    .check_review_lease(claim)
-                    .await
-                    .map_err(Error::from)
-            })
+        let question = self.vertex.hint_question(round).await?;
+        self.store.check_review_lease(claim).await?;
+        let screened = match self
+            .decisions
+            .screen_property(&round.topic, &question, &round.recent())
+            .await
+        {
+            Err(decisions::Error::Blocked | decisions::Error::InvalidInput) => {
+                return Ok(Plan::reply(messages.fixed("error.generic_error")));
+            }
+            screened => screened?,
+        };
+        let (outcome, _) = self
+            .resolve_property(claim, round.topic.category, &screened.outcome)
             .await?;
+        let Resolved::Judged(answer) = outcome? else {
+            return Ok(Plan::reply(messages.fixed("error.generic_error")));
+        };
+        let hint = format!("{question} → {}", answer.text());
         let message =
             messages.render("hint.generated", &[("hintNumber", "1"), ("content", &hint)])?;
         Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))

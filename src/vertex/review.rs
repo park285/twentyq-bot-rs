@@ -186,13 +186,8 @@ impl Totals {
 
 impl Vertex {
     async fn review(&self, system: &str, input: &str, schema: &Value) -> Result<Value, Error> {
-        let mut request = self.request(system, input, schema);
-        let max_tokens = match self.backend.thinking() {
-            "HIGH" => 8192,
-            "MEDIUM" => 4096,
-            _ => 1024,
-        };
-        request["generationConfig"]["maxOutputTokens"] = json!(max_tokens);
+        let mut request = Self::request(system, input, schema, self.thinking);
+        request["generationConfig"]["maxOutputTokens"] = json!(self.thinking.review_max_tokens());
         self.reviews.started.fetch_add(1, Relaxed);
         let timeout = self.timeout.min(crate::model::REVIEW_TIMEOUT);
         let output = self.output(system, request, timeout).await?;
