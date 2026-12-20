@@ -312,8 +312,14 @@ async fn check_blocked_hint(harness: &mut Harness) {
 
 async fn check_reviewed_hint(harness: &mut Harness) {
     harness.send_as("hint-review", "u1", "/스자 힌트").await;
-    serve_hint_question(&harness.models).await;
-    let input = harness.decide(&property("yes", 0.55)).await;
+    let count = serve_hint_question(&harness.models).await;
+    assert_eq!(count, 4);
+    let mut input = harness
+        .decide(&decisions::tests::hint_batch(&[("play", "yes", 0.55); 4]))
+        .await;
+    let map = input.as_object_mut().unwrap();
+    assert!(map.remove("candidates").is_some());
+    map.insert("question".into(), json!(HINT_QUESTION));
     harness
         .review(&input, &json!({"status":"play","decision":"예"}))
         .await;

@@ -22,6 +22,15 @@ mod stream;
 mod tests;
 
 const DEFAULT_MODEL: &str = "gemini-helium";
+const MAX_HINT_CHARS: usize = 120;
+const UNNARROWED_HINTS: usize = 4;
+const NARROWED_HINTS: usize = 3;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct HintPlan {
+    pub questions: Vec<String>,
+    pub narrowed: bool,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -358,30 +367,36 @@ impl Vertex {
         stream.finish()
     }
 
-    fn hint_thinking(&self, history: &[Exchange<'_>], wrong_guesses: &[String]) -> ThinkingLevel {
-        if is_narrowed(history, wrong_guesses) {
-            self.thinking.max(ThinkingLevel::Medium)
+    pub(crate) async fn hint_questions(&self, round: &Round) -> Result<HintPlan, Error> {
+        let history = round.recent();
+        let narrowed = is_narrowed(&history, &round.wrong.recent);
+        let count = if narrowed {
+            NARROWED_HINTS
         } else {
-            self.thinking
-        }
-    }
-
-    pub(crate) async fn hint_question(&self, round: &Round) -> Result<String, Error> {
+            UNNARROWED_HINTS
+        };
         let schema = json!({
             "type":"object","additionalProperties":false,"required":["questions"],
-            "properties":{"questions":{"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3}}
+            "properties":{"questions":{"type":"array","items":{"type":"string"},"minItems":count,"maxItems":count}}
         });
-        let history = round.recent();
         let input = json!({
             "category": round.topic.category, "subcategory": round.topic.subcategory(),
             "history": history, "wrong_guesses": round.wrong.recent
         });
         let system = instructions(&PROMPTS.next_question);
-        let thinking = self.hint_thinking(&history, &round.wrong.recent);
+        let thinking = if narrowed {
+            self.thinking.max(ThinkingLevel::Medium)
+        } else {
+            self.thinking
+        };
         let request = Self::request(&system, &input.to_string(), &schema, thinking);
         let limit = self.timeout.min(crate::model::HINT_QUESTION_TIMEOUT);
         let value = self.output(&system, request, limit).await?;
-        hint_from(value, round, &history)
+        let questions = candidates_from(value, round, &history, count)?;
+        Ok(HintPlan {
+            questions,
+            narrowed,
+        })
     }
 
     pub(crate) async fn select(
@@ -441,21 +456,33 @@ fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
     if !wrong_guesses.is_empty() || history.len() >= 22 {
         return true;
     }
-    if history.len() < 7 {
-        return false;
-    }
     let score: usize = history
         .iter()
         .map(|item| match item.answer {
             Scale::Yes => 2,
             Scale::UsuallyYes => 1,
-            _ => 0,
+            Scale::UsuallyNo | Scale::No => 0,
         })
         .sum();
-    score >= 5
+    score >= 8 || (history.len() >= 7 && score >= 5)
 }
 
-fn hint_from(value: Value, round: &Round, history: &[Exchange<'_>]) -> Result<String, Error> {
+fn prior_hint_keys(round: &Round) -> Vec<String> {
+    round
+        .hints
+        .iter()
+        .flat_map(|hint| hint.text.split(" · "))
+        .filter_map(|item| item.split_once(" → ").map(|(q, _)| equality_key(q)))
+        .filter(|key| !key.is_empty())
+        .collect::<Vec<_>>()
+}
+
+fn candidates_from(
+    value: Value,
+    round: &Round,
+    history: &[Exchange<'_>],
+    limit: usize,
+) -> Result<Vec<String>, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Next {
@@ -463,10 +490,29 @@ fn hint_from(value: Value, round: &Round, history: &[Exchange<'_>]) -> Result<St
     }
     let Next { questions } =
         serde_json::from_value::<Next>(value).map_err(|_| Error::InvalidOutput)?;
-    questions
-        .iter()
-        .find_map(|question| question_from(question, round, history).ok())
-        .ok_or(Error::InvalidOutput)
+    if questions.len() > UNNARROWED_HINTS {
+        return Err(Error::InvalidOutput);
+    }
+    let mut seen = prior_hint_keys(round);
+    let mut selected = Vec::with_capacity(questions.len().min(limit));
+    for raw in &questions {
+        let Ok(candidate) = question_from(raw, round, history) else {
+            continue;
+        };
+        let key = equality_key(&candidate);
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        selected.push(candidate);
+        if selected.len() == limit {
+            break;
+        }
+    }
+    if selected.is_empty() {
+        return Err(Error::InvalidOutput);
+    }
+    Ok(selected)
 }
 
 fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Result<String, Error> {
@@ -477,7 +523,9 @@ fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Res
     }
     .ok_or(Error::InvalidOutput)?;
     let asked = equality_key(text);
-    if !text.chars().any(|ch| ('가'..='힣').contains(&ch))
+    if text.chars().nth(MAX_HINT_CHARS).is_some()
+        || crate::guard::blocks(text)
+        || !text.chars().any(|ch| ('가'..='힣').contains(&ch))
         || text.contains("://")
         || quotes_or_lists(text)
         || history

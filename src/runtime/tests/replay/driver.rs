@@ -302,14 +302,28 @@ impl<'a> Driver<'a> {
 
     async fn hint(&mut self, actor: usize) {
         let id = self.send(actor, "힌트").await;
-        serve_hint(&self.models, &property("yes", 1.0)).await;
-        check_wait_and_reply(
-            &mut self.replies,
-            "100",
-            &id,
-            &format!("{HINT_QUESTION} → 예"),
-        )
-        .await;
+        let _ = serve_hint_question(&self.models).await;
+        let choices = [
+            ("play", "yes", 1.0),
+            ("play", "no", 1.0),
+            ("play", "no", 1.0),
+            ("play", "no", 1.0),
+        ];
+        let mut actual = 0;
+        let (headers, request) =
+            crate::test_http::serve_json_with(&self.models, 200, "application/json", |request| {
+                actual = request["questions"].as_object().unwrap().len() / 2;
+                decisions::tests::hint_batch(&choices[..actual]).to_string()
+            })
+            .await;
+        assert!(headers.starts_with("post /v1beta/decisions "));
+        let judged: Value = serde_json::from_str(request["input"].as_str().unwrap()).unwrap();
+        let first = if actual == 1 {
+            judged["question"].as_str().unwrap()
+        } else {
+            judged["candidates"]["q1"].as_str().unwrap()
+        };
+        check_wait_and_reply(&mut self.replies, "100", &id, &format!("{first} → 예")).await;
     }
 
     pub(super) async fn run(

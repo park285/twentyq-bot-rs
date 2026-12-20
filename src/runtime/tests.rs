@@ -311,8 +311,23 @@ async fn check_hint_thread(
 
     check_unjudged_hint(client, listener, rx, thread).await;
     client.in_thread("hint", "/스자 힌트", thread).await;
-    serve_hint(listener, &property("yes", 0.99)).await;
-    check_wait_and_reply(rx, thread, "hint", &format!("💡#1 {HINT_QUESTION} → 예")).await;
+    serve_hint(
+        listener,
+        &decisions::tests::hint_batch(&[
+            ("play", "no", 0.99),
+            ("play", "yes", 0.99),
+            ("play", "yes", 0.55),
+            ("play", "no", 0.99),
+        ]),
+    )
+    .await;
+    check_wait_and_reply(
+        rx,
+        thread,
+        "hint",
+        &format!("💡#1 {HINT_SECOND} → 예 · {HINT_QUESTION} → 아니오"),
+    )
+    .await;
 }
 
 async fn check_unjudged_hint(
@@ -321,8 +336,7 @@ async fn check_unjudged_hint(
     rx: &mut mpsc::Receiver<Value>,
     thread: &str,
 ) {
-    let mut unjudged = property("yes", 0.99);
-    unjudged["answers"]["scope"] = decisions::tests::scope("invalid");
+    let unjudged = decisions::tests::hint_batch(&[("invalid", "other", 0.99); 4]);
     client.in_thread("hint-invalid", "/스자 힌트", thread).await;
     serve_hint(listener, &unjudged).await;
     check_wait_and_reply(rx, thread, "hint-invalid", "오류가 발생했습니다").await;
@@ -356,26 +370,52 @@ async fn receive_thread(
 }
 
 const HINT_QUESTION: &str = "손바닥보다 큰가요?";
+const HINT_SECOND: &str = "표면이 단단한 편인가요?";
+const HINT_CANDIDATES: [&str; 4] = [
+    HINT_QUESTION,
+    HINT_SECOND,
+    "테두리가 둥근 편인가요?",
+    "두 손으로 들 만한가요?",
+];
+
+fn assert_hint_input(judged: &Value, count: usize) {
+    if count == 1 {
+        assert_eq!(judged["question"], HINT_QUESTION);
+    } else {
+        assert_eq!(judged["candidates"]["q1"], HINT_QUESTION);
+        assert_eq!(judged["candidates"].as_object().unwrap().len(), count);
+    }
+    assert!(judged["target"].is_string());
+}
 
 async fn serve_hint(listener: &TcpListener, decision: &Value) {
-    serve_hint_question(listener).await;
+    let count = serve_hint_question(listener).await;
     let (headers, request) =
         crate::test_http::serve_json(listener, 200, "application/json", &decision.to_string())
             .await;
     assert!(headers.starts_with("post /v1beta/decisions "));
     let judged: Value = serde_json::from_str(request["input"].as_str().unwrap()).unwrap();
-    assert_eq!(judged["question"], HINT_QUESTION);
-    assert!(judged["target"].is_string());
+    assert_hint_input(&judged, count);
 }
 
-async fn serve_hint_question(listener: &TcpListener) {
-    let output = json!({"questions": [HINT_QUESTION, "물에 사나요?", "날 수 있나요?"]});
-    let body = json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
-    let (headers, request) = crate::test_http::serve_json(
+async fn serve_hint_question(listener: &TcpListener) -> usize {
+    let mut count = 0;
+    let (headers, request) = crate::test_http::serve_json_with(
         listener,
         200,
         "text/event-stream",
-        &format!("data: {body}\n\n"),
+        |request| {
+            count = usize::try_from(
+                request["generationConfig"]["responseJsonSchema"]["properties"]["questions"]
+                    ["maxItems"]
+                    .as_u64()
+                    .unwrap(),
+            )
+            .unwrap();
+            let output = json!({"questions": &HINT_CANDIDATES[..count]});
+            let body = json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
+            format!("data: {body}\n\n")
+        },
     )
     .await;
     assert!(
@@ -391,6 +431,7 @@ async fn serve_hint_question(listener: &TcpListener) {
         fields,
         ["category", "history", "subcategory", "wrong_guesses"]
     );
+    count
 }
 
 async fn check_room_reply(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {

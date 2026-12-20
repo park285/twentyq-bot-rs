@@ -53,6 +53,34 @@ pub fn property(selected: &str, confidence: f64) -> Value {
     }, "usage": { "total_input_tokens": 81, "total_output_tokens": 0, "total_tokens": 81 }})
 }
 
+pub type HintChoice<'a> = (&'a str, &'a str, f64);
+
+pub fn hint_batch(choices: &[HintChoice<'_>]) -> Value {
+    let options = ["yes", "usually_yes", "usually_no", "no", "other"];
+    if let [(kind, selected, confidence)] = *choices {
+        return json!({
+            "answers": {
+                "scope": scope(kind),
+                "answer": answer(selected, confidence, &options),
+            },
+            "usage": { "total_input_tokens": 81, "total_output_tokens": 0, "total_tokens": 81 }
+        });
+    }
+    let mut answers = serde_json::Map::new();
+    for (index, &(kind, selected, confidence)) in choices.iter().enumerate() {
+        let slot = &questions::HINT_SLOTS[index];
+        answers.insert(slot.scope.to_owned(), scope(kind));
+        answers.insert(
+            slot.answer.to_owned(),
+            answer(selected, confidence, &options),
+        );
+    }
+    json!({
+        "answers": answers,
+        "usage": { "total_input_tokens": 81, "total_output_tokens": 0, "total_tokens": 81 }
+    })
+}
+
 pub fn guess(strict: &str, alias: &str, boundary: &str) -> Value {
     let options = ["ACCEPT", "CLOSE", "REJECT", "other"];
     json!({"answers": {
@@ -1549,4 +1577,137 @@ fn observatory_reference_labels_flag_the_recorded_location_mistakes() {
     contextual.sort_unstable();
     assert_eq!(isolated, [2, 3, 4, 6, 15, 16, 18]);
     assert_eq!(contextual, isolated);
+}
+
+#[tokio::test]
+async fn hint_batch_fast_paths_single_item_and_routes_mixed_candidates() {
+    let single = Batch::hint(&topic(), &["동물인가요?".to_owned()], &[]).unwrap();
+    let direct = Batch::property(&topic(), "동물인가요?", &[]).unwrap();
+    assert_eq!(
+        serde_json::to_value(&single).unwrap(),
+        serde_json::to_value(&direct).unwrap()
+    );
+
+    let place = Topic {
+        name: "천문대".into(),
+        category: Category::Place,
+        details: std::iter::once(("place_kind".into(), json!("generic"))).collect(),
+    };
+    let four = vec![
+        "실내 시설인가요?".to_owned(),
+        "밤에 주로 쓰나요?".to_owned(),
+        "관측 장비가 있나요?".to_owned(),
+        "상업 매장인가요?".to_owned(),
+    ];
+    let multi = serde_json::to_value(Batch::hint(&place, &four, &[]).unwrap()).unwrap();
+    assert!(
+        multi["questions"]["q2_answer"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains(include_str!("../game/place_rules.txt"))
+    );
+
+    let (client, listener) = local_client().await;
+    let mixed = hint_batch(&[
+        ("play", "no", 0.96),
+        ("play", "yes", 0.54),
+        ("play", "yes", 0.95),
+        ("invalid", "other", 0.95),
+    ])
+    .to_string();
+    let (outcome, _) = tokio::join!(
+        client.screen_hint(&place, &four, &[]),
+        serve(listener, 200, &mixed)
+    );
+    let Ok(HintOutcome::Judged(judged)) = outcome else {
+        panic!("expected primary finalized hint candidates")
+    };
+    assert_eq!(
+        judged,
+        vec![
+            ("실내 시설인가요?".to_owned(), Scale::No),
+            ("관측 장비가 있나요?".to_owned(), Scale::Yes),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn hint_review_fallback_skips_blocked_candidates_and_reconstructs_single_input() {
+    let (client, listener) = local_client().await;
+    let cat = topic();
+    let candidates = vec![
+        "차단 후보인가요?".to_owned(),
+        "심사 대상 후보인가요?".to_owned(),
+        "무효 후보인가요?".to_owned(),
+    ];
+    let body = hint_batch(&[
+        ("blocked", "no", 0.96),
+        ("play", "usually_yes", 0.51),
+        ("invalid", "other", 0.96),
+    ])
+    .to_string();
+    let (outcome, _) = tokio::join!(
+        client.screen_hint(&cat, &candidates, &[]),
+        serve(listener, 200, &body)
+    );
+    let Ok(HintOutcome::Review {
+        question, input, ..
+    }) = outcome
+    else {
+        panic!("expected review fallback on second candidate")
+    };
+    assert_eq!(question, "심사 대상 후보인가요?");
+    let parsed: Value = serde_json::from_str(&input).unwrap();
+    assert_eq!(parsed["question"], "심사 대상 후보인가요?");
+    assert!(parsed.get("candidates").is_none());
+
+    let (client_declined, listener_declined) = local_client().await;
+    let all_bad = hint_batch(&[("blocked", "no", 0.96), ("invalid", "other", 0.96)]).to_string();
+    let (declined, _) = tokio::join!(
+        client_declined.screen_hint(&cat, &candidates[..2], &[]),
+        serve(listener_declined, 200, &all_bad)
+    );
+    assert!(matches!(declined, Ok(HintOutcome::Declined)));
+    let mut metrics = String::new();
+    client_declined.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"blocked\"} 1\n"));
+}
+
+#[test]
+fn hint_choice_renderer_pairs_opposite_polarities_and_caps_narrowed_boards() {
+    use crate::bot::render_hint_choices;
+    let mixed_neg_first = vec![
+        ("어류인가요?".to_owned(), Scale::No),
+        ("바다에 주로 사나요?".to_owned(), Scale::UsuallyYes),
+        ("딱딱한 껍데기가 있나요?".to_owned(), Scale::Yes),
+    ];
+    assert_eq!(
+        render_hint_choices(&mixed_neg_first, false),
+        "딱딱한 껍데기가 있나요? → 예 · 어류인가요? → 아니오"
+    );
+    assert_eq!(
+        render_hint_choices(&mixed_neg_first, true),
+        "어류인가요? → 아니오"
+    );
+    let mixed_pos_first = vec![
+        ("한국 영화인가요?".to_owned(), Scale::Yes),
+        ("코미디 요소가 있나요?".to_owned(), Scale::UsuallyNo),
+        ("애니메이션인가요?".to_owned(), Scale::No),
+    ];
+    assert_eq!(
+        render_hint_choices(&mixed_pos_first, false),
+        "한국 영화인가요? → 예 · 애니메이션인가요? → 아니오"
+    );
+    let all_neg = vec![
+        ("포유류인가요?".to_owned(), Scale::No),
+        ("조류인가요?".to_owned(), Scale::No),
+    ];
+    assert_eq!(
+        render_hint_choices(&all_neg, false),
+        "포유류인가요? → 아니오 · 조류인가요? → 아니오"
+    );
+    assert_eq!(
+        render_hint_choices(&all_neg[..1], false),
+        "포유류인가요? → 아니오"
+    );
 }

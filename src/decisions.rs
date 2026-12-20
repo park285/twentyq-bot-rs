@@ -188,6 +188,16 @@ pub(crate) enum Outcome<T, E> {
     Review(E, String),
 }
 
+pub(crate) enum HintOutcome {
+    Judged(Vec<(String, Scale)>),
+    Review {
+        question: String,
+        evidence: PropertyEvidence,
+        input: String,
+    },
+    Declined,
+}
+
 pub(crate) struct Screening<T, E> {
     pub evaluation: Evaluation<T>,
     pub outcome: Outcome<T, E>,
@@ -338,6 +348,25 @@ impl Decisions {
         .await
     }
 
+    pub(crate) async fn screen_hint(
+        &self,
+        topic: &Topic,
+        candidates: &[String],
+        history: &[Exchange<'_>],
+    ) -> Result<HintOutcome, Error> {
+        let batch = Batch::hint(topic, candidates, history)?;
+        let mut selected = None;
+        let evaluation = self.evaluate(&batch).await.and_then(|response| {
+            let routes = response.hint_routes(candidates.len(), self.thresholds)?;
+            let (assessment, outcome) = resolve_hint_routes(topic, candidates, history, &routes)?;
+            selected = Some(outcome);
+            Ok(response.evaluation(assessment))
+        });
+        self.totals.observe(&evaluation);
+        evaluation?;
+        selected.ok_or(Error::InvalidResponse)
+    }
+
     async fn screen<T: Copy, E>(
         &self,
         batch: Batch,
@@ -430,4 +459,56 @@ async fn read_body(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
         bytes.extend_from_slice(&chunk);
     }
     Ok(bytes)
+}
+
+type HintResolution = (Assessment<Scale>, HintOutcome);
+
+fn resolve_hint_routes(
+    topic: &Topic,
+    candidates: &[String],
+    history: &[Exchange<'_>],
+    routes: &[response::PropertyRoute],
+) -> Result<HintResolution, Error> {
+    let mut judged = Vec::new();
+    let mut first_review = None;
+    let mut declined = Assessment::Invalid;
+    for (question, route) in candidates.iter().zip(routes) {
+        match route {
+            response::Route::Final(Resolved::Judged(scale)) => {
+                judged.push((question.clone(), *scale));
+            }
+            response::Route::Review(evidence) => {
+                if first_review.is_none() {
+                    first_review = Some((question, *evidence));
+                }
+            }
+            response::Route::Final(Resolved::PolicyViolation) => {
+                declined = Assessment::PolicyViolation;
+            }
+            response::Route::Final(Resolved::ResearchRequired)
+                if declined != Assessment::PolicyViolation =>
+            {
+                declined = Assessment::ResearchRequired;
+            }
+            response::Route::Final(Resolved::ResearchRequired | Resolved::Invalid) => (),
+        }
+    }
+    if let Some((_, first_scale)) = judged.first() {
+        return Ok((
+            Assessment::Judged(*first_scale),
+            HintOutcome::Judged(judged),
+        ));
+    }
+    if let Some((question, evidence)) = first_review {
+        let input = Batch::property(topic, question, history)?.input;
+        return Ok((
+            Assessment::Abstained,
+            HintOutcome::Review {
+                question: question.clone(),
+                evidence,
+                input,
+            },
+        ));
+    }
+    Ok((declined, HintOutcome::Declined))
 }

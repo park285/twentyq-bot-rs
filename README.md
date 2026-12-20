@@ -1,6 +1,6 @@
 # TwentyQ
 
-Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 1차로 Gemini Decisions API로 판정하고, 1차에서 확정되지 않은 질문과 정답 시도는 2차로 `gemini-helium` LLM으로 한 번 더 심사해 유보 없이 완결합니다. 힌트는 정답을 모르는 모델이 지금까지의 문답만 보고 고른 다음 질문을 일반 질문처럼 판정해 `질문 → 답`으로 보여 줍니다. 힌트 질문과 주제 후보 생성에는 기본적으로 Gemini Developer API(`gemini-helium`)를 사용합니다.
+Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스레드마다 게임을 분리하고 전적은 방 단위로 합칩니다. 실행 상태는 로컬 SQLite에 저장합니다. 속성 질문과 정답은 1차로 Gemini Decisions API로 판정하고, 1차에서 확정되지 않은 질문과 정답 시도는 2차로 `gemini-helium` LLM으로 한 번 더 심사해 유보 없이 완결합니다. 힌트는 정답을 모르는 모델이 지금까지의 문답만 보고 고른 다음 질문을 일반 질문처럼 판정해 미수렴 판에서는 서로 다른 축의 최대 두 문답(`질문1 → 답1 · 질문2 → 답2`), 수렴한 판에서는 한 문답(`질문 → 답`)으로 보여 줍니다. 힌트 질문과 주제 후보 생성에는 기본적으로 Gemini Developer API(`gemini-helium`)를 사용합니다.
 
 [![CI](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/park285/twentyq-bot-rs/actions/workflows/ci.yml)
 

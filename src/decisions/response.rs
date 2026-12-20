@@ -158,6 +158,8 @@ pub(super) enum Route<T, E> {
     Review(E),
 }
 
+pub(super) type PropertyRoute = Route<Scale, PropertyEvidence>;
+
 impl<T: Copy, E> Route<T, E> {
     pub(super) fn assessment(&self) -> Assessment<T> {
         match self {
@@ -188,7 +190,16 @@ impl Validated {
         thresholds: Thresholds,
         evaluate: impl FnOnce(bool) -> Result<Route<T, E>, Error>,
     ) -> Result<Route<T, E>, Error> {
-        let scope = self.get("scope")?;
+        self.assess_scope("scope", thresholds, evaluate)
+    }
+
+    fn assess_scope<T, E>(
+        &self,
+        scope_key: &str,
+        thresholds: Thresholds,
+        evaluate: impl FnOnce(bool) -> Result<Route<T, E>, Error>,
+    ) -> Result<Route<T, E>, Error> {
+        let scope = self.get(scope_key)?;
         if guarded_scope(scope) {
             let blocked = scope.probabilities["blocked"];
             let research = scope.probabilities["research"];
@@ -220,12 +231,35 @@ impl Validated {
         Ok(self.evaluation(self.property_route(thresholds)?.split().0))
     }
 
-    pub(super) fn property_route(
+    pub(super) fn property_route(&self, thresholds: Thresholds) -> Result<PropertyRoute, Error> {
+        self.property_pair("scope", "answer", thresholds)
+    }
+
+    pub(super) fn hint_routes(
         &self,
+        count: usize,
         thresholds: Thresholds,
-    ) -> Result<Route<Scale, PropertyEvidence>, Error> {
-        self.assess(thresholds, |play| {
-            let answer = self.get("answer")?;
+    ) -> Result<Vec<PropertyRoute>, Error> {
+        if count == 0 || count > super::questions::MAX_HINT_BATCH {
+            return Err(Error::InvalidInput);
+        }
+        if count == 1 {
+            return Ok(vec![self.property_route(thresholds)?]);
+        }
+        super::questions::HINT_SLOTS[..count]
+            .iter()
+            .map(|slot| self.property_pair(slot.scope, slot.answer, thresholds))
+            .collect::<Result<Vec<_>, Error>>()
+    }
+
+    fn property_pair(
+        &self,
+        scope_key: &str,
+        answer_key: &str,
+        thresholds: Thresholds,
+    ) -> Result<PropertyRoute, Error> {
+        self.assess_scope(scope_key, thresholds, |play| {
+            let answer = self.get(answer_key)?;
             let candidate = match answer.choice.as_str() {
                 "yes" => Some(Scale::Yes),
                 "usually_yes" => Some(Scale::UsuallyYes),
