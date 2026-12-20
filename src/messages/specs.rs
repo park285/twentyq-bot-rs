@@ -31,6 +31,7 @@ pub(super) const MESSAGES: &[Declaration] = &[
     ("chain.condition_not_met", &["questions"]),
     ("chain.queue_item", &["index", "question"]),
     ("processing.waiting", &[]),
+    ("topic.category_path", &["parent", "subcategory"]),
     ("start.intro", &[]),
     ("start.ready", &[]),
     ("start.ready_with_category", &["category"]),

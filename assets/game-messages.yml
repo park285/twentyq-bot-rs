@@ -40,6 +40,9 @@ toon:
   processing:
     waiting: "생각이 길어지고 있습니다. 조금만 더 기다려주세요."
 
+  topic:
+    category_path: "{parent} → {subcategory}"
+
   start:
     intro: "스무고개를 시작합니다"
     ready: "준비 완료!"

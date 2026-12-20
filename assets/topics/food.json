@@ -12,7 +12,7 @@
           "백미밥"
         ],
         "answer_scope": "쌀을 물에 익혀 지은 기본 흰밥을 가리킵니다. 한 끼 식사 전체를 뜻하지 않습니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -21,7 +21,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -30,7 +30,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -39,7 +39,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -52,7 +52,7 @@
         "aliases": [
           "계란볶음밥"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -61,7 +61,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -70,7 +70,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -79,7 +79,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -88,7 +88,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -100,7 +100,7 @@
         "aliases": [
           "스시"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -109,7 +109,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -119,7 +119,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "잘게 썬 김치를 주재료로 넣어 밥과 볶는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -131,7 +131,7 @@
         "aliases": [
           "오무라이스"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -140,7 +140,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -149,7 +149,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -158,7 +158,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -167,7 +167,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -179,7 +179,7 @@
         "aliases": [
           "약식"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -188,7 +188,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -197,7 +197,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -206,7 +206,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -215,7 +215,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -224,7 +224,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -233,7 +233,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -242,7 +242,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -251,7 +251,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -260,7 +260,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -269,7 +269,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -278,7 +278,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -287,7 +287,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -296,7 +296,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -305,7 +305,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -314,7 +314,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -329,7 +329,7 @@
           "돈까스덮밥",
           "가츠돈"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -339,7 +339,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "밥에 따뜻한 차나 육수를 부어 먹는 일본 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -348,7 +348,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -357,7 +357,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -367,7 +367,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "잘게 만든 밀 알갱이를 쪄서 먹는 북아프리카의 주식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -376,7 +376,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -385,7 +385,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -395,7 +395,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "가래떡을 얇게 썰어 국물에 끓인 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -404,7 +404,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -413,7 +413,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -422,7 +422,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -431,7 +431,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -441,7 +441,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "햄과 소시지를 넣어 끓이는 한국식 찌개입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -451,7 +451,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "콩을 발효시킨 청국장을 풀어 끓이는 찌개입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -460,7 +460,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -469,7 +469,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -478,7 +478,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -487,7 +487,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -496,7 +496,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -505,7 +505,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -514,7 +514,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -523,7 +523,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -532,7 +532,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -541,7 +541,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -551,7 +551,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "소의 피를 굳힌 선지를 넣어 끓인 국입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -566,7 +566,7 @@
           "양송이버섯수프",
           "양송이버섯스프"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -575,7 +575,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -584,7 +584,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -593,7 +593,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -602,7 +602,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -611,7 +611,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -620,7 +620,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -632,7 +632,7 @@
         "aliases": [
           "순대국"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -641,7 +641,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -655,7 +655,7 @@
           "소고기무국",
           "쇠고기무국"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -664,7 +664,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -676,7 +676,7 @@
         "aliases": [
           "달걀국"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -688,7 +688,7 @@
         "aliases": [
           "오뎅탕"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -701,7 +701,7 @@
           "톰얌꿍",
           "똠양꿍"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -713,7 +713,7 @@
         "aliases": [
           "샤브샤브"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -725,7 +725,7 @@
         "aliases": [
           "콩비지찌개"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -734,7 +734,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -743,7 +743,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -752,7 +752,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -761,7 +761,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -770,7 +770,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -779,7 +779,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -788,7 +788,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -797,7 +797,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -806,7 +806,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -815,7 +815,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -828,7 +828,7 @@
           "미소된장국",
           "일본식 된장국"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -837,7 +837,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -846,7 +846,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -856,7 +856,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "차가운 면에 양념장을 넣어 비벼 먹는 방식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -866,7 +866,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "한국에서 봉지나 컵에 담아 파는 즉석 면 요리를 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -875,7 +875,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -884,7 +884,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -893,7 +893,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -903,7 +903,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "주로 밀가루로 만든 가는 국수를 매콤한 양념에 비벼 먹는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -915,7 +915,7 @@
         "aliases": [
           "자장면"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -924,7 +924,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -933,7 +933,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -947,7 +947,7 @@
           "일본식 메밀국수",
           "일본식 모밀국수"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -956,7 +956,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -965,7 +965,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -978,7 +978,7 @@
         "aliases": [
           "토마토소스 스파게티"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -987,7 +987,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1002,7 +1002,7 @@
           "포 쌀국수",
           "쌀국수 포"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1011,7 +1011,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1025,7 +1025,7 @@
           "하가오",
           "새우하가우"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1035,7 +1035,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "피에 소를 넣어 빚은 음식입니다. 찌거나 굽거나 삶는 조리법을 모두 포함합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1045,7 +1045,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "일본식 국물과 면, 고명을 갖춘 요리를 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1055,7 +1055,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "굵은 밀가루 면을 국물에 말지 않고 재료와 함께 볶아 내는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1064,7 +1064,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1073,7 +1073,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1082,7 +1082,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1091,7 +1091,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1101,7 +1101,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "차가운 육수에 면을 말아 내는 방식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1111,7 +1111,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "메밀로 뽑은 면을 양념장이나 육수와 함께 먹는 강원도 향토 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1120,7 +1120,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1129,7 +1129,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1138,7 +1138,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1147,7 +1147,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1156,7 +1156,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1165,7 +1165,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1178,7 +1178,7 @@
           "샤오롱바오",
           "소룡포"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1187,7 +1187,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1199,7 +1199,7 @@
         "aliases": [
           "뉴러우몐"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1212,7 +1212,7 @@
           "봉골레",
           "봉골레 스파게티"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1221,7 +1221,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1235,7 +1235,7 @@
           "카르보나라 파스타"
         ],
         "answer_scope": "달걀과 치즈, 돼지고기 등을 이용한 소스에 면을 버무리는 이탈리아 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1244,7 +1244,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1253,7 +1253,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1262,7 +1262,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1271,7 +1271,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1280,7 +1280,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1290,7 +1290,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "돼지고기를 매콤하게 양념해 볶은 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1299,7 +1299,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1308,7 +1308,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1317,7 +1317,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1327,7 +1327,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "삶은 돼지고기를 김치나 채소에 싸 먹는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1336,7 +1336,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1348,7 +1348,7 @@
         "aliases": [
           "닭도리탕"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1360,7 +1360,7 @@
         "aliases": [
           "달걀말이"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1373,7 +1373,7 @@
           "달걀찜"
         ],
         "answer_scope": "달걀을 풀어 물이나 육수와 함께 부드럽게 익힌 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1383,7 +1383,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "소고기를 두툼하게 썰어 굽는 요리를 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1393,7 +1393,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "달걀을 풀어 팬에 넓게 익힌 뒤 접거나 말아 내는 서양식 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1406,7 +1406,7 @@
           "돈까스",
           "돈카츠"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1415,7 +1415,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1424,7 +1424,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1433,7 +1433,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1442,7 +1442,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1451,7 +1451,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1460,7 +1460,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1470,7 +1470,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "닭을 튀겨 먹는 한국식 요리입니다. 식재료인 닭고기 자체와 구분합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1480,7 +1480,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "물에 삶아 썰어 낸 고기를 가리킵니다. 쌈을 곁들여야 하는 음식은 아닙니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1489,7 +1489,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1502,7 +1502,7 @@
           "베이징덕",
           "베이징카오야"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1512,7 +1512,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "돼지 등갈비를 천천히 익혀 바비큐 소스를 곁들인 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1521,7 +1521,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1531,7 +1531,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "고기를 다져 양념하고 모양을 빚어 구운 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1540,7 +1540,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1549,7 +1549,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1558,7 +1558,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1572,7 +1572,7 @@
           "달걀후라이",
           "계란후라이"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1581,7 +1581,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1590,7 +1590,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1599,7 +1599,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1608,7 +1608,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1617,7 +1617,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1626,7 +1626,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1635,7 +1635,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1644,7 +1644,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1653,7 +1653,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1662,7 +1662,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1671,7 +1671,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1680,7 +1680,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1689,7 +1689,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1698,7 +1698,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1707,7 +1707,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1716,7 +1716,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1725,7 +1725,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1734,7 +1734,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1743,7 +1743,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1752,7 +1752,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1761,7 +1761,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1770,7 +1770,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1780,7 +1780,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "게를 간장이나 매운 양념에 재워 만든 반찬입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1789,7 +1789,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1798,7 +1798,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1810,7 +1810,7 @@
         "aliases": [
           "아구찜"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1819,7 +1819,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1828,7 +1828,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1837,7 +1837,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1846,7 +1846,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1855,7 +1855,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1867,7 +1867,7 @@
         "aliases": [
           "감바스 알 아히요"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1876,7 +1876,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1885,7 +1885,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1895,7 +1895,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "하와이에서 유래한, 잘게 썬 날생선 등을 양념에 버무려 먹는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1904,7 +1904,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1913,7 +1913,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1922,7 +1922,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1931,7 +1931,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1940,7 +1940,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1949,7 +1949,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1962,7 +1962,7 @@
           "생선까스",
           "피시커틀릿"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1971,7 +1971,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1980,7 +1980,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1989,7 +1989,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -1998,7 +1998,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2010,7 +2010,7 @@
         "aliases": [
           "피쉬앤칩스"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2019,7 +2019,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2028,7 +2028,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2037,7 +2037,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2046,7 +2046,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2055,7 +2055,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2065,7 +2065,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "고기와 두부 등을 잘게 다져 둥글게 빚은 뒤 달걀물을 입혀 부친 전입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2074,7 +2074,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2083,7 +2083,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2092,7 +2092,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2101,7 +2101,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2110,7 +2110,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2119,7 +2119,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2128,7 +2128,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2137,7 +2137,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2147,7 +2147,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "배추를 절여 고춧가루를 넣은 양념에 버무린 김치입니다. 백김치나 겉절이는 제외합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2156,7 +2156,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2168,7 +2168,7 @@
         "aliases": [
           "알타리김치"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2178,7 +2178,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "고춧가루를 넣지 않고 하얗게 담근 배추김치입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2188,7 +2188,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "채소를 가볍게 절여 양념에 무친 뒤 오래 익히지 않고 바로 먹는 김치입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2198,7 +2198,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "채소 등을 간장이나 된장 등에 오래 절여 두고 먹는 밑반찬입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2208,7 +2208,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "로메인 상추에 치즈와 구운 빵 조각 등을 곁들여 드레싱에 버무린 샐러드입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2217,7 +2217,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2226,7 +2226,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2235,7 +2235,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2244,7 +2244,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2253,7 +2253,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2262,7 +2262,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2271,7 +2271,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2280,7 +2280,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2289,7 +2289,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2298,7 +2298,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2307,7 +2307,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2316,7 +2316,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2325,7 +2325,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2334,7 +2334,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2343,7 +2343,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "식재료"
       }
     },
     {
@@ -2352,7 +2352,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2364,7 +2364,7 @@
         "aliases": [
           "훔무스"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2374,7 +2374,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "철갑상어의 알을 소금에 절인 식품입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "식재료"
       }
     },
     {
@@ -2383,7 +2383,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2392,7 +2392,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2401,7 +2401,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2410,7 +2410,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2419,7 +2419,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2428,7 +2428,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2437,7 +2437,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2446,7 +2446,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2455,7 +2455,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2464,7 +2464,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2473,7 +2473,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2482,7 +2482,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2491,7 +2491,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2500,7 +2500,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2513,7 +2513,7 @@
           "샤크슈카",
           "에그인헬"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2522,7 +2522,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2531,7 +2531,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2540,7 +2540,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2553,7 +2553,7 @@
           "사워크라우트",
           "사우어크라우트"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2562,7 +2562,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2571,7 +2571,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2580,7 +2580,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2589,7 +2589,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2603,7 +2603,7 @@
           "부리또",
           "브리토"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2612,7 +2612,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2625,7 +2625,7 @@
           "커리"
         ],
         "answer_scope": "향신료를 섞은 소스에 채소와 고기 등을 넣고 끓여 밥이나 빵과 먹는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2634,7 +2634,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2643,7 +2643,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2652,7 +2652,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2661,7 +2661,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2670,7 +2670,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2679,7 +2679,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2688,7 +2688,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2697,7 +2697,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2706,7 +2706,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2715,7 +2715,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2725,7 +2725,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "속을 채우지 않은 작은 김밥과 오징어무침, 무김치 등을 따로 곁들여 먹는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2735,7 +2735,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "메밀 반죽을 얇게 부치고 김치 등의 소를 넣어 만 강원도식 음식을 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2744,7 +2744,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2757,7 +2757,7 @@
           "헛제사밥"
         ],
         "answer_scope": "제사상에 올리는 나물과 전 등을 차려 비벼 먹는 안동의 향토 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2770,7 +2770,7 @@
           "몸국"
         ],
         "answer_scope": "돼지고기를 삶은 국물에 모자반을 넣어 끓인 제주 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2782,7 +2782,7 @@
         "aliases": [
           "올갱이국"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2792,7 +2792,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "고추장이나 된장을 풀어 국물을 낸 칼국수를 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2802,7 +2802,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "작은 민물고기를 팬에 둥글게 돌려 놓고 익힌 뒤 양념을 발라 먹는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2812,7 +2812,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "생선을 푹 끓여 살을 발라내고 쌀이나 국수 등을 넣어 끓이는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2821,7 +2821,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2831,7 +2831,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "대나무 통에 쌀과 여러 재료를 담아 익힌 밥입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2840,7 +2840,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2849,7 +2849,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2859,7 +2859,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "김치를 고기 등과 함께 오래 쪄서 부드럽게 익힌 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2868,7 +2868,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2878,7 +2878,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "낙지와 곱창, 새우를 함께 끓여 먹는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2887,7 +2887,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2897,7 +2897,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "오징어와 삼겹살을 한데 양념해 볶는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2906,7 +2906,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2916,7 +2916,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "여기서는 낙지를 넣고 맑게 끓인 탕을 뜻합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2926,7 +2926,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "옥수수로 쑨 반죽을 구멍으로 내려 찬물에 굳힌 강원도 음식으로, 생김새가 올챙이를 닮았습니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2935,7 +2935,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2945,7 +2945,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "큰 쟁반에 얇게 썬 편육과 채소를 둘러 담고 육수를 부어 끓이는 평양식 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2955,7 +2955,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "가운데 화통이 있는 그릇에 고기와 채소 등을 담고 육수를 부어 끓이는 궁중 요리를 뜻합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2965,7 +2965,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "아홉 칸으로 나뉜 그릇에 밀전병과 여덟 가지 재료를 담아 싸 먹는 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2975,7 +2975,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "가늘게 썬 청포묵에 고기와 채소 등을 섞어 무친 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2984,7 +2984,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -2993,7 +2993,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3002,7 +3002,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3011,7 +3011,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3020,7 +3020,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3029,7 +3029,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3038,7 +3038,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3047,7 +3047,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3056,7 +3056,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3065,7 +3065,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3074,7 +3074,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3084,7 +3084,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "가자미에 익힌 곡물과 양념을 넣어 발효시킨 반찬으로, 음료인 식혜와 구별합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3093,7 +3093,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3102,7 +3102,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3111,7 +3111,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3120,7 +3120,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3129,7 +3129,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3138,7 +3138,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3147,7 +3147,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3159,7 +3159,7 @@
         "aliases": [
           "텐동"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3168,7 +3168,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3177,7 +3177,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3190,7 +3190,7 @@
           "치라시스시"
         ],
         "answer_scope": "식초로 간한 밥 위에 생선이나 달걀 등 여러 재료를 흩어 올리는 초밥입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3203,7 +3203,7 @@
           "반세오"
         ],
         "answer_scope": "쌀가루 반죽을 얇고 바삭하게 지져 새우와 숙주 등을 넣어 접은 베트남 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3216,7 +3216,7 @@
           "쏨땀"
         ],
         "answer_scope": "덜 익은 파파야를 채 썰어 양념에 버무리는 태국식 쏨땀을 뜻합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3226,7 +3226,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "코코넛밀크와 닭고기, 갈랑갈 등을 넣어 끓이는 태국식 국물 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3236,7 +3236,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "동남아시아에서 향신료를 넣은 국물에 면을 말아 먹는 음식으로 여러 지역식 조리법을 포함합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3248,7 +3248,7 @@
         "aliases": [
           "하이난식 닭고기밥"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3257,7 +3257,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3266,7 +3266,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3276,7 +3276,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "고기에 코코넛밀크와 향신료를 넣고 오래 졸이는 인도네시아 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3285,7 +3285,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3294,7 +3294,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3303,7 +3303,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3312,7 +3312,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3321,7 +3321,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3331,7 +3331,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "원뿔 모양 뚜껑이 달린 그릇에서 재료를 천천히 익히는 북아프리카 요리를 뜻합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3344,7 +3344,7 @@
           "쿠샤리"
         ],
         "answer_scope": "쌀과 렌틸콩, 파스타 등을 섞고 토마토소스와 튀긴 양파를 얹는 이집트 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3354,7 +3354,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "토마토와 향신료 등을 넣어 지은 서아프리카의 쌀 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3364,7 +3364,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "향신료를 넣고 닭고기를 푹 익힌 에티오피아식 스튜입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3373,7 +3373,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3382,7 +3382,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3391,7 +3391,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3401,7 +3401,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "다진 양고기 위에 으깬 감자를 얹어 구운 요리입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3413,7 +3413,7 @@
         "aliases": [
           "구야시"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3422,7 +3422,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3431,7 +3431,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3440,7 +3440,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3449,7 +3449,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3461,7 +3461,7 @@
         "aliases": [
           "맥앤치즈"
         ],
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3470,7 +3470,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3480,7 +3480,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "미국 루이지애나에서 발달한 걸쭉한 국물 요리를 뜻합니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3489,7 +3489,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3498,7 +3498,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3508,7 +3508,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "옥수수 반죽에 소를 넣고 옥수수 껍질이나 바나나 잎 등에 싸서 찌는 음식입니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3518,7 +3518,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "여기서는 검은콩과 여러 부위의 고기를 함께 끓이는 브라질식 요리를 가리킵니다.",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3527,7 +3527,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식사·요리"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3536,7 +3536,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3546,7 +3546,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "떡을 양념에 넣고 익히는 요리입니다. 특정 양념이나 추가 재료에 한정하지 않습니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3555,7 +3555,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3565,7 +3565,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "한국에서 흔히 볼 수 있는 소시지에 반죽을 입혀 튀긴 꼬치 음식입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3574,7 +3574,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3583,7 +3583,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3595,7 +3595,7 @@
         "aliases": [
           "김말이튀김"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3604,7 +3604,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3613,7 +3613,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3623,7 +3623,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "누에의 번데기를 익혀 먹는 간식입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3632,7 +3632,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3641,7 +3641,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3650,7 +3650,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3663,7 +3663,7 @@
           "프렌치프라이",
           "프렌치프라이즈"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3672,7 +3672,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3681,7 +3681,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3695,7 +3695,7 @@
           "코로케"
         ],
         "answer_scope": "재료를 다져 모양을 잡고 빵가루를 묻혀 튀기는 간식입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3704,7 +3704,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3713,7 +3713,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3723,7 +3723,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "옥수수 반죽을 납작하고 둥글게 빚어 익혀 먹는 남아메리카 음식입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3732,7 +3732,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3741,7 +3741,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3753,7 +3753,7 @@
         "aliases": [
           "요거트"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3762,7 +3762,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3771,7 +3771,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3780,7 +3780,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "식재료"
       }
     },
     {
@@ -3789,7 +3789,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3798,7 +3798,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3807,7 +3807,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3816,7 +3816,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3825,7 +3825,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3834,7 +3834,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3844,7 +3844,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "인도 등지에서 반죽을 넓고 납작하게 펴서 구워 먹는 빵입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3853,7 +3853,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3862,7 +3862,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3875,7 +3875,7 @@
           "크로와상",
           "크로아상"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3884,7 +3884,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3893,7 +3893,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3902,7 +3902,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3915,7 +3915,7 @@
           "도너츠",
           "도넛츠"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3924,7 +3924,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3933,7 +3933,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3942,7 +3942,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3954,7 +3954,7 @@
         "aliases": [
           "카스테라"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3964,7 +3964,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "작은 컵 모양 틀에 반죽을 부어 구워 내는 빵입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3973,7 +3973,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3982,7 +3982,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -3992,7 +3992,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "속에 커스터드 크림을 채운 부드러운 빵입니다. 크림 자체와 구별합니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4001,7 +4001,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4010,7 +4010,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4019,7 +4019,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4028,7 +4028,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4040,7 +4040,7 @@
         "aliases": [
           "곰보빵"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4049,7 +4049,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4059,7 +4059,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "버터를 넣어 말아 구운 뒤 위에 소금을 뿌리는 빵입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4068,7 +4068,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4077,7 +4077,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4086,7 +4086,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4100,7 +4100,7 @@
           "추러스",
           "츄로스"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4109,7 +4109,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4118,7 +4118,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4127,7 +4127,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4137,7 +4137,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "버터와 달걀이 많이 들어가는 프랑스식 빵입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4149,7 +4149,7 @@
         "aliases": [
           "프레즐"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4158,7 +4158,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4167,7 +4167,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4180,7 +4180,7 @@
           "토르티야",
           "또띠아"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "식재료"
       }
     },
     {
@@ -4189,7 +4189,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4198,7 +4198,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4207,7 +4207,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4216,7 +4216,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4225,7 +4225,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4234,7 +4234,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4243,7 +4243,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4252,7 +4252,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4261,7 +4261,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4270,7 +4270,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4283,7 +4283,7 @@
           "초콜렛",
           "초코렛"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4292,7 +4292,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4301,7 +4301,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4310,7 +4310,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4320,7 +4320,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "시트에 휘핑한 생크림을 바르고 과일 등으로 장식한 케이크입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4329,7 +4329,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4338,7 +4338,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4347,7 +4347,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4356,7 +4356,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4365,7 +4365,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4374,7 +4374,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4383,7 +4383,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4392,7 +4392,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4401,7 +4401,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4410,7 +4410,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4419,7 +4419,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4428,7 +4428,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4437,7 +4437,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4446,7 +4446,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4455,7 +4455,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4464,7 +4464,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4476,7 +4476,7 @@
         "aliases": [
           "카라멜"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4485,7 +4485,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4494,7 +4494,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4503,7 +4503,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4512,7 +4512,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4521,7 +4521,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4530,7 +4530,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4544,7 +4544,7 @@
           "초콜릿 라바 케이크"
         ],
         "answer_scope": "안을 자르면 따뜻한 초콜릿이 흘러나오는 디저트입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4553,7 +4553,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4562,7 +4562,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4571,7 +4571,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4580,7 +4580,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4589,7 +4589,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4598,7 +4598,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4607,7 +4607,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4616,7 +4616,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4625,7 +4625,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4634,7 +4634,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4643,7 +4643,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4652,7 +4652,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4665,7 +4665,7 @@
           "크림브륄레",
           "크렘브릴레"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4674,7 +4674,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4683,7 +4683,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4692,7 +4692,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4704,7 +4704,7 @@
         "aliases": [
           "마시멜로우"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4713,7 +4713,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4722,7 +4722,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4732,7 +4732,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "음료로 마시는 물을 가리킵니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4742,7 +4742,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "찻잎을 산화시키지 않도록 열을 가해 만든 차를 잎으로 우려낸 음료입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4751,7 +4751,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4761,7 +4761,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "볶은 보리를 우린 음료입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4771,7 +4771,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "오렌지에서 즙을 내어 만든 과일 음료입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4780,7 +4780,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4789,7 +4789,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4799,7 +4799,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "한국에서 사이다라고 부르는 맑고 달콤한 탄산음료입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4808,7 +4808,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4817,7 +4817,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4826,7 +4826,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4839,7 +4839,7 @@
         "aliases": [
           "스무디"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4849,7 +4849,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "카카오 가루를 물이나 우유에 풀어 마시는 음료를 뜻합니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4858,7 +4858,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4867,7 +4867,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4876,7 +4876,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4885,7 +4885,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4894,7 +4894,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4906,7 +4906,7 @@
         "aliases": [
           "보바티"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4916,7 +4916,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "볶은 곡물을 빻은 가루를 물이나 우유에 타서 마시는 음료를 가리킵니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4925,7 +4925,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4934,7 +4934,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4943,7 +4943,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4952,7 +4952,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4961,7 +4961,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4970,7 +4970,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4982,7 +4982,7 @@
         "aliases": [
           "카페라떼"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -4991,7 +4991,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5000,7 +5000,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5009,7 +5009,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5018,7 +5018,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5027,7 +5027,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5036,7 +5036,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5045,7 +5045,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5054,7 +5054,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5064,7 +5064,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "곱게 간 찻잎 가루를 물에 풀어 마시는 차입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5073,7 +5073,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5082,7 +5082,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5091,7 +5091,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5100,7 +5100,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5109,7 +5109,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5121,7 +5121,7 @@
         "aliases": [
           "비엔나커피"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5133,7 +5133,7 @@
         "aliases": [
           "논알코올모히토"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5145,7 +5145,7 @@
         "aliases": [
           "에너지 음료"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5155,7 +5155,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "차조를 주재료로 하는 제주 떡으로 팥고물 등을 입힌 형태도 포함합니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5170,7 +5170,7 @@
           "술떡"
         ],
         "answer_scope": "쌀가루에 막걸리 등을 넣어 발효한 다음 쪄서 만드는 떡입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5183,7 +5183,7 @@
           "바람떡"
         ],
         "answer_scope": "소를 넣고 반달 모양으로 빚어 안에 공기가 차게 만든 떡입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5192,7 +5192,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5201,7 +5201,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5210,7 +5210,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5219,7 +5219,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5228,7 +5228,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5238,7 +5238,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "작은 둥근 과자 알갱이를 물엿 등으로 엉겨 붙인 간식입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5247,7 +5247,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5256,7 +5256,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5268,7 +5268,7 @@
         "aliases": [
           "꿀빵"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5277,7 +5277,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5290,7 +5290,7 @@
           "펑리쑤"
         ],
         "answer_scope": "파인애플 등을 넣어 만든 달콤한 소를 반죽으로 감싸 구운 대만 과자입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5299,7 +5299,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5308,7 +5308,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5317,7 +5317,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5332,7 +5332,7 @@
           "구운계란"
         ],
         "answer_scope": "찜질방에서 흔히 파는 껍데기째 구운 달걀을 가리킵니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5341,7 +5341,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5350,7 +5350,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5362,7 +5362,7 @@
         "aliases": [
           "마른오징어"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5374,7 +5374,7 @@
         "aliases": [
           "견과류바"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5383,7 +5383,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5392,7 +5392,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5401,7 +5401,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5410,7 +5410,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5419,7 +5419,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5428,7 +5428,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5437,7 +5437,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5446,7 +5446,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5458,7 +5458,7 @@
         "aliases": [
           "캐럿케이크"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5467,7 +5467,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5479,7 +5479,7 @@
         "aliases": [
           "파운드케익"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5488,7 +5488,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5501,7 +5501,7 @@
         "aliases": [
           "밀페유"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5510,7 +5510,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5519,7 +5519,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5529,7 +5529,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "구운 머랭 위에 크림과 과일을 얹어 먹는 디저트입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5538,7 +5538,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5547,7 +5547,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5556,7 +5556,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5565,7 +5565,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5574,7 +5574,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5586,7 +5586,7 @@
         "aliases": [
           "로쿰"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5598,7 +5598,7 @@
         "aliases": [
           "크나페"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5607,7 +5607,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5616,7 +5616,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5629,7 +5629,7 @@
         "aliases": [
           "모나까"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5638,7 +5638,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5647,7 +5647,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5656,7 +5656,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5665,7 +5665,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5674,7 +5674,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5683,7 +5683,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5692,7 +5692,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5705,7 +5705,7 @@
           "카모마일차",
           "캐모마일티"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5714,7 +5714,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5723,7 +5723,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5732,7 +5732,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5744,7 +5744,7 @@
         "aliases": [
           "오트밀크"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5753,7 +5753,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5763,7 +5763,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "아이스크림 위에 뜨거운 에스프레소를 부어 먹는 디저트입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5772,7 +5772,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5782,7 +5782,7 @@
         "category": "음식",
         "quality": "generic_common_topic",
         "answer_scope": "커피와 설탕, 물을 섞어 만든 거품을 우유 위에 올린 음료입니다.",
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -5794,7 +5794,7 @@
         "aliases": [
           "스포츠음료"
         ],
-        "subcategory": "간식·음료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -6369,7 +6369,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식재료"
+        "subcategory": "요리·간식·음료"
       }
     },
     {
@@ -8107,7 +8107,8 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식재료"
+        "subcategory": "식재료",
+        "answer_scope": "소의 앞가슴 부위에서 얻는 고기 부위입니다."
       }
     },
     {
@@ -8116,7 +8117,8 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "subcategory": "식재료"
+        "subcategory": "식재료",
+        "answer_scope": "돼지의 목덜미와 어깨 사이에서 얻는 고기 부위입니다."
       }
     },
     {

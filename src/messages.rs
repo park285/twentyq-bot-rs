@@ -223,13 +223,9 @@ impl RoundText<'_> {
         } else {
             "0"
         };
-        self.messages.render(
-            template,
-            &[
-                ("category", &self.round.topic.category_title()),
-                ("remaining", remaining),
-            ],
-        )
+        let title = self.messages.topic_title(&self.round.topic)?;
+        self.messages
+            .render(template, &[("category", &title), ("remaining", remaining)])
     }
 
     pub(crate) fn status_text(&self) -> Rendered {
@@ -359,10 +355,10 @@ impl RoundText<'_> {
                 .join("\n");
             format!("{header}{lines}")
         };
-        let category = self.messages.render(
-            "surrender.category_line",
-            &[("category", &self.round.topic.category_title())],
-        )?;
+        let title = self.messages.topic_title(&self.round.topic)?;
+        let category = self
+            .messages
+            .render("surrender.category_line", &[("category", &title)])?;
         self.messages.render(
             "surrender.result",
             &[

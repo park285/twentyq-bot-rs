@@ -270,7 +270,7 @@ async fn verify_probes(http: SocketAddr) -> reqwest::Client {
 }
 
 async fn start_and_repeat(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
-    let start = "/스자 시작 생물 척추동물";
+    let start = "/스자 시작 생물 동물";
     reject_unsigned(client, start).await;
     assert_eq!(client.post("start", start, None).await, StatusCode::OK);
     check_waiting(&rx.recv().await.unwrap());
@@ -297,7 +297,7 @@ fn check_waiting(reply: &Value) {
 fn check_start(reply: &Value) {
     assert_eq!(reply["clientRequestId"], "twentyq:v1:start:reply:0");
     assert_eq!(reply["threadId"], "100");
-    assert!(reply["data"].as_str().unwrap().contains("생물 · 척추동물"));
+    assert!(reply["data"].as_str().unwrap().contains("생물 → 동물"));
 }
 
 async fn check_hint_thread(
@@ -381,10 +381,7 @@ async fn check_question(
     let request = decide(listener, 200, &property("yes", 0.99).to_string()).await;
     assert_eq!(request["model"], decisions::MODEL);
     let text = receive_thread(rx, "100", "question", "reply").await;
-    assert_eq!(
-        text,
-        "[생물 · 척추동물] 힌트 1회 남음\n\n▶ Q1 숲에 사나요 → 예"
-    );
+    assert_eq!(text, "[생물 → 동물] 힌트 1회 남음\n\n▶ Q1 숲에 사나요 → 예");
 }
 
 async fn verify_diagnostics(client: &reqwest::Client, metrics: SocketAddr, http: SocketAddr) {

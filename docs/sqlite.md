@@ -95,7 +95,16 @@ db=/app/state/templates.db
 /app/twentyq-state templates status "$db"
 ```
 
-`init`은 바이너리에 포함된 `toon` 문구를 1번으로 게시하며 기존 파일을 덮어쓰지 않습니다. 명령에 쓰는 이름은 `toon.`을 제외한 키입니다. 도움말 카탈로그와 PNG의 일치 검사는 기존 자산을 사용합니다.
+`init`은 바이너리에 포함된 `toon` 문구(`twentyq/ko/v2`, 대·중분류 조합 `topic.category_path` 포함)를 1번으로 게시하며 기존 파일을 덮어쓰지 않습니다. 명령에 쓰는 이름은 `toon.`을 제외한 키입니다. 도움말 카탈로그와 PNG의 일치 검사는 기존 자산을 사용합니다.
+
+기존 `twentyq/ko/v1` 게시본을 `twentyq/ko/v2`로 전환할 때는 서비스를 멈춘 뒤 원본을 백업하고 `migrate`로 전역·방별 오버라이드를 승계한 새 `templates.db`를 생성합니다.
+
+```sh
+/app/twentyq-state templates migrate "$old_v1_db" "$new_v2_db" mig-v2 operator 'twentyq/ko/v2 전환'
+/app/twentyq-state templates status "$new_v2_db"
+```
+
+`migrate`는 기존 `v1` 파일에 새 순번을 게시하지 않으며, 새 경로에 기존 파일이나 SQLite 보조 파일이 있거나 경로·작업 인수가 잘못되면 `v1` 파일을 열기 전에 중단합니다. `OLD`를 열 때 소유자 잠금을 획득하므로 `OLD`는 서비스 UID가 쓸 수 있는 `0700` 디렉터리의 절대 경로에 있어야 합니다. 기존 `/app/state/templates.db`를 교체할 때는 전환 전 `v1` 파일과 보조 파일(`-wal`, `-shm`, `-journal`, `.lock`)을 모두 별도 `0700` 백업 디렉터리로 옮긴 뒤 새 경로에 생성하십시오. 작업이 중간에 끊겼다면 `templates status "$new_v2_db"`와 `templates operation "$new_v2_db" <ID>`로 완료 여부를 먼저 확인합니다.
 
 ```sh
 printf '%s' '한 문항씩 입력해 주세요. 예) {prefix} 동물인가요?' > /tmp/single.txt

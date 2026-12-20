@@ -598,10 +598,8 @@ impl Bot {
             self.store.begin_model(claim).await?;
             self.vertex.select(request, banned).await?
         };
-        let category = messages.render(
-            "start.category_prefix",
-            &[("category", &topic.category_title())],
-        )?;
+        let title = messages.topic_title(&topic)?;
+        let category = messages.render("start.category_prefix", &[("category", &title)])?;
         let mut message = if request == TopicRequest::Unknown {
             messages.fixed("start.invalid_category_warning")
         } else {

@@ -6,7 +6,7 @@ use twentyq::message_templates;
 
 use twentyq::store::{ReplayExport, Store};
 
-const USAGE: &str = "usage: twentyq-state fresh PATH | check PATH | export-games SNAPSHOT NEW_FILE | export-replays SNAPSHOT NEW_FILE | export-failures SNAPSHOT NEW_FILE | templates init|status DB | templates operation DB ID | templates set DB BASE ID ACTOR REASON KEY FILE [ROOM] | templates rollback DB BASE ID ACTOR REASON TARGET";
+const USAGE: &str = "usage: twentyq-state fresh PATH | check PATH | export-games SNAPSHOT NEW_FILE | export-replays SNAPSHOT NEW_FILE | export-failures SNAPSHOT NEW_FILE | templates init|status DB | templates migrate OLD NEW ID ACTOR REASON | templates operation DB ID | templates set DB BASE ID ACTOR REASON KEY FILE [ROOM] | templates rollback DB BASE ID ACTOR REASON TARGET";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ResultBox<()> {
@@ -50,6 +50,10 @@ type ResultBox<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 enum TemplateCommand<'a> {
     Init,
+    Migrate {
+        target: &'a str,
+        op: Operation,
+    },
     Status,
     Operation(&'a str),
     Set {
@@ -68,6 +72,15 @@ impl<'a> TemplateCommand<'a> {
     fn parse(action: &'a str, params: &[&'a str]) -> ResultBox<Self> {
         match (action, params) {
             ("init", []) => Ok(Self::Init),
+            ("migrate", [target, id, actor, reason]) => Ok(Self::Migrate {
+                target,
+                op: Operation {
+                    id: (*id).to_owned(),
+                    expected_generation: 0,
+                    actor: (*actor).to_owned(),
+                    reason: (*reason).to_owned(),
+                },
+            }),
             ("status", []) => Ok(Self::Status),
             ("operation", [id]) => Ok(Self::Operation(id)),
             ("set", [base, id, actor, reason, name, file, room @ ..]) if room.len() <= 1 => {
@@ -113,6 +126,11 @@ async fn templates(action: &str, path: &Path, params: &[&str]) -> ResultBox<()> 
         message_templates::install(path).await?;
         return Ok(());
     }
+    if let TemplateCommand::Migrate { target, op } = command {
+        let publication = message_templates::migrate(path, Path::new(target), op).await?;
+        println!("{}", serde_json::to_string(&publication)?);
+        return Ok(());
+    }
     message_templates::check_path(path)?;
     let store = SqliteStore::open(path, message_templates::contract()?).await?;
     let result = edit(&store, command).await;
@@ -125,7 +143,7 @@ async fn templates(action: &str, path: &Path, params: &[&str]) -> ResultBox<()> 
 
 async fn edit(store: &SqliteStore, command: TemplateCommand<'_>) -> ResultBox<String> {
     let publication = match command {
-        TemplateCommand::Init => unreachable!(),
+        TemplateCommand::Init | TemplateCommand::Migrate { .. } => unreachable!(),
         TemplateCommand::Status => {
             message_templates::check_scopes(store.snapshot().bundle())?;
             return Ok(serde_json::to_string(&store.status().await?)?);
