@@ -12,29 +12,11 @@ impl Category {
 
     pub(crate) const fn subcategories(self) -> &'static [&'static str] {
         match self {
-            Self::Organism => &["척추동물", "무척추동물", "식물·균류·미생물"],
-            Self::Food => &["식사·요리", "식재료", "간식·음료"],
-            Self::Object => &[
-                "생활용품",
-                "의류·잡화",
-                "도구·장비",
-                "기기·교통·설비",
-                "문화·여가",
-            ],
-            Self::Place => &[
-                "생활공간·시설",
-                "교통·산업시설",
-                "자연환경",
-                "나라·도시·지역",
-                "건축물·명소",
-            ],
-            Self::Concept => &[
-                "마음·관계",
-                "생활·활동",
-                "사회·문화",
-                "자연·과학",
-                "수학·추상",
-            ],
+            Self::Organism => &["동물", "식물·균류·미생물"],
+            Self::Food => &["요리·간식·음료", "식재료"],
+            Self::Object => &["생활·의류·잡화", "도구·문화·여가", "기기·교통·설비"],
+            Self::Place => &["공간·시설·건축", "자연·지역"],
+            Self::Concept => &["마음·생활", "사회·문화", "자연·과학·추상"],
             Self::Movie => &["한국 영화", "해외 영화"],
             Self::IdiomProverb => &["사자성어", "속담"],
         }
@@ -50,18 +32,10 @@ impl Topic {
             .copied()
             .find(|&s| s == label)
     }
-
-    pub(crate) fn category_title(&self) -> String {
-        let parent = self.category.topic_label();
-        match self.subcategory() {
-            Some(label) => format!("{parent} · {label}"),
-            None => parent.to_owned(),
-        }
-    }
 }
 
 fn key(text: &str) -> String {
-    literal_key(text).replace(['·', '/'], "")
+    literal_key(text).replace(['·', '/', '→', '>'], "")
 }
 
 fn group_name(input: &str) -> Option<(Category, &'static str)> {

@@ -1804,6 +1804,15 @@
           "대기표"
         ]
       }
+    },
+    {
+      "name": "바코드",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "answer_scope": "상품 정보를 기계로 읽을 수 있도록 굵기가 다른 평행선을 배열한 표시입니다."
+      }
     }
   ],
   "organism": [
@@ -2527,6 +2536,91 @@
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
         "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아는 것이 힘이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나무에 올라가서 물고기를 구한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "눈에는 눈 이에는 이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바람 앞의 등불",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "바람이 불면 곧 꺼질 듯한 등불에 빗대어 위태로운 형편을 표현한 우리말 구절입니다."
+      }
+    },
+    {
+      "name": "하늘은 스스로 돕는 자를 돕는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사람 위에 사람 없고 사람 밑에 사람 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "사람 위에 사람 없고 사람 아래 사람 없다"
+        ]
+      }
+    },
+    {
+      "name": "사시사철",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약방감초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "맹모삼천",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오비삼척",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "내 코가 석 자라는 말로, 자기 사정이 급해 남을 돌볼 겨를이 없다는 뜻입니다."
       }
     }
   ]

@@ -1658,7 +1658,7 @@ async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps(
         let (_temp, store) = setup().await;
         store.clock.millis.store(NOW, Ordering::Relaxed);
         let (game, listener) = bot(&store, &[]).await;
-        local(&store, &game, ("start", "/스자 시작 장소 자연환경"), "a").await;
+        local(&store, &game, ("start", "/스자 시작 장소 자연·지역"), "a").await;
         seed_observatory_history(&store, if later { 16 } else { 17 }).await;
         let first = if later {
             "건물에 쓰이는 장소임?, "
@@ -1680,7 +1680,7 @@ async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps(
         let text = reply(&store, "cond", phase).await;
         assert!(text.chars().count() <= 500);
         assert!(text.starts_with(
-            "[장소 · 자연환경] 힌트 1회 남음\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"
+            "[장소 → 자연·지역] 힌트 1회 남음\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"
         ));
         assert!(text.contains("Q1 지구에 있는 장소임? → 예"));
         assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
@@ -2030,8 +2030,8 @@ async fn ordinary_start_and_resume_show_the_same_broad_clue() {
         .unwrap()
         .unwrap();
     assert_ne!(round.topic.category, crate::category::Category::Movie);
-    let label = round.topic.category_title();
-    assert!(label.contains(" · "));
+    let label = game.messages("room").topic_title(&round.topic).unwrap();
+    assert!(label.contains(" → "));
     assert!(reply(&store, "start", "reply").await.contains(&label));
     let (restarted, _) = bot(&store, &[]).await;
     for (id, text) in [("resume", "/스자 시작 영화"), ("status", "/스자 현황")] {
@@ -2044,7 +2044,7 @@ async fn ordinary_start_and_resume_show_the_same_broad_clue() {
 async fn a_mismatched_clue_warns_before_starting_a_regular_game() {
     let (_temp, store) = setup().await;
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 음식 척추동물"), "a").await;
+    local(&store, &game, ("start", "/스자 시작 음식 동물"), "a").await;
     let round = store
         .round(SCOPE.into(), "a".into())
         .await
@@ -2053,7 +2053,7 @@ async fn a_mismatched_clue_warns_before_starting_a_regular_game() {
     assert_ne!(round.topic.category, crate::category::Category::Movie);
     let message = reply(&store, "start", "reply").await;
     assert!(message.contains("선택이 불가능한 주제"));
-    assert!(message.contains(&round.topic.category_title()));
+    assert!(message.contains(&game.messages("room").topic_title(&round.topic).unwrap()));
 }
 
 #[tokio::test]
@@ -2074,7 +2074,72 @@ async fn a_subcategory_alone_restricts_the_draw_within_its_parent() {
     assert!(
         reply(&store, "start", "reply")
             .await
-            .contains("표현 · 속담")
+            .contains("표현 → 속담")
+    );
+}
+
+async fn room_category_path_snapshot(
+    path: &std::path::Path,
+    body: &str,
+) -> Arc<templates_sqlite::Snapshot> {
+    use ::templates::{Entry, Key, Scope};
+    use templates_sqlite::{Operation, SqliteStore};
+
+    crate::message_templates::install(path).await.unwrap();
+    let store = SqliteStore::open(path, crate::message_templates::contract().unwrap())
+        .await
+        .unwrap();
+    let mut bundle = store.snapshot().bundle().clone();
+    bundle.id = "custom-arrow".into();
+    bundle.entries.push(Entry {
+        key: Key::new("topic.category_path", "ko", "plain"),
+        scope: Scope::Room("room".into()),
+        body: body.to_owned(),
+    });
+    store
+        .publish(
+            Operation {
+                id: "custom-arrow".into(),
+                expected_generation: 1,
+                actor: "tester".into(),
+                reason: "room category separator".into(),
+            },
+            bundle,
+        )
+        .await
+        .unwrap();
+    store.close().await.unwrap();
+    crate::message_templates::load(path).await.unwrap()
+}
+
+#[tokio::test]
+async fn room_category_path_template_override_applies_to_start_status_and_surrender() {
+    let (dir, store) = setup().await;
+    let snapshot = room_category_path_snapshot(
+        &dir.path().join("state/templates.db"),
+        "{parent} > {subcategory}",
+    )
+    .await;
+    let (game, _) = bot(&store, &[]).await;
+    let game = game.with_templates(snapshot);
+
+    local(&store, &game, ("start", "/스자 시작 표현 속담"), "a").await;
+    assert!(
+        reply(&store, "start", "reply")
+            .await
+            .contains("[주제:표현 > 속담]")
+    );
+    local(&store, &game, ("status", "/스자 현황"), "a").await;
+    assert!(
+        reply(&store, "status", "reply")
+            .await
+            .contains("[표현 > 속담]")
+    );
+    local(&store, &game, ("giveup", "/스자 포기"), "a").await;
+    assert!(
+        reply(&store, "giveup", "reply")
+            .await
+            .contains("[주제:표현 > 속담]")
     );
 }
 

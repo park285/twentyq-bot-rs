@@ -31,11 +31,11 @@ fn all_categories_have_eligible_local_choices_and_respect_exhaustion() {
     for (category, minimum) in [
         (Category::Organism, 751),
         (Category::Food, 884),
-        (Category::Object, 1384),
+        (Category::Object, 1383),
         (Category::Place, 1201),
-        (Category::Concept, 1294),
+        (Category::Concept, 1295),
         (Category::Movie, 637),
-        (Category::IdiomProverb, 617),
+        (Category::IdiomProverb, 607),
     ] {
         let request = TopicRequest::Specific(category);
         let first = catalog.select(request, &[]).unwrap();
@@ -55,7 +55,7 @@ fn all_categories_have_eligible_local_choices_and_respect_exhaustion() {
 fn groups_are_broad_distinct_and_selectable_with_or_without_the_parent() {
     let catalog = Catalog::load().unwrap();
     for category in Category::ALL {
-        assert!((2..=5).contains(&category.subcategories().len()));
+        assert!((2..=3).contains(&category.subcategories().len()));
         for &label in category.subcategories() {
             let request = TopicRequest::Specific(category);
             assert_eq!(selection(&[label]), (request, Some(label)));
@@ -77,7 +77,7 @@ fn check_group(catalog: &Catalog, category: Category, label: &str) {
         .map(|t| t.name.clone())
         .collect();
     assert!(
-        names.len() >= 150,
+        names.len() >= 240,
         "{category:?} / {label}: {}",
         names.len()
     );
@@ -126,9 +126,22 @@ fn group_names_accept_spaces_and_separators() {
         );
     }
     assert_eq!(
-        selection(&["사물", "문화", "여가"]),
-        (TopicRequest::Specific(Category::Object), Some("문화·여가"))
+        selection(&["사물", "도구", "문화", "여가"]),
+        (
+            TopicRequest::Specific(Category::Object),
+            Some("도구·문화·여가")
+        )
     );
+    for words in [
+        &["장소", "→", "자연·지역"][..],
+        &["장소→자연·지역"][..],
+        &["장소", ">", "자연·지역"][..],
+    ] {
+        assert_eq!(
+            selection(words),
+            (TopicRequest::Specific(Category::Place), Some("자연·지역"))
+        );
+    }
     assert_eq!(
         selection(&["표현", "속담"]),
         (TopicRequest::Specific(Category::IdiomProverb), Some("속담"))
@@ -139,7 +152,7 @@ fn group_names_accept_spaces_and_separators() {
 fn printed_clues_round_trip_and_mismatched_groups_warn() {
     for category in Category::ALL {
         for &label in category.subcategories() {
-            let title = format!("{} · {label}", category.topic_label());
+            let title = format!("{} → {label}", category.topic_label());
             let compact = title.replace(' ', "");
             for input in [&title, &compact] {
                 let words: Vec<_> = input.split_whitespace().collect();
@@ -152,10 +165,10 @@ fn printed_clues_round_trip_and_mismatched_groups_warn() {
         }
     }
     for input in [
-        "음식 척추동물",
+        "음식 동물",
         "개념 한국 영화",
         "MOVIE 식재료",
-        "사물·생활공간·시설",
+        "사물→공간·시설·건축",
     ] {
         let words: Vec<_> = input.split_whitespace().collect();
         assert_eq!(selection(&words), (TopicRequest::Unknown, None), "{input}");
@@ -182,11 +195,8 @@ fn requesting_both_kinds_of_expression_leaves_both_available() {
 
 #[test]
 fn the_order_of_a_parent_and_a_group_does_not_change_the_request() {
-    for (parent, group) in [
-        ("영화", "속담"),
-        ("음식", "척추동물"),
-        ("MOVIE", "자연환경"),
-    ] {
+    for (parent, group) in [("영화", "속담"), ("음식", "동물"), ("MOVIE", "자연·지역")]
+    {
         for input in [[parent, group], [group, parent]] {
             assert_eq!(
                 selection(&input),
@@ -228,26 +238,37 @@ fn movies_require_an_explicit_choice_even_when_other_categories_run_out() {
 #[test]
 fn the_topic_header_shows_a_broad_clue_but_not_the_answer() {
     let catalog = Catalog::load().unwrap();
+    let messages = crate::message_templates::sample();
     for (name, title) in [
-        ("수달", "생물 · 척추동물"),
-        ("사과", "음식 · 식재료"),
-        ("간장", "음식 · 식재료"),
-        ("카놀라유", "음식 · 식재료"),
-        ("어묵", "음식 · 식재료"),
-        ("사이다", "음식 · 간식·음료"),
-        ("아메바", "생물 · 식물·균류·미생물"),
-        ("바이올린", "사물 · 문화·여가"),
-        ("파리채", "사물 · 생활용품"),
-        ("서울", "장소 · 나라·도시·지역"),
-        ("해변", "장소 · 자연환경"),
-        ("나이아가라폭포", "장소 · 자연환경"),
-        ("침식", "개념 · 자연·과학"),
-        ("워낭소리", "영화 · 한국 영화"),
-        ("오비이락", "표현 · 사자성어"),
-        ("까마귀 날자 배 떨어진다", "표현 · 속담"),
+        ("수달", "생물 → 동물"),
+        ("사과", "음식 → 식재료"),
+        ("간장", "음식 → 식재료"),
+        ("카놀라유", "음식 → 식재료"),
+        ("어묵", "음식 → 식재료"),
+        ("캐비아", "음식 → 식재료"),
+        ("약밥", "음식 → 요리·간식·음료"),
+        ("사이다", "음식 → 요리·간식·음료"),
+        ("아메바", "생물 → 식물·균류·미생물"),
+        ("바이올린", "사물 → 도구·문화·여가"),
+        ("파리채", "사물 → 생활·의류·잡화"),
+        ("고무장갑", "사물 → 생활·의류·잡화"),
+        ("재봉틀", "사물 → 기기·교통·설비"),
+        ("바코드", "개념 → 사회·문화"),
+        ("주말", "개념 → 사회·문화"),
+        ("오늘", "개념 → 자연·과학·추상"),
+        ("제주공항", "장소 → 공간·시설·건축"),
+        ("서울", "장소 → 자연·지역"),
+        ("해변", "장소 → 자연·지역"),
+        ("해운대해수욕장", "장소 → 자연·지역"),
+        ("전주한옥마을", "장소 → 자연·지역"),
+        ("나이아가라폭포", "장소 → 자연·지역"),
+        ("침식", "개념 → 자연·과학·추상"),
+        ("워낭소리", "영화 → 한국 영화"),
+        ("오비이락", "표현 → 사자성어"),
+        ("까마귀 날자 배 떨어진다", "표현 → 속담"),
     ] {
         let topic = catalog.topics.iter().find(|t| t.name == name).unwrap();
-        assert_eq!(topic.category_title(), title);
+        assert_eq!(messages.topic_title(topic).unwrap(), title);
     }
     for topic in &catalog.topics {
         let label = literal_key(topic.subcategory().unwrap());
@@ -263,20 +284,40 @@ fn the_topic_header_shows_a_broad_clue_but_not_the_answer() {
 }
 
 #[test]
+fn every_place_subcategory_mixes_generic_and_specific_places() {
+    let catalog = Catalog::load().unwrap();
+    for &label in Category::Place.subcategories() {
+        let places = catalog
+            .topics
+            .iter()
+            .filter(|t| t.category == Category::Place && t.subcategory() == Some(label));
+        let (mut generic, mut specific) = (false, false);
+        for topic in places {
+            match topic.declared_place_kind().unwrap() {
+                PlaceKind::Generic => generic = true,
+                PlaceKind::Specific => specific = true,
+            }
+        }
+        assert!(generic && specific, "place group leaks place_kind: {label}");
+    }
+}
+
+#[test]
 fn legacy_or_unrecognized_detail_never_becomes_a_public_clue() {
+    let messages = crate::message_templates::sample();
     let mut topic = Topic {
         category: Category::Food,
         name: "사과".into(),
         details: serde_json::Map::new(),
     };
-    assert_eq!(topic.category_title(), "음식");
-    for value in ["사과", "척추동물", "무관한 문구\n정답"] {
+    assert_eq!(messages.topic_title(&topic).unwrap(), "음식");
+    for value in ["사과", "동물", "식사·요리", "무관한 문구\n정답"] {
         topic.details.insert("subcategory".into(), value.into());
-        assert_eq!(topic.category_title(), "음식");
+        assert_eq!(messages.topic_title(&topic).unwrap(), "음식");
         assert!(topic.model_details(false).is_empty());
     }
     topic.details.insert("subcategory".into(), "식재료".into());
-    assert_eq!(topic.category_title(), "음식 · 식재료");
+    assert_eq!(messages.topic_title(&topic).unwrap(), "음식 → 식재료");
 }
 
 #[test]
@@ -562,6 +603,8 @@ fn rejects_ambiguous_and_overly_broad_topics() {
         (Category::Food, "스 시"),
         (Category::Organism, "깻잎"),
         (Category::Object, "ＴＶ"),
+        (Category::Object, "바코드"),
+        (Category::IdiomProverb, "사시사철"),
         (Category::Movie, "해리 포터"),
     ] {
         assert!(!eligible(&Topic {

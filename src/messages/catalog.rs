@@ -1,9 +1,10 @@
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
-use templates_sqlite::{Operation, Snapshot, SqliteStore};
 
 use serde::{Deserialize, Serialize, Serializer};
+use sqlitedb::DbPath;
 use templates::{Bundle, Catalog, Contract, Entry, Key, Scope, Spec};
+use templates_sqlite::{Operation, Snapshot, SqliteStore};
 use yaml_serde::Value;
 
 use super::specs::MESSAGES;
@@ -12,7 +13,9 @@ use super::specs::MESSAGES;
 mod tests;
 
 const YAML: &str = include_str!("../../assets/game-messages.yml");
-const CONTRACT: &str = "twentyq/ko/v1";
+const CONTRACT: &str = "twentyq/ko/v2";
+const V1_CONTRACT: &str = "twentyq/ko/v1";
+const V2_ONLY: &[&str] = &["topic.category_path"];
 const MAX_OUTPUT_BYTES: usize = 4 << 20;
 
 static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
@@ -27,7 +30,7 @@ struct Document {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("template database has an existing SQLite companion file")]
+    #[error("template database has an existing file or SQLite companion file")]
     Occupied,
     #[error("inspect template database path")]
     Path(#[from] std::io::Error),
@@ -73,13 +76,27 @@ fn flatten(
     Ok(())
 }
 
-pub fn contract() -> Result<Contract, templates::Error> {
-    let specs = MESSAGES.iter().map(|(name, variables)| {
+fn build_contract<'a>(
+    id: &str,
+    items: impl Iterator<Item = &'a (&'static str, &'static [&'static str])>,
+) -> Result<Contract, templates::Error> {
+    let specs = items.map(|(name, variables)| {
         let mut spec = Spec::simple(key(name), variables);
         spec.max_output_bytes = MAX_OUTPUT_BYTES;
         spec
     });
-    Contract::new(CONTRACT, specs)
+    Contract::new(id, specs)
+}
+
+pub fn contract() -> Result<Contract, templates::Error> {
+    build_contract(CONTRACT, MESSAGES.iter())
+}
+
+pub fn v1_contract() -> Result<Contract, templates::Error> {
+    build_contract(
+        V1_CONTRACT,
+        MESSAGES.iter().filter(|(name, _)| !V2_ONLY.contains(name)),
+    )
 }
 
 pub fn defaults(yaml: &str) -> Result<Bundle, Error> {
@@ -151,9 +168,9 @@ pub fn check_scopes(bundle: &Bundle) -> Result<(), Error> {
     Ok(())
 }
 
-pub async fn install(path: &Path) -> Result<(), Error> {
+fn check_new_path(path: &Path) -> Result<(), Error> {
     check_path(path)?;
-    for suffix in COMPANIONS {
+    for suffix in std::iter::once("").chain(COMPANIONS) {
         let mut file = path.as_os_str().to_owned();
         file.push(suffix);
         match std::fs::symlink_metadata(file) {
@@ -162,6 +179,22 @@ pub async fn install(path: &Path) -> Result<(), Error> {
             Err(error) => return Err(error.into()),
         }
     }
+    Ok(())
+}
+
+fn check_create_operation(op: &Operation) -> Result<(), Error> {
+    if op.expected_generation != 0
+        || [&op.id, &op.actor, &op.reason]
+            .into_iter()
+            .any(|value| value.trim().is_empty() || value.contains('\0'))
+    {
+        return Err(templates_sqlite::Error::InvalidOperation.into());
+    }
+    Ok(())
+}
+
+pub async fn install(path: &Path) -> Result<(), Error> {
+    check_new_path(path)?;
     let store = SqliteStore::create(
         path,
         contract()?,
@@ -176,6 +209,37 @@ pub async fn install(path: &Path) -> Result<(), Error> {
     .await?;
     store.close().await?;
     Ok(())
+}
+
+pub async fn migrate(
+    source: &Path,
+    target: &Path,
+    op: Operation,
+) -> Result<templates_sqlite::Publication, Error> {
+    check_path(source)?;
+    check_new_path(target)?;
+    let _ = DbPath::try_from(source).map_err(templates_sqlite::Error::from)?;
+    let _ = DbPath::try_from(target).map_err(templates_sqlite::Error::from)?;
+    check_create_operation(&op)?;
+    let old_store = SqliteStore::open(source, v1_contract()?).await?;
+    let old = old_store.snapshot().bundle().clone();
+    old_store.close().await?;
+    check_scopes(&old)?;
+    let mut bundle = defaults(YAML)?;
+    bundle.id = format!("migrate/{}", op.id);
+    bundle.entries.extend(
+        old.entries
+            .into_iter()
+            .filter(|entry| !matches!(entry.scope, Scope::Base)),
+    );
+    check_scopes(&bundle)?;
+    let op_id = op.id.clone();
+    let created = SqliteStore::create(target, contract()?, bundle, op).await?;
+    let receipt = created.operation(&op_id).await;
+    let closed = created.close().await;
+    let receipt = receipt?;
+    closed?;
+    receipt.ok_or_else(|| Error::Entry(op_id))
 }
 
 pub async fn load(path: &Path) -> Result<Arc<Snapshot>, Error> {
@@ -223,6 +287,17 @@ impl<'a> Messages<'a> {
         self.0
             .render_key(name, &())
             .expect("validated message without variables")
+    }
+
+    pub(crate) fn topic_title(&self, topic: &crate::game::Topic) -> Rendered {
+        let parent = topic.category.topic_label();
+        match topic.subcategory() {
+            Some(subcategory) => self.render(
+                "topic.category_path",
+                &[("parent", parent), ("subcategory", subcategory)],
+            ),
+            None => Ok(parent.to_owned()),
+        }
     }
 }
 

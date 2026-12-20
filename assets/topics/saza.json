@@ -1061,15 +1061,6 @@
       }
     },
     {
-      "name": "아는 것이 힘이다",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "속담"
-      }
-    },
-    {
       "name": "아닌 밤중에 홍두깨",
       "details": {
         "source": "twentyq_curated",
@@ -1381,15 +1372,6 @@
       }
     },
     {
-      "name": "나무에 올라가서 물고기를 구한다",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "속담"
-      }
-    },
-    {
       "name": "남의 떡이 더 커 보인다",
       "details": {
         "source": "twentyq_curated",
@@ -1409,15 +1391,6 @@
     },
     {
       "name": "노는 입에 염불한다",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "속담"
-      }
-    },
-    {
-      "name": "눈에는 눈 이에는 이",
       "details": {
         "source": "twentyq_curated",
         "category": "속담·사자성어",
@@ -1568,16 +1541,6 @@
         "source": "twentyq_curated",
         "category": "속담·사자성어",
         "quality": "generic_common_topic",
-        "subcategory": "속담"
-      }
-    },
-    {
-      "name": "바람 앞의 등불",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "answer_scope": "바람이 불면 곧 꺼질 듯한 등불에 빗대어 위태로운 형편을 표현한 우리말 구절입니다.",
         "subcategory": "속담"
       }
     },
@@ -1810,15 +1773,6 @@
     },
     {
       "name": "콩으로 메주를 쑨다 해도 곧이듣지 않는다",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "속담"
-      }
-    },
-    {
-      "name": "하늘은 스스로 돕는 자를 돕는다",
       "details": {
         "source": "twentyq_curated",
         "category": "속담·사자성어",
@@ -2341,18 +2295,6 @@
         "quality": "generic_common_topic",
         "aliases": [
           "비 온 뒤에 땅이 굳는다"
-        ],
-        "subcategory": "속담"
-      }
-    },
-    {
-      "name": "사람 위에 사람 없고 사람 밑에 사람 없다",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "aliases": [
-          "사람 위에 사람 없고 사람 아래 사람 없다"
         ],
         "subcategory": "속담"
       }
@@ -3790,15 +3732,6 @@
       }
     },
     {
-      "name": "사시사철",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "사자성어"
-      }
-    },
-    {
       "name": "삼삼오오",
       "details": {
         "source": "twentyq_curated",
@@ -4705,15 +4638,6 @@
       }
     },
     {
-      "name": "약방감초",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "subcategory": "사자성어"
-      }
-    },
-    {
       "name": "양자택일",
       "details": {
         "source": "twentyq_curated",
@@ -5131,15 +5055,6 @@
         "category": "속담·사자성어",
         "quality": "generic_common_topic",
         "answer_scope": "병아리와 어미 닭이 안팎에서 껍데기를 쪼듯 가르침과 배움의 때가 맞는다는 뜻입니다.",
-        "subcategory": "사자성어"
-      }
-    },
-    {
-      "name": "맹모삼천",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
         "subcategory": "사자성어"
       }
     },
@@ -5581,16 +5496,6 @@
         "source": "twentyq_curated",
         "category": "속담·사자성어",
         "quality": "generic_common_topic",
-        "subcategory": "사자성어"
-      }
-    },
-    {
-      "name": "오비삼척",
-      "details": {
-        "source": "twentyq_curated",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic",
-        "answer_scope": "내 코가 석 자라는 말로, 자기 사정이 급해 남을 돌볼 겨를이 없다는 뜻입니다.",
         "subcategory": "사자성어"
       }
     },
