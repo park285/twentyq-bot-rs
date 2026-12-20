@@ -138,11 +138,12 @@ fn attach_aliases(db: &Connection, topic: &mut Topic) -> Result<(), Error> {
         .filter_map(serde_json::Value::as_str)
         .map(crate::game::literal_key)
         .collect::<HashSet<_>>();
-    let mut rows = query.query([target_key])?;
+    let mut rows = query.query([&target_key])?;
     while let Some(row) = rows.next()? {
         let alias = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
         let key = row.get_ref(1)?.as_str().map_err(|_| Error::InvalidData)?;
-        if seen.insert(key.to_owned())
+        if crate::topics::Catalog::accepts_alias(topic.category, &target_key, key)
+            && seen.insert(key.to_owned())
             && let Some(list) = topic
                 .details
                 .entry("aliases")

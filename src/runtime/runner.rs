@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, sleep_until};
 
 use super::{Error, Service};
 use crate::bot::{self, Progress};
@@ -170,32 +170,38 @@ impl Service {
         }
     }
 
-    fn cleanup_complete(
+    pub(super) fn next_cleanup(
         &self,
         result: Result<store::Cleanup, store::Error>,
-    ) -> Result<bool, Error> {
-        match result {
-            Ok(report) => Ok(report.backlogged == 0),
-            Err(ref error) if self.store.record_contention(error) => Ok(false),
-            Err(error) => Err(error.into()),
-        }
+        interval: Duration,
+    ) -> Result<Instant, Error> {
+        let retry = self.workers.active.min(self.workers.cleanup);
+        let delay = match result {
+            Ok(report) if report.backlogged == 0 => interval,
+            Ok(_) => retry,
+            Err(ref error) if self.store.record_contention(error) => retry,
+            Err(error) => return Err(error.into()),
+        };
+        Ok(Instant::now() + delay)
     }
 
     pub(super) async fn cleanup_worker(self: Arc<Self>) -> Result<(), Error> {
-        let mut stats = Instant::now();
+        let mut runtime = Instant::now();
+        let mut stats = runtime;
         while !self.stop.is_cancelled() {
-            let caught_up = self.cleanup_complete(self.store.cleanup().await)?;
-            if Instant::now() >= stats
-                && self.cleanup_complete(self.store.retain_statistics().await)?
-            {
-                stats = Instant::now() + Duration::from_hours(24);
+            if Instant::now() >= runtime {
+                runtime = self.next_cleanup(self.store.cleanup().await, self.workers.cleanup)?;
             }
-            let delay = if caught_up && Instant::now() < stats {
-                self.workers.cleanup
-            } else {
-                self.workers.active.min(self.workers.cleanup)
-            };
-            let _ = self.stop.run_until_cancelled(sleep(delay)).await;
+            if !self.stop.is_cancelled() && Instant::now() >= stats {
+                stats = self.next_cleanup(
+                    self.store.retain_statistics().await,
+                    Duration::from_hours(24),
+                )?;
+            }
+            let _ = self
+                .stop
+                .run_until_cancelled(sleep_until(runtime.min(stats)))
+                .await;
         }
         Ok(())
     }

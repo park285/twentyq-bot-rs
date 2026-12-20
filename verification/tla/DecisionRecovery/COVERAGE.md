@@ -65,6 +65,16 @@
 
 `src/store/tests/commit.rs`에서 영수증을 다시 읽어도 문답이 중복되거나 삭제 후 복원되지 않는지, 발송함 저장 실패 시 문답까지 취소되는지 확인합니다. `src/runtime/tests/replay/capture.rs`는 모의 심사와 저장·내보내기·재생을 대조합니다. 문답의 의미 정확도, 파일 출력, 보관 기한과 식별자 제외 여부는 TLA+ 검증 범위 밖입니다.
 
+## 주제 선택과 분류 단서
+
+`src/bot.rs`의 게임 시작은 최근 기록을 읽은 뒤 로컬 문제를 고릅니다. 세부 분류를 지정했는데 후보가 없으면 외부 호출 전에 끝냅니다. 일반 게임의 후보 생성은 기존처럼 `begin_model` 이후에만 실행합니다. `src/model.rs`는 화면에 표시한 세부 분류를 판정과 힌트 입력에도 포함합니다. 호출 표식과 임대 확인, 호출 횟수, 정산 순서는 유지합니다.
+
+분류별 후보 수와 추첨, 표시 문구는 상태 모델의 범위 밖입니다. `src/topics/tests.rs`에서 후보 소진과 단서 범위를, `src/store/tests/flow.rs`에서 새 게임과 재개의 단서 일치를 확인합니다.
+
+`src/store/snapshot.rs`는 게임을 읽을 때 동음이의어와 다른 정답에 연결된 DB 동의어를 걸러 냅니다. 정답과 별칭의 대응은 상태 모델의 범위 밖입니다. `src/store/tests/synonyms.rs`는 기존 DB를 다시 연 뒤에도 충돌하는 이름만 걸러 내고 삭제할 수 있는지 확인합니다. 이 조회는 호출 표식을 쓰거나 정산을 시작하지 않으며 `Invoke`, `ReviewInvoke`, `Settle`의 조건과 순서를 유지합니다.
+
+기준 커밋 `1a808fb`에 주제 변경만 적용한 작업본에서도 정상 설정 4개와 반례 45개를 검증했습니다. 검증한 `src/store/snapshot.rs`의 SHA-256은 [검증 목록](seal.sha256)에 기록된 `5720e1fee3d91065bea4902f4ad0a4ff9e5a1740972c25f86a368b8ff87037e6`입니다.
+
 ## 장소 질문과 실패 기록
 
 기준 커밋 `f3d705c77b29bb5f6fd984d54543c123db1506e1` 위의 변경에서 장소 질문은 분류와 장소 범위, 이전 문답을 1차와 2차에 전달합니다. 지명에 대한 사실과 과거 답변을 구분하는 지침은 두 모델이 공유합니다. `src/decisions/tests.rs`는 같은 질문에 답변 이력만 달라지는 두 요청이 구별되는지 확인합니다. 장소 의미 해석과 정답률은 Rust 테스트와 별도 채점의 대상입니다.
@@ -82,3 +92,9 @@
 `src/bot/answer.rs`는 일반 문항과 복구된 문항을 하나씩 판정합니다. 저장된 문항이 있으면 `src/turn/legacy.rs`에서 남은 문항의 진행 여부를 정하고 건너뛴 문항은 현황에 표시합니다. 이 순서 변경은 `Invoke`와 `ReviewInvoke`의 호출 조건, 호출 표식과 `Settle`의 쓰기 경계에 영향을 주지 않습니다. 표시 문구와 분할은 Rust 시험에서 검사합니다.
 
 이관 뒤 새로 들어온 `if` 명령은 `Reserve`에 도달하기 전에 안내로 끝납니다. `retired_if_only_replies_with_guidance`에서 모델 호출이 없는지 확인합니다. `commas_in_questions_and_guesses_survive_judgment_and_storage`에서 쉼표가 들어간 질문·정답의 판정 입력과 저장 결과를 확인합니다. `0011_retire_if.sql`은 기존 행의 호출 표식과 시도 횟수를 유지합니다.
+
+게임 문구는 기동 때 별도 SQLite 게시본을 읽고 요청의 방을 한 번 선택합니다. 판정이 끝나도 답장 본문을 렌더링할 수 없으면 게임 변경과 답장을 저장하지 않고 기존 `quarantine_conflict`로 격리합니다. 최종 답장 충돌과 같은 `ReplyConflict` 전이에 해당합니다. `src/store/tests/flow/templates.rs`에서 출력 한도를 넘긴 판정이 재호출이나 보상 없이 검토로 끝나는지 확인합니다.
+
+이전 대기 안내 복구와 수신 작업은 `src/store/message.rs`의 명령 해석을 공유합니다. 안내를 검증할 때는 모델 호출을 예약하지 않습니다. 게임을 불러올 때 `src/store/snapshot.rs`가 판정에 사용할 동의어를 거르는 기준도 `Reserve`와 `Invoke`의 순서를 바꾸지 않습니다. 명칭 선택은 모델 밖이며 `src/store/tests/synonyms.rs`의 `newly_reserved_names_stay_out_of_legacy_aliases_after_reopening`에서 재기동 전후를 확인합니다.
+
+통계 보존이 밀려도 런타임 정리 주기는 독립적으로 유지됩니다. 두 작업은 `Reserve`, `Invoke`와 정산 경로에 참여하지 않습니다. 재시도 간격은 `src/runtime/tests.rs`에서 확인합니다.

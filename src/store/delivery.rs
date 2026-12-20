@@ -14,6 +14,7 @@ use outcome::ResultKind;
 use payload::{Prepared, Request};
 
 use workercontract::AttemptOutcome;
+mod legacy;
 mod outcome;
 mod payload;
 #[cfg(test)]
@@ -73,7 +74,16 @@ pub enum Delivery {
     ManualReview,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum NoticeSchema {
+    Conditional,
+    SingleQuestion,
+    Published,
+}
+
 struct Attempt {
+    admission: Option<outbox::Waiting>,
+    legacy: Option<Box<legacy::Notice>>,
     id: i64,
     message_id: String,
     phase: String,
@@ -95,7 +105,12 @@ struct Attempt {
 }
 
 impl Attempt {
-    fn load(row: &Row<'_>, began: i64, until: i64) -> sqlitedb::rusqlite::Result<Self> {
+    fn load(
+        row: &Row<'_>,
+        lease: std::ops::Range<i64>,
+        tx: &Transaction<'_>,
+        schema: NoticeSchema,
+    ) -> sqlitedb::rusqlite::Result<Self> {
         let history = outbox::History::read(row)?;
         let message_id: String = row.get(1)?;
         let phase: String = row.get(2)?;
@@ -103,15 +118,28 @@ impl Attempt {
         let cursor = row.get(12)?;
         let base = outbox::request_id(&message_id, &phase, ordinal, cursor);
         let generation = history.generation(&base);
-        Ok(Self {
-            id: row.get(0)?,
+        let id = row.get(0)?;
+        let payload: String = row.get(6)?;
+        let waiting = matches!(
+            phase.as_str(),
+            "waiting" | "queued_waiting" | "chain_waiting"
+        );
+        let admission = if schema == NoticeSchema::Published && waiting {
+            outbox::Waiting::load(tx, id)?
+        } else {
+            None
+        };
+        let mut attempt = Self {
+            id,
+            admission,
+            legacy: None,
             message_id,
             phase,
             ordinal,
             room: row.get(4)?,
             uncertain: history.uncertain(),
             request_id: history.request_id,
-            payload: row.get(6)?,
+            payload,
             hash: history.hash,
             generation,
             number: history.attempts.checked_add(1).ok_or(
@@ -122,9 +150,13 @@ impl Attempt {
             cursor,
             superseded: row.get(13)?,
             token: Uuid::new_v4().to_string(),
-            began,
-            until,
-        })
+            began: lease.start,
+            until: lease.end,
+        };
+        if waiting && attempt.admission.is_none() && generation.is_some_and(|n| n > 0) {
+            attempt.legacy = legacy::Notice::load(tx, &attempt, schema)?;
+        }
+        Ok(attempt)
     }
 }
 
@@ -153,7 +185,10 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
     let Some((id, attempt)) = tx
         .prepare_cached(DUE)?
         .query_row([now], |row| {
-            Ok((row.get::<_, i64>(0)?, Attempt::load(row, now, until)))
+            Ok((
+                row.get::<_, i64>(0)?,
+                Attempt::load(row, now..until, tx, NoticeSchema::Published),
+            ))
         })
         .optional()?
     else {
@@ -191,15 +226,20 @@ fn begin(tx: &Transaction<'_>, attempt: Attempt) -> Result<Selected, Error> {
     Ok(Selected::Ready(Box::new(attempt)))
 }
 
-pub(super) fn validate_pending(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+pub(super) fn validate_pending(
+    tx: &Transaction<'_>,
+    now: i64,
+    prefix: &str,
+    schema: NoticeSchema,
+) -> Result<(), Error> {
     let mut query = tx.prepare(include_str!("queries/check_replies.sql"))?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
-        let attempt = Attempt::load(row, now, now).map_err(Error::stored)?;
+        let attempt = Attempt::load(row, now..now, tx, schema).map_err(Error::stored)?;
         if attempt.generation.is_none() {
             return Err(Error::InvalidData);
         }
-        attempt.prepare()?;
+        attempt.prepare(prefix)?;
     }
     Ok(())
 }
@@ -207,12 +247,23 @@ pub(super) fn validate_pending(tx: &Transaction<'_>, now: i64) -> Result<(), Err
 pub struct Publisher {
     store: Arc<Store>,
     policy: DeliveryPolicy,
+    prefix: Box<str>,
 }
 
 impl Publisher {
     pub fn new(store: Arc<Store>, policy: DeliveryPolicy) -> Result<Self, Error> {
         policy.validate()?;
-        Ok(Self { store, policy })
+        Ok(Self {
+            store,
+            policy,
+            prefix: crate::command::DEFAULT_PREFIX.into(),
+        })
+    }
+
+    #[must_use]
+    pub fn with_prefix(mut self, prefix: &str) -> Self {
+        self.prefix = prefix.into();
+        self
     }
 
     async fn claim(&self, sweep: Option<Sweep>) -> Result<Option<Selected>, Error> {
@@ -314,7 +365,7 @@ impl Publisher {
             request,
             more,
             fallback,
-        }) = attempt.prepare()
+        }) = attempt.prepare(&self.prefix)
         else {
             return self
                 .settle(

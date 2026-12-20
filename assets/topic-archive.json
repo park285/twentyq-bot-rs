@@ -1,0 +1,2533 @@
+{
+  "concept": [
+    {
+      "name": "선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "악",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성적",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "직업",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경제",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기술",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "과학",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "예술",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "음악",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문학",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "역사",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종교",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "병",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic",
+        "scope": "broad_category"
+      }
+    },
+    {
+      "name": "운동",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "놀이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "게임",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스포츠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "날씨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "계절",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냄새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "맛",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "색",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "크기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "위치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감정",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "이성",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "의식",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "자기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "힘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "지도",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "언어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "문자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "숫자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "순서",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목록",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "분류",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "차이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공통점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공식",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열쇠",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "책임감",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "믿음",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공포",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "불균형",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "끝",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "중간",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "포함",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "제외",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전체",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부분",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "중심",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가장자리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "내부",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "외부",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "앞",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "뒤",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안팎",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "온도차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "속도차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "철학",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "윤리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "심리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사회",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "취미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "여가",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노동시간",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학교생활",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "직장생활",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인간관계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약속시간",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "규칙위반",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "우연성",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "책임자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목격자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "증인",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "선호",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기억력",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "집중력",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "습관화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학습",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "설명",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "추천",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "준비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "정리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "보관",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시작점",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "안내",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신호",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "환경",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "기록",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic",
+        "answer_scope": "사실이나 경험을 글이나 매체에 남기는 일입니다."
+      }
+    },
+    {
+      "name": "보안",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "개념",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수입",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "개념",
+        "quality": "generic_common_topic",
+        "answer_scope": "다른 나라에서 상품이나 서비스를 사 오는 경제 활동입니다."
+      }
+    }
+  ],
+  "food": [
+    {
+      "name": "쌀밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "현미밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잡곡밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "죽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냉면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "튀김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생선구이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나물",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "젓갈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스파게티",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볶음면",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "군만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "물만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "찐만두",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스시",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "빵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "생선",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "연어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "참치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "과자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "떡",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "한과",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "견과류",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "커피",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "차",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "볶음밥",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "answer_scope": "밥을 볶아 만드는 요리를 가리키며 특정 재료를 넣은 조리법으로 한정하지 않습니다."
+      }
+    },
+    {
+      "name": "청국장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해장국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "메밀국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "소바",
+          "모밀국수"
+        ],
+        "answer_scope": "메밀 면을 장국과 함께 먹는 일본식 면 요리를 가리킵니다."
+      }
+    },
+    {
+      "name": "김치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "answer_scope": "채소를 절여 양념한 한국의 발효 음식입니다. 꼭 배추로 만든 것만 뜻하지는 않습니다."
+      }
+    },
+    {
+      "name": "파스타",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "answer_scope": "이탈리아식 면과 그 면으로 만든 요리를 두루 가리킵니다. 특정 면 모양이나 소스에 한정하지 않습니다."
+      }
+    },
+    {
+      "name": "샐러드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "스프"
+        ]
+      }
+    },
+    {
+      "name": "쌀국수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딤섬",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "슈크림",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스무디",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바비큐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "잼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시럽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "치즈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케이크",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "음식",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "케익"
+        ]
+      }
+    }
+  ],
+  "movie": [
+    {
+      "name": "스타워즈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인디아나 존스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반지의 제왕",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해리 포터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "월이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "007",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "킹스맨",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "캐리비안의 해적",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "헝거 게임",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "영화",
+        "quality": "generic_common_topic"
+      }
+    }
+  ],
+  "object": [
+    {
+      "name": "휴지통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시계",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "램프",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스탠드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전등",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "주방가위",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "밥그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "국그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "유리잔",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "반찬통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김치통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "후추통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "소금통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "냅킨꽂이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신발",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "동전지갑",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "노트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파일",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "케이블",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배터리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "믹서",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "손목밴드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "쇠톱",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "페인트통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "롤러",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "줄",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "낚시바늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "목욕수건",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "약상자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나사못",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "박스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "봉지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "칼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "돼지저금통",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "카드",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장난감",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "블록",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "레고",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거울",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "answer_scope": "얼굴이나 물체의 모습을 비추는 도구 전반을 가리킵니다."
+      }
+    },
+    {
+      "name": "그릇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "answer_scope": "음식을 담아 상에 올리는 용기로 밥공기나 국그릇 등을 포함합니다."
+      }
+    },
+    {
+      "name": "컵",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "바지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "속옷",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "모자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가방",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "종이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마커",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "마커펜",
+          "마카펜"
+        ],
+        "answer_scope": "종이나 물건에 진하게 표시하는 필기구입니다."
+      }
+    },
+    {
+      "name": "책",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사전",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "answer_scope": "단어를 모아 뜻이나 용례를 풀이한 책입니다."
+      }
+    },
+    {
+      "name": "보호대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "끈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "퍼즐",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "인형",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "로봇",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "표지판",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "신분증",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "입장권",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "answer_scope": "두드려서 소리를 내는 타악기를 가리킵니다."
+      }
+    },
+    {
+      "name": "러그",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "일상 사물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "순번 대기표",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "일상 사물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "번호표",
+          "순번표",
+          "대기표"
+        ]
+      }
+    }
+  ],
+  "organism": [
+    {
+      "name": "학",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "장수도롱뇽",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "열대어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "벌",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "아카시아",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미역",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "다시마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "김",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "옥수수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "콩",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "감자",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고구마",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토마토",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "딸기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "호박",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "오이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "가지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마늘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "고추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "당근",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "브로콜리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "양배추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "깻잎",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시금치",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "부추",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "미나리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "토끼풀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "파인애플",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "곰",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "사슴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "사슴과 동물을 통틀어 가리키는 이름입니다. 특정한 한 종으로 한정하지 않습니다."
+      }
+    },
+    {
+      "name": "고래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "조개",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "두 장의 껍데기가 맞물려 있는 연체동물을 가리킵니다."
+      }
+    },
+    {
+      "name": "딱정벌레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "코브라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거북",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "거북이"
+        ]
+      }
+    },
+    {
+      "name": "악어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "상어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "버섯",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "균류의 몸에서 자라는 자실체를 두루 이르는 이름입니다. 먹을 수 없는 종류도 포함합니다."
+      }
+    },
+    {
+      "name": "곰팡이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "나비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic"
+      }
+    }
+  ],
+  "place": [
+    {
+      "name": "계단",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "엘리베이터",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "학교",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "회사",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "터미널",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "전통시장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "야영장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "공원",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "극장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "늪",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "항구도시",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "마을",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "도시",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "수도",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "거리",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "길",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "하천",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해안",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "절",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "성",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "휴양지",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "관측소",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "홍대",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "강남",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "워싱턴",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "피라미드",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "스핑크스",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "방",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "시장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic",
+        "answer_scope": "상인이 모여 물건을 파는 장터입니다. 경제학에서 말하는 거래 구조와 구분합니다.",
+        "aliases": [
+          "장터"
+        ]
+      }
+    },
+    {
+      "name": "식당",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "농장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "해운대",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "해운대해수욕장"
+        ],
+        "answer_scope": "부산에 있는 해수욕장을 가리킵니다. 행정구 전체와 구분합니다."
+      }
+    },
+    {
+      "name": "광안리",
+      "details": {
+        "place_kind": "specific",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "광안리해수욕장"
+        ],
+        "answer_scope": "부산의 광안대교가 보이는 해수욕장을 가리킵니다."
+      }
+    },
+    {
+      "name": "유적지",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "병원",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    },
+    {
+      "name": "경기장",
+      "details": {
+        "place_kind": "generic",
+        "source": "twentyq_generic_quality_v2",
+        "category": "장소",
+        "quality": "generic_common_topic"
+      }
+    }
+  ],
+  "idiom_proverb": [
+    {
+      "name": "백문불여일견",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic"
+      }
+    }
+  ]
+}

@@ -11,7 +11,13 @@ pub(super) fn escaped_hash(serialized: &str) -> String {
 }
 
 pub(super) fn matches_hash(serialized: &str, expected: &str) -> bool {
-    digest(serialized.as_bytes()) == expected
+    verified_hash(serialized, expected).is_some()
+}
+
+pub(super) fn verified_hash(serialized: &str, expected: &str) -> Option<String> {
+    let canonical = digest(serialized.as_bytes());
+    (canonical == expected
         || (serialized.contains(['&', '<', '>', '\u{2028}', '\u{2029}'])
-            && escaped_hash(serialized) == expected)
+            && escaped_hash(serialized) == expected))
+        .then_some(canonical)
 }

@@ -41,3 +41,5 @@
 `src/turn/legacy.rs`에서 저장된 후속 문항의 조건이 맞으면 기존 행을 이어 갑니다. 조건이 맞지 않으면 `src/bot/answer.rs`에서 현황에 생략 안내를 넣고 행을 종료합니다. `conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps`가 중단 후 후속 작업이 남지 않는지 확인합니다. 임대와 시도 횟수 전이는 같습니다.
 
 `0011_retire_if.sql`은 기존 대기열의 본문과 임대를 유지합니다. 이관 전에 수신한 요청과 이미 저장된 후속 문항만 연속 질문으로 처리합니다. `only_if_requests_admitted_before_migration_survive_restarts_and_duplicates`에서 수신함의 대기·처리 중 요청을 각각 재개하고 새 요청과 구분합니다. 모델은 대기열에 도달한 행의 선두 순서와 소유권을 검증합니다.
+
+문구 선택은 같은 처리 시도의 답장에만 적용합니다. `src/turn/legacy.rs`의 다음 문항 결정, 점유 순서와 임대 조건은 유지합니다. 템플릿 오류는 현재 토큰으로 충돌을 격리하며 같은 요청을 다시 생성하지 않습니다. `src/runtime/runner.rs`에서 런타임 정리와 통계 보존의 다음 실행 시각을 개별 계산하며 대기열 선두 선택, 범위 점유와 임대 만료 검사는 동일합니다.

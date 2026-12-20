@@ -26,6 +26,8 @@ mod tests;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("open game templates: {0}")]
+    Templates(#[from] crate::message_templates::Error),
     #[error("invalid TwentyQ runtime settings")]
     Config,
     #[error("invalid environment setting")]
@@ -62,6 +64,20 @@ struct Service {
     stop: CancellationToken,
 }
 
+struct Stores {
+    game: Arc<Store>,
+    templates: Arc<templates_sqlite::Snapshot>,
+}
+
+impl Stores {
+    async fn open(database: &std::path::Path) -> Result<Self, Error> {
+        let templates =
+            crate::message_templates::load(&database.with_file_name("templates.db")).await?;
+        let game = Arc::new(Store::open(database).await?);
+        Ok(Self { game, templates })
+    }
+}
+
 pub async fn serve(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
     let decisions = Decisions::configured(env, config.model_timeout)?;
@@ -74,7 +90,8 @@ pub async fn serve(env: &Env) -> Result<(), Error> {
             _=interrupt.recv()=>(),
         }
     };
-    let store = Arc::new(Store::open(&config.database).await?);
+    let stores = Stores::open(&config.database).await?;
+    let store = Arc::clone(&stores.game);
     let write_wait = config
         .workers
         .inbox
@@ -85,12 +102,7 @@ pub async fn serve(env: &Env) -> Result<(), Error> {
         .max(store::ADMISSION_TIMEOUT);
     let result = async {
         let listeners = Listeners::bind(&config).await?;
-        let service = Service::new(
-            env,
-            config,
-            Arc::clone(&store),
-            Models { decisions, vertex },
-        )?;
+        let service = Service::new(env, config, stores, Models { decisions, vertex })?;
         let metrics = service.monitor.bind().await?;
         service.supervise(listeners, metrics, shutdown).await
     }
@@ -130,17 +142,18 @@ impl Listeners {
 type Tasks = JoinSet<Result<(), Error>>;
 
 impl Service {
-    fn new(
-        env: &Env,
-        config: Config,
-        store: Arc<Store>,
-        models: Models,
-    ) -> Result<Arc<Self>, Error> {
-        let bot = Bot::new(Arc::clone(&store), env, models, config.workers.queue)?;
+    fn new(env: &Env, config: Config, stores: Stores, models: Models) -> Result<Arc<Self>, Error> {
+        let Stores {
+            game: store,
+            templates,
+        } = stores;
+        let bot = Bot::new(Arc::clone(&store), env, models, config.workers.queue)?
+            .with_templates(templates);
         let webhook = store
             .webhook(bot.prefix(), &config.webhook)
             .map_err(|_| Error::Config)?;
-        let publisher = Publisher::new(Arc::clone(&store), config.workers.replies.delivery)?;
+        let publisher = Publisher::new(Arc::clone(&store), config.workers.replies.delivery)?
+            .with_prefix(bot.prefix());
         Ok(Arc::new(Self {
             monitor: monitor::Monitor::new(env, &config.workers, &store)?,
             api: config.api,

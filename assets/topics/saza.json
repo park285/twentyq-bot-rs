@@ -5,7 +5,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "가는 날이 장날이다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -13,7 +17,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -21,7 +26,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "개구리 올챙이 시절 생각 못 한다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -29,7 +38,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -37,7 +47,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "공든 탑이 무너지겠느냐",
+          "공든 탑은 무너지지 않는다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -45,7 +60,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "구슬이 서 말이라도 꿰어야 보배다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -53,7 +72,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -61,7 +81,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -69,7 +90,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "낫 놓고 기역도 모른다",
+          "낫 놓고 ㄱ자도 모른다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -77,7 +103,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "떡을 먹는 일에 빗대어 아주 쉽다는 뜻을 나타내는 표현입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -85,7 +113,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -93,7 +122,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "가까이 있는 일을 도리어 알아차리기 어렵다는 뜻을 등잔의 그늘로 나타낸 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -101,7 +132,13 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "말 한마디로 천 냥 빚을 갚는다",
+          "말 한마디로 천 냥 빚도 갚는다",
+          "말 한마디에 천 냥 빚을 갚는다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -109,7 +146,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -117,7 +155,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "바늘 도둑이 소 도둑이 된다",
+          "바늘 도둑이 황소 도둑 된다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -125,7 +168,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -133,7 +177,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "백짓장도 맞들면 낫다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -141,7 +189,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "벼는 익을수록 머리를 숙인다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -149,7 +201,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -157,7 +210,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -165,7 +219,13 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "서당 개 3년이면 풍월을 읊는다",
+          "서당 개도 삼 년이면 풍월을 읊는다",
+          "서당 개도 3년이면 풍월을 읊는다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -173,7 +233,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "일을 그르친 뒤에야 대비한다는 뜻을 가축과 우리에 빗댄 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -181,7 +243,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -189,7 +252,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "죽을 먹는 일에 빗대어 아주 쉽다는 뜻을 나타내는 표현입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -197,7 +262,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -205,7 +271,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "우물 안의 개구리"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -213,7 +283,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -221,7 +292,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -229,7 +301,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -237,7 +310,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "천 리 길도 한 걸음부터다",
+          "천 리 길도 한 걸음부터 시작된다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -245,7 +323,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "티끌 모아 태산이다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -253,7 +335,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -261,7 +344,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -269,7 +353,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "가재는 게 편이다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -277,7 +365,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -285,7 +374,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "달걀로 바위 치기"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -293,7 +386,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "고된 시기를 견디면 즐거운 일이 찾아온다는 우리말 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -301,7 +396,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -309,7 +405,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "꿩 먹고 알 먹고"
+        ],
+        "answer_scope": "한 번에 두 가지 이익을 얻는다는 뜻을 꿩과 알로 표현한 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -317,7 +418,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -325,7 +427,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -333,7 +436,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "서로 별 차이가 없음을 작은 열매의 높이에 빗댄 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -341,7 +446,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "돌다리도 두드려 보고 건너라"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -349,7 +458,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "되로 주고 말로 받기"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -357,7 +470,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "예상하지 못한 큰 화를 맑은 날의 번개에 빗댄 속담입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -365,7 +480,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -373,7 +489,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -381,7 +498,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -389,7 +507,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -397,7 +516,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -405,7 +525,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "아주 적은 양을 작은 새의 발에 빗댄 우리말 표현입니다.",
+        "subcategory": "속담"
       }
     },
     {
@@ -413,7 +535,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "세 살 버릇 여든 간다",
+          "3살 버릇 80까지 간다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -421,7 +548,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -429,7 +557,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -437,7 +566,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "한 우물만 파라"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -445,7 +578,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -453,7 +587,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -461,7 +596,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "입에 쓴 약이 몸에 좋다"
+        ],
+        "subcategory": "속담"
       }
     },
     {
@@ -469,7 +608,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -477,7 +617,1941 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호미로 막을 걸 가래로 막는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가는 말이 고와야 오는 말이 곱다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "가는 말이 고와야 오는 말도 곱다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가랑비에 옷 젖는 줄 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가뭄에 콩 나듯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가지 많은 나무에 바람 잘 날 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개천에서 용 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "개천에서 용이 난다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고양이 목에 방울 달기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "고양이 목에 방울을 달다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고양이에게 생선을 맡기다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "고양이에게 생선을 맡긴 격",
+          "고양이한테 생선을 맡긴다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고양이 쥐 생각한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고인 물은 썩는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "공자 앞에서 문자 쓴다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "구더기 무서워 장 못 담글까",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "구르는 돌에는 이끼가 끼지 않는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "길고 짧은 것은 대어 보아야 안다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "까마귀 날자 배 떨어진다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "까마귀 날자 배 떨어진 격",
+          "까마귀 날자 배가 떨어진다"
+        ],
+        "answer_scope": "우연의 일치로 의심을 받게 되는 상황을 새와 배나무에 빗댄 우리말 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "꿈보다 해몽이 좋다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "꿩 대신 닭",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "내 코가 석 자",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "내 코가 석 자다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "낮말은 새가 듣고 밤말은 쥐가 듣는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "누이 좋고 매부 좋고",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "눈 가리고 아웅",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "다람쥐 쳇바퀴 돌듯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "달면 삼키고 쓰면 뱉는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "자기에게 유리한 것만 취하는 태도를 단맛과 쓴맛에 빗댄 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "달걀에도 뼈가 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "운이 나쁜 사람에게 마침 문제가 생김을 달걀에 빗댄 우리말 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "닭 쫓던 개 지붕 쳐다본다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "도둑이 제 발 저린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "도둑이 제 발 저리다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "될성부른 나무는 떡잎부터 알아본다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "될성부른 나무는 떡잎부터 다르다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "뛰는 놈 위에 나는 놈 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "때리는 시어머니보다 말리는 시누이가 더 밉다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "말이 씨가 된다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "목마른 사람이 우물 판다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "물에 빠진 사람 구해 놓으니 보따리 내놓으라 한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "미운 아이 떡 하나 더 준다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "미운 놈 떡 하나 더 준다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "바늘구멍으로 하늘 보기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "밑 빠진 독에 물 붓기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "밑 빠진 독에 물 붓는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "백 번 듣는 것이 한 번 보는 것만 못하다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "백 번 듣는 것보다 한 번 보는 게 낫다"
+        ],
+        "answer_scope": "여러 번 전해 듣는 것보다 직접 눈으로 확인하는 것이 낫다는 우리말 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "벼룩의 간을 빼먹는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "보기 좋은 떡이 먹기도 좋다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "보기 좋은 떡이 맛도 좋다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "불난 집에 부채질한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "뿌린 대로 거둔다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "자신의 행동에 따라 결과가 돌아온다는 뜻을 씨 뿌리기와 수확에 빗댄 짧은 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "산 넘어 산",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "선무당이 사람 잡는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "소문난 잔치에 먹을 것 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "소문난 잔치에 먹을 게 없다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "시작이 반이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "시작이 반"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "아는 것이 힘이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "아닌 밤중에 홍두깨",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "어물전 망신은 꼴뚜기가 시킨다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "열 번 찍어 안 넘어가는 나무 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "열 번 찍어 안 넘어가는 나무는 없다",
+          "열 번 찍어 안 넘어갈 나무 없다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "열 길 물속은 알아도 한 길 사람 속은 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "오르지 못할 나무는 쳐다보지도 마라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "옷이 날개다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "윗물이 맑아야 아랫물이 맑다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "윗물이 맑아야 아랫물도 맑다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "자라 보고 놀란 가슴 솥뚜껑 보고 놀란다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "자다가 봉창 두드린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "자다가 봉창 두드리는 소리",
+          "자다가 봉창 두들긴다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "제 눈에 안경",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "제 눈에 안경이다",
+          "제 눈의 안경"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "종로에서 뺨 맞고 한강에서 눈 흘긴다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "종로에서 뺨 맞고 한강에서 화풀이한다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "참새가 방앗간을 그냥 지나랴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "친구 따라 강남 간다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "콩 심은 데 콩 나고 팥 심은 데 팥 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "원인에 걸맞은 결과가 나온다는 뜻을 두 종류의 곡식에 빗댄 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "팔은 안으로 굽는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하늘이 무너져도 솟아날 구멍이 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하나를 보면 열을 안다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "한 가지를 통해 여러 일을 미루어 알 수 있다는 우리말 속담입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호랑이 굴에 가야 호랑이 새끼를 잡는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호랑이를 잡으려면 호랑이 굴에 들어가야 한다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호랑이에게 물려 가도 정신만 차리면 산다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호랑이한테 물려 가도 정신만 차리면 산다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가는 정이 있어야 오는 정이 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가랑잎이 솔잎더러 바스락거린다고 한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "감 놔라 배 놔라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "감 놓아라 배 놓아라"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개 눈에는 똥만 보인다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개같이 벌어서 정승같이 쓴다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개 팔자가 상팔자",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "겉 다르고 속 다르다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "구관이 명관이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "귀에 걸면 귀걸이 코에 걸면 코걸이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "귀에 걸면 귀걸이, 코에 걸면 코걸이"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "길이 아니면 가지 말고 말이 아니면 듣지 마라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "꼬리가 길면 밟힌다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "나무만 보고 숲을 보지 못한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "나무에 올라가서 물고기를 구한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "남의 떡이 더 커 보인다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "내 배가 부르니 남의 배고픈 줄 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "노는 입에 염불한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "눈에는 눈 이에는 이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "달리는 말에 채찍질",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "가는 말에 채찍질",
+          "달리는 말에 채찍질한다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "도랑 치고 가재 잡고",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "도랑 치고 가재 잡는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "도둑을 맞으려면 개도 안 짖는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "땅 짚고 헤엄치기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "똥 묻은 개가 겨 묻은 개 나무란다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "말 안 하면 귀신도 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "말이 고마우면 비지 사러 갔다가 두부 사 온다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "말이 많으면 쓸 말이 적다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "목구멍이 포도청이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "못 먹는 감 찔러나 본다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "못된 송아지 엉덩이에 뿔 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "물 만난 고기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "미꾸라지 한 마리가 온 웅덩이를 흐린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "미꾸라지 한 마리가 온 물을 흐린다",
+          "미꾸라지 한 마리가 온 웅덩이를 흐려 놓는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "우물가에 가서 숭늉 찾는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "바늘로 찔러도 피 한 방울 안 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "바람 앞의 등불",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "바람이 불면 곧 꺼질 듯한 등불에 빗대어 위태로운 형편을 표현한 우리말 구절입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "배고픈 데 장사 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "부뚜막의 소금도 집어넣어야 짜다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가는 토끼 잡으려다 잡은 토끼 놓친다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "빛 좋은 개살구",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "젊어서 고생은 사서도 한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "사람은 죽어서 이름을 남기고 호랑이는 죽어서 가죽을 남긴다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호랑이는 죽어서 가죽을 남기고 사람은 죽어서 이름을 남긴다",
+          "호랑이는 죽어 가죽을 남기고 사람은 죽어 이름을 남긴다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하나만 알고 둘은 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "사흘 굶어 도둑질 아니 할 놈 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "산 입에 거미줄 치랴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "산 입에 거미줄 치겠냐"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "소 귀에 경 읽기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "쇠귀에 경 읽기"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "손뼉도 마주쳐야 소리가 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "손바닥도 마주쳐야 소리가 난다",
+          "손뼉도 마주쳐야 소리 난다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "숭어가 뛰니까 망둥이도 뛴다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "쌀독에서 인심 난다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "곳간에서 인심 난다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "아는 것도 병이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "잘되면 제 탓 못되면 조상 탓",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "얌전한 고양이 부뚜막에 먼저 올라간다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "열 손가락 깨물어 안 아픈 손가락 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "오르막이 있으면 내리막도 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "외상이면 소도 잡아먹는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "웃는 얼굴에 침 못 뱉는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "은혜를 원수로 갚는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "제 버릇 개 못 준다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "지렁이도 밟으면 꿈틀한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "지렁이도 밟으면 꿈틀거린다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "콩으로 메주를 쑨다 해도 곧이듣지 않는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하늘은 스스로 돕는 자를 돕는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하늘이 알고 땅이 안다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "한 귀로 듣고 한 귀로 흘린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "한 술 밥에 배부르랴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "첫술에 배부르랴",
+          "한술에 배부르랴"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호랑이 없는 굴에 토끼가 스승이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호랑이 담배 피우던 시절",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호랑이 담배 피던 시절",
+          "호랑이 담배 먹던 시절"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호박이 넝쿨째 굴러온다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호박이 덩굴째 굴러온다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가까운 이웃이 먼 친척보다 낫다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "먼 친척보다 가까운 이웃이 낫다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "가는 방망이 오는 홍두깨",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "남에게 해를 끼쳤다가 그보다 큰 해를 돌려받는다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "갈수록 태산",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "감나무 밑에 누워 홍시 떨어지기를 기다린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "감나무 밑에서 홍시 떨어지기를 기다린다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "같은 값이면 다홍치마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개똥도 약에 쓰려면 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "개밥에 도토리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "무리 속에 섞이지 못하고 따로 겉도는 모습을 이르는 말입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "걱정도 팔자",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고기도 먹어 본 사람이 잘 먹는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "고슴도치도 제 새끼는 예쁘다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "고슴도치도 제 새끼는 함함하다고 한다",
+          "고슴도치도 제 새끼는 예뻐한다"
+        ],
+        "answer_scope": "부모에게는 자기 자식이 유난히 예뻐 보인다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "굼벵이도 구르는 재주가 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "굿이나 보고 떡이나 먹지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "굿이나 보고 떡이나 먹어라"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "그 아비에 그 아들",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "그 아버지에 그 아들"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "급할수록 돌아가라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "꿩 구워 먹은 소식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "소식이 끊겨 아무런 기별이 없는 경우를 이르는 말입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "꿩 잡는 게 매다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "꿩 잡는 것이 매라"
+        ],
+        "answer_scope": "이름이나 겉모습보다 실제로 일을 잘해 내는 것이 중요하다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "내리사랑은 있어도 치사랑은 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "냉수 먹고 이 쑤시기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "냉수 마시고 이 쑤신다"
+        ],
+        "answer_scope": "실속은 없으면서 있는 것처럼 겉치레한다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "누울 자리 보고 다리를 뻗어라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "누울 자리를 보고 다리를 뻗어라"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "눈 뜨고 코 베어 간다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "눈 뜨고 코 베인다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "늦게 배운 도둑이 날 새는 줄 모른다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "늦게 배운 도둑질에 날 새는 줄 모른다",
+          "늦게 배운 도둑질에 밤새는 줄 모른다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "달도 차면 기운다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "도둑이 매를 든다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "잘못한 사람이 도리어 잘한 사람을 나무란다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "독 안에 든 쥐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "뒷간 갈 적 마음 다르고 올 적 마음 다르다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "화장실 갈 때 마음 다르고 나올 때 마음 다르다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "떡 본 김에 제사 지낸다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "떡 줄 사람은 생각도 않는데 김칫국부터 마신다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "김칫국부터 마신다",
+          "떡 줄 사람은 생각도 없는데 김칫국부터 마신다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "똥이 무서워서 피하나 더러워서 피하지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "뚝배기보다 장맛이 좋다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "뚝배기보다 장맛"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "마파람에 게 눈 감추듯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "게 눈 감추듯"
+        ],
+        "answer_scope": "음식을 매우 빠르게 먹어 치우는 모습을 이릅니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "말이 말을 낳는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "매도 먼저 맞는 놈이 낫다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "매도 먼저 맞는 게 낫다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "메뚜기도 유월이 한철이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "메뚜기도 한철이다",
+          "메뚜기도 한철"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "모난 돌이 정 맞는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "무소식이 희소식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "무소식이 희소식이다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "물은 건너 보아야 알고 사람은 지내 보아야 안다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "물에 물 탄 듯 술에 술 탄 듯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "바다는 메워도 사람의 욕심은 못 채운다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "바빠도 바늘허리에 실 매어 쓰랴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "아무리 바빠도 바늘허리에 실 매어 쓸 수는 없다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "번갯불에 콩 구워 먹듯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "번갯불에 콩 볶아 먹듯",
+          "번갯불에 콩 구워 먹는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "벼룩도 낯짝이 있다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "벼룩도 낯짝이 있지"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "비 온 뒤에 땅이 굳어진다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "비 온 뒤에 땅이 굳는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "사람 위에 사람 없고 사람 밑에 사람 없다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "사람 위에 사람 없고 사람 아래 사람 없다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "사람은 서울로 보내고 말은 제주도로 보내라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "말은 제주도로 보내고 사람은 서울로 보내라"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "사또 덕분에 나팔 분다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "세월이 약이다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "세월이 약"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "소 뒷걸음질 치다 쥐 잡는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "소 뒷걸음치다가 쥐 잡는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "손 안 대고 코 풀기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "수박 겉 핥기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "숯이 검정 나무란다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "자기에게 더 큰 허물이 있으면서 남의 허물을 탓한다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "아 다르고 어 다르다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "아랫돌 빼서 윗돌 괴기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "안 되는 놈은 뒤로 자빠져도 코가 깨진다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "오뉴월 감기는 개도 안 걸린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "우는 아이 젖 준다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "우는 아이 젖 먹인다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "참을 인 자 셋이면 살인도 면한다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "참을 인 세 번이면 살인도 면한다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "콩 한 쪽도 나누어 먹는다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "콩 한 쪽도 나눠 먹는다"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "피는 물보다 진하다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "하늘을 봐야 별을 따지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "하늘을 보아야 별을 따지"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "행차 뒤에 나팔 분다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "일이 끝난 뒤에야 뒤늦게 나선다는 뜻입니다.",
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "호박에 줄 긋는다고 수박 되랴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "호박에 줄 긋는다고 수박 되나"
+        ],
+        "subcategory": "속담"
+      }
+    },
+    {
+      "name": "흘러간 물로는 물레방아를 못 돌린다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "속담"
       }
     },
     {
@@ -485,7 +2559,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -493,7 +2568,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -501,7 +2577,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -509,7 +2586,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "쓴 것이 다하면 단 것이 온다는 뜻의 한자 네 글자로 된 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -517,7 +2596,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -525,7 +2605,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -533,7 +2614,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -541,7 +2623,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "두 사람의 우열을 가리기 어렵다는 뜻을 형과 아우에 빗댄 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -549,7 +2633,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -557,7 +2642,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -565,7 +2651,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -573,7 +2660,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -581,7 +2669,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -589,7 +2678,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "맞서는 두 편의 실력이 비슷해 어느 쪽이 위인지 정하기 어렵다는 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -597,7 +2688,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -605,15 +2697,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "백문불여일견",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -621,7 +2706,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -629,7 +2715,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -637,7 +2724,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -645,7 +2733,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -653,7 +2742,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -661,7 +2751,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -669,7 +2760,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -677,7 +2769,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -685,7 +2778,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -693,7 +2787,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "두 편이 다투는 사이 다른 사람이 이득을 보는 일을 어부에 빗댄 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -701,7 +2797,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "까마귀와 배를 소재로 한 한자 네 글자의 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -709,7 +2807,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -717,7 +2816,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -725,7 +2825,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -733,7 +2834,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -741,7 +2843,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -749,7 +2852,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -757,7 +2861,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "돌 하나와 새 두 마리에 빗대어 두 가지 이익을 얻는다는 뜻을 나타내는 사자성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -765,7 +2871,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "스스로 저지른 일의 결과를 자신이 받는다는 뜻의 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -773,7 +2881,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -781,7 +2890,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -789,7 +2899,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -797,7 +2908,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -805,7 +2917,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -813,7 +2926,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -821,7 +2935,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -829,7 +2944,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "매우 위태로운 형편을 바람 앞의 등불에 빗댄 네 글자 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -837,7 +2954,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -845,7 +2963,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -853,7 +2972,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -861,7 +2981,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -869,7 +2990,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -877,7 +2999,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -885,7 +3008,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -893,7 +3017,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -901,7 +3026,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -909,7 +3035,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -917,7 +3044,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -925,7 +3053,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -933,7 +3062,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -941,7 +3071,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -949,7 +3080,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "큰 차이가 없고 작은 부분만 다르다는 뜻의 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -957,7 +3090,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -965,7 +3099,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -973,7 +3108,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -981,7 +3117,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -989,7 +3126,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -997,7 +3135,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1005,7 +3144,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1013,7 +3153,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1021,7 +3162,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1029,7 +3171,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1037,7 +3180,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1045,7 +3189,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1053,7 +3198,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1061,7 +3207,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1069,7 +3216,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1077,7 +3225,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1085,7 +3234,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1093,7 +3243,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1101,7 +3252,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1109,7 +3261,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1117,7 +3270,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1125,7 +3279,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1133,7 +3288,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1141,7 +3297,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1149,7 +3306,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1157,7 +3315,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1165,7 +3324,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1173,7 +3333,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1181,7 +3342,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1189,7 +3351,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "맑게 갠 하늘에서 치는 벼락에 빗대어 뜻밖의 변을 나타내는 성어입니다.",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1197,7 +3361,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1205,7 +3370,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1213,7 +3379,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1221,7 +3388,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1229,7 +3397,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1237,7 +3406,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
       }
     },
     {
@@ -1245,7 +3415,2495 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "속담·사자성어",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "각양각색",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "각자도생",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "간담상조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "감개무량",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "감지덕지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "갑론을박",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "견원지간",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "결초보은",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "고군분투",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "고육지책",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "공명정대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "구밀복검",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "구우일모",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "아주 많은 것 가운데 극히 적은 부분을 소 아홉 마리의 털 한 오라기에 비유한 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "금시초문",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "금지옥엽",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기고만장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기상천외",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기승전결",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "난공불락",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "남녀노소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "낭중지추",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "노발대발",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "대의명분",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "독불장군",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "두문불출",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "만사형통",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "망연자실",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "명불허전",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "명약관화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무궁무진",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무아지경",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무용지물",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "묵묵부답",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "박장대소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백발백중",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백전노장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불로장생",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불철주야",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "비몽사몽",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "비일비재",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사상누각",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사시사철",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "삼삼오오",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "상전벽해",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "속전속결",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "시시비비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "신출귀몰",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "심기일전",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "실사구시",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "아수라장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "암중모색",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "어불성설",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "언행일치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "연목구어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "오리무중",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "오합지졸",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "외유내강",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "우여곡절",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "우왕좌왕",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "유유상종",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "이구동성",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "이열치열",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "인과응보",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "선하거나 악한 행동에 따라 그에 맞는 결과를 받는다는 뜻의 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "인산인해",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일망타진",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일사천리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일편단심",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "임기응변",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자포자기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전무후무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전전반측",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전화위복",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "절치부심",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "진수성찬",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천차만별",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천하태평",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "청산유수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "초지일관",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "취사선택",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "탁상공론",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "태연자약",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "토사구팽",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "풍비박산",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "학수고대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "허송세월",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "횡설수설",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "희로애락",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "희비교차",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "가인박명",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "각주구검",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "감탄고토",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "달면 삼키고 쓰면 뱉는다는 뜻을 한자 네 글자로 나타낸 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "거두절미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "견문발검",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "경국지색",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "계란유골",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "달걀 속에도 뼈가 있다는 뜻을 한자 네 글자로 나타낸 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "고량진미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "고장난명",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "공중누각",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "괄목상대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "교언영색",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "구절양장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "구태의연",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "군웅할거",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "권모술수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "금과옥조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "금란지교",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기사회생",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기호지세",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "남부여대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "다재다능",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "단도직입",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "대동단결",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "대서특필",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "도원결의",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "등하불명",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "등불 아래가 어둡다는 뜻의 한자 네 글자 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "마부위침",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "망양보뢰",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "양을 잃고 우리를 고친다는 뜻을 한자 네 글자로 나타낸 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "망양지탄",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "명경지수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무릉도원",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무위도식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "문일지십",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "한 가지를 들으면 열 가지를 안다는 뜻을 담은 성어입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "박학다식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "반면교사",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "발본색원",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "배은망덕",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백년가약",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백년대계",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백의종군",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "본말전도",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불가사의",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불가항력",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불문곡직",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사리사욕",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사통팔달",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "삼십육계",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "선공후사",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "선남선녀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "순망치한",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "신토불이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "십중팔구",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "안분지족",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "약방감초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "양자택일",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "언중유골",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "오월동주",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "우문현답",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "유유자적",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "유일무이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "의기양양",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "이실직고",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "이판사판",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "인지상정",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일거양득",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "한 번의 행동으로 두 가지 이익을 얻는다는 한자 성어로, 새나 돌을 소재로 삼지 않습니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일도양단",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일사불란",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일심동체",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일장춘몽",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일촉즉발",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자격지심",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자승자박",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자화자찬",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "적자생존",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전대미문",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "절체절명",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "조변석개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "좌충우돌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "중구난방",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "지록위마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "지피지기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천생연분",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천재일우",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "청렴결백",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "촌철살인",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "쾌도난마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "파란만장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "호시탐탐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "호형호제",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "환골탈태",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "회자정리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "후안무치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "흥망성쇠",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "교학상장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "가르치는 사람과 배우는 사람이 서로 배우며 함께 성장한다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "절차탁마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "옥이나 돌을 갈고닦듯 학문이나 인격을 꾸준히 갈고닦는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "수불석권",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "손에서 책을 놓지 않고 부지런히 읽는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불치하문",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "자신보다 나이나 지위가 낮은 사람에게 묻는 것을 부끄럽게 여기지 않는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "주경야독",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "낮에는 일하고 밤에는 공부한다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "지행합일",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "줄탁동시",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "병아리와 어미 닭이 안팎에서 껍데기를 쪼듯 가르침과 배움의 때가 맞는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "맹모삼천",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "위편삼절",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "책을 엮은 가죽끈이 여러 번 끊어질 만큼 책을 되풀이하여 읽는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "입신양명",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "견강부회",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "이치에 맞지 않는 말을 억지로 끌어다가 자기 주장에 맞춘다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "다사다난",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "다정다감",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "명명백백",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "무사안일",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "문무겸비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백년해로",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "분골쇄신",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "불편부당",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "어느 한쪽에 치우치거나 편들지 않는다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사분오열",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "시종일관",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "언감생심",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "언어도단",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "오만불손",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "유명무실",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "의기소침",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일구이언",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일희일비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자중지란",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "적재적소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "좌불안석",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천방지축",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천편일률",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "허장성세",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "호사다마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "좋은 일에는 방해가 되는 일이 자주 따른다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "희희낙락",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "격세지감",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "구곡간장",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "굽이굽이 서린 깊은 속마음을 이르는 표현입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "기진맥진",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "독야청청",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "만시지탄",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "알맞은 때가 지나 너무 늦었음을 한탄한다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백년하청",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "황허의 물이 맑아지기를 기다리듯 아무리 기다려도 이루어지기 어렵다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "백약무효",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "부전자전",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "분기탱천",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "사생결단",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "산해진미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "삼라만상",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "수신제가",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "수주대토",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "나무 그루터기에 부딪혀 죽은 토끼를 다시 기다리듯 요행만 기다리거나 낡은 방식을 고집한다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "식자우환",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "아는 것이 도리어 근심거리가 된다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "십년감수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "안빈낙도",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "양두구육",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "연전연승",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "영고성쇠",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "오비삼척",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "내 코가 석 자라는 말로, 자기 사정이 급해 남을 돌볼 겨를이 없다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "용호상박",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "우이독경",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "소의 귀에 경을 읽듯 아무리 가르쳐도 알아듣지 못한다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "의기투합",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일벌백계",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일확천금",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "일파만파",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "임전무퇴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자가당착",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "자강불식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "장유유서",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전광석화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "전인미답",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "조령모개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "아침에 내린 명령을 저녁에 고치듯 지시나 정책이 자주 바뀐다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "주객전도",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "중과부적",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "지리멸렬",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "지성감천",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "진퇴유곡",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천군만마",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천우신조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "천진난만",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "철두철미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "초근목피",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "초록동색",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "풀빛과 녹색이 같듯 비슷한 처지의 사람끼리 어울리거나 편든다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "추풍낙엽",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "충언역이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "도움이 되는 충고가 듣기에는 거슬린다는 뜻입니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "파안대소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "피차일반",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "허무맹랑",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "호의호식",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "화기애애",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "화중지병",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "그림 속의 떡처럼 갖고 싶어도 가질 수 없는 것을 이릅니다.",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "후회막급",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "subcategory": "사자성어"
+      }
+    },
+    {
+      "name": "흥진비래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "속담·사자성어",
+        "quality": "generic_common_topic",
+        "answer_scope": "즐거운 일이 다하면 슬픈 일이 닥쳐온다는 뜻입니다.",
+        "subcategory": "사자성어"
       }
     }
   ]

@@ -208,15 +208,47 @@ async fn local_service(path: &Path, addr: SocketAddr) -> (Arc<Store>, Arc<Servic
     service_with_settings(settings(path, addr)).await
 }
 
+async fn install_templates(database: &Path) -> Arc<templates_sqlite::Snapshot> {
+    let path = database.with_file_name("templates.db");
+    crate::message_templates::install(&path).await.unwrap();
+    crate::message_templates::load(&path).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_missing_or_invalid_catalog_cannot_upgrade_a_game_database() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = temp.path().join("state/game.db");
+    let catalog = db.with_file_name("templates.db");
+    store::tests::pre_template_store(&db).await;
+    for invalid in [false, true] {
+        if invalid {
+            std::fs::write(&catalog, b"invalid catalog").unwrap();
+        }
+        assert!(matches!(Stores::open(&db).await, Err(Error::Templates(_))));
+        let conn = sqlitedb::rusqlite::Connection::open(&db).unwrap();
+        assert_eq!(
+            conn.query_one("SELECT max(version) FROM sqlitedb_migrations", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap(),
+            10
+        );
+    }
+}
+
 async fn service_with_settings(env: Env) -> (Arc<Store>, Arc<Service>, TcpListener) {
     let config = Config::load(&env).unwrap();
     let store = Arc::new(Store::create(&config.database).await.unwrap());
     let (decisions, listener) = local_client().await;
     let vertex = Vertex::local_gemini(&env, &decisions, &listener);
+    let templates = install_templates(&config.database).await;
     let service = Service::new(
         &env,
         config,
-        Arc::clone(&store),
+        Stores {
+            game: Arc::clone(&store),
+            templates,
+        },
         Models { decisions, vertex },
     )
     .unwrap();
@@ -238,7 +270,7 @@ async fn verify_probes(http: SocketAddr) -> reqwest::Client {
 }
 
 async fn start_and_repeat(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
-    let start = "/스자 시작 생물";
+    let start = "/스자 시작 생물 척추동물";
     reject_unsigned(client, start).await;
     assert_eq!(client.post("start", start, None).await, StatusCode::OK);
     check_waiting(&rx.recv().await.unwrap());
@@ -265,7 +297,7 @@ fn check_waiting(reply: &Value) {
 fn check_start(reply: &Value) {
     assert_eq!(reply["clientRequestId"], "twentyq:v1:start:reply:0");
     assert_eq!(reply["threadId"], "100");
-    assert!(reply["data"].as_str().unwrap().contains("생물"));
+    assert!(reply["data"].as_str().unwrap().contains("생물 · 척추동물"));
 }
 
 async fn check_hint_thread(
@@ -349,7 +381,10 @@ async fn check_question(
     let request = decide(listener, 200, &property("yes", 0.99).to_string()).await;
     assert_eq!(request["model"], decisions::MODEL);
     let text = receive_thread(rx, "100", "question", "reply").await;
-    assert_eq!(text, "[생물] 힌트 1회 남음\n\n▶ Q1 숲에 사나요 → 예");
+    assert_eq!(
+        text,
+        "[생물 · 척추동물] 힌트 1회 남음\n\n▶ Q1 숲에 사나요 → 예"
+    );
 }
 
 async fn verify_diagnostics(client: &reqwest::Client, metrics: SocketAddr, http: SocketAddr) {
@@ -451,6 +486,85 @@ async fn waiting_for_one_room_does_not_block_a_newly_due_room() {
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn statistics_backlog_does_not_reschedule_an_idle_runtime_cleanup() {
+    use tokio::time::{Instant, advance, pause};
+
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (_, service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    pause();
+    let runtime = service
+        .next_cleanup(Ok(store::Cleanup::default()), service.workers.cleanup)
+        .unwrap();
+    let day = Duration::from_hours(24);
+    let pending = store::Cleanup {
+        deleted: 1,
+        backlogged: 1,
+    };
+    let stats = service.next_cleanup(Ok(pending), day).unwrap();
+    assert_eq!(stats, Instant::now() + service.workers.active);
+    advance(service.workers.active).await;
+    assert!(stats <= Instant::now() && Instant::now() < runtime);
+    let next = service
+        .next_cleanup(Ok(store::Cleanup::default()), day)
+        .unwrap();
+    assert_eq!(next, Instant::now() + day);
+    assert!(runtime < next);
+    assert!(
+        service
+            .next_cleanup(Err(store::Error::InvalidData), day)
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn cleanup_worker_drains_statistics_without_repeating_runtime_cleanup() {
+    use sqlitedb::rusqlite::Connection;
+    use tokio::time::{advance, pause};
+
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (_, mut service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    let db = Connection::open(dir.path().join("db/game.db")).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE series(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM series WHERE n<20001)
+         INSERT INTO game_sessions(session_id,chat_id,category,target,result,participant_count,question_count,hint_count,completed_at,created_at)
+         SELECT 'game'||n,'r','FOOD','사과','CORRECT',2,1,0,1,1 FROM series;",
+    )
+    .unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    let sessions = "SELECT count(*) FROM game_sessions";
+    let nonces = "SELECT count(*) FROM iris_nonce";
+    let workers = &mut Arc::get_mut(&mut service).unwrap().workers;
+    workers.cleanup = Duration::from_hours(1);
+    workers.active = Duration::from_millis(1);
+    pause();
+    let worker = tokio::spawn(Arc::clone(&service).cleanup_worker());
+    let started = std::time::Instant::now();
+    while count(sessions) != 1 {
+        assert!(started.elapsed() < Duration::from_secs(30));
+        tokio::task::yield_now().await;
+    }
+    db.execute(
+        "INSERT INTO iris_nonce(scope,nonce_key,expires_at,created_at) VALUES ('twentyq','next',1,1)",
+        [],
+    )
+    .unwrap();
+    while count(sessions) != 0 {
+        assert!(started.elapsed() < Duration::from_secs(30));
+        advance(service.workers.active).await;
+    }
+    assert_eq!(count(nonces), 1);
+    advance(service.workers.cleanup).await;
+    while count(nonces) != 0 {
+        assert!(started.elapsed() < Duration::from_secs(30));
+        tokio::task::yield_now().await;
+    }
+    service.stop.cancel();
+    worker.await.unwrap().unwrap();
 }
 
 #[tokio::test]

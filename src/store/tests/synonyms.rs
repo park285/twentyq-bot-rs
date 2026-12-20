@@ -38,6 +38,42 @@ async fn aliases(store: &Store) -> Value {
 }
 
 #[tokio::test]
+async fn newly_reserved_names_stay_out_of_legacy_aliases_after_reopening() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = dir.path().join("state/game.db");
+    legacy(&path).await;
+    let store = Store::open(&path).await.unwrap();
+    store
+        .update(register("고양이", &["사 과", "스 시", "오래된별명"]))
+        .await
+        .unwrap();
+    store.update(register("파 리", &["파리시"])).await.unwrap();
+    store.close().await.unwrap();
+    let store = Store::open(&path).await.unwrap();
+    assert_eq!(
+        aliases(&store).await,
+        json!(["meow!", "p u rr", "오래된별명"])
+    );
+    store.test_execute(r#"UPDATE game_runtime_sessions SET secret='{"target":"파리","category":"organism","intro":""}'"#).await;
+    let round = store
+        .round("room".into(), "u1".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!round.topic.details.contains_key("aliases"));
+    assert!(matches!(
+        store.update(register("사과", &["새사과별명"])).await,
+        Err(Error::InvalidData)
+    ));
+    store.update(Write::Delete("사 과".into())).await.unwrap();
+    store
+        .update(register("사과", &["새사과별명"]))
+        .await
+        .unwrap();
+    store.check().await.unwrap();
+}
+
+#[tokio::test]
 async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     let path = dir.path().join("state/game.db");
@@ -55,7 +91,7 @@ async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
             AND (SELECT count(*) FROM game_synonyms)=604
             AND (SELECT count(*) FROM twentyq_synonym_keys WHERE alias_key='purr')=2
             AND (SELECT sum(updated_at) FROM game_synonyms WHERE canonical IN ('고 양 이','고양이'))=24
-            AND (SELECT count(*) FROM sqlitedb_migrations)=11",[],|r|r.get(0))?;
+            AND (SELECT count(*) FROM sqlitedb_migrations)=12",[],|r|r.get(0))?;
         assert!(valid);
         Ok(())
     }).await.unwrap();

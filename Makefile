@@ -34,8 +34,7 @@ replay:
 	  | awk '/^games=[1-9][0-9]* / { games=1 } /^topic_checks=[1-9][0-9]* / { checks=1 } { print } END { exit !(games && checks) }'
 
 test:
-	cargo test --workspace --all-features --all-targets --locked
-	cargo test --workspace --all-features --doc --locked
+	bash scripts/ci/rust-gate.sh --test
 
 build:
-	cargo build --workspace --all-features --bins --locked
+	bash scripts/ci/rust-gate.sh --build

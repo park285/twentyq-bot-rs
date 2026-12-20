@@ -4,7 +4,7 @@
 
 `iris-shared-sqlitedb` 0.3.2는 읽기 풀의 유휴 연결 정리를 변경했습니다. 쓰기 트랜잭션을 시작하는 시점, 기한 만료와 커밋 결과 불명 처리는 동일합니다. `iris-client-rs` 0.3.5에서 전송 직전 기한이 만료되면 `is_not_sent()`가 참이므로 `classify_error`는 같은 ID로 재시도하는 `ResultKind::Retry`를 선택합니다. 이 경로는 ID를 재발급하거나 대체 문구를 발송하지 않습니다. 하위 전송으로 넘긴 뒤의 시간 초과는 미발신의 근거가 되지 않습니다.
 
-두 조각을 보내는 기존 경로와 한 조각짜리 대기 안내를 함께 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 5,394개와 반례 18개를 대조합니다.
+두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 35,645개와 반례 21개를 대조합니다.
 
 - `StableRetryId`와 `NoUnprovenReissue`는 결과를 모르는 요청을 같은 ID로 재시도하도록 제한한다. `NewIdOnTimeout`과 `ChangeIdOnRecovery`가 이 조건을 위반한다. `FailedBeforeHandoff`는 Iris가 전송 전 실패를 명시한 경우다.
 - `NoFallbackOnUnknown`은 결과를 모르는 이미지 전송 뒤 HTTP 거절을 받아도 대체 텍스트를 보내지 않음을 확인한다. `FallbackOnUnknown`이 중복 답장을 만든다.
@@ -22,11 +22,11 @@
 
 ## 재발급된 대기 안내 복구
 
-`notice`는 한 조각짜리 대기 안내를 뜻합니다. 마지막 조각이 접수되면 `reply_settle.sql`은 실제 전송한 ID를 유지합니다. `Readmit`은 기존 ID가 재발급된 경우에 한해 재등록 한 번을 검사합니다. 같은 안내, 다른 본문, 관련 없는 ID, 다른 단계의 답장을 구분합니다. `src/store/outbox.rs`와 `src/store/delivery/outcome.rs`가 같은 SDK 세대 계산을 사용하고, `src/store/fingerprint.rs`가 이전 Go 형식의 해시도 비교합니다.
+`notice`는 본답(`reply`)과 한 조각(`short`) 또는 두 조각(`long`)짜리 대기 안내를 구분합니다. 마지막 조각이 접수되면 `reply_settle.sql`은 실제 전송한 ID를 유지합니다. `Readmit`은 ID가 재발급되었거나 커서가 전진한 안내의 재등록을 검사합니다. 접수 완료 시에는 마지막으로 전송한 조각, 나머지 상태에서는 현재 조각을 대조합니다. `published`는 최초 등록 근거가 일치하고 게시본만 바뀐 경우를, `changed`는 저장된 본문이 등록 근거와 다른 경우를 나타냅니다. `src/store/outbox.rs`와 `src/store/delivery/outcome.rs`가 같은 SDK 세대 계산을 사용하고, `src/store/fingerprint.rs`가 이전 Go 형식의 해시도 비교합니다.
 
-`TrustForeignId`, `IgnoreNoticeHash`, `RejectReissue`는 각각 다른 ID 허용, 해시 불일치 허용, 정상 재발급 거부로 `NoticeIdentity`를 위반합니다. `ResetReissuedId`는 재등록 때 세대를 초기화해 `NoticeGeneration`을 위반합니다. 이 모델에서 재등록은 상태·커서·전송 횟수를 바꾸지 않습니다.
+`TrustForeignId`, `IgnoreNoticeHash`, `RejectReissue`는 각각 다른 ID 허용, 해시 불일치 허용, 정상 재발급 거부로 `NoticeIdentity`를 위반합니다. `ResetReissuedId`는 재등록 때 세대를 초기화해 `NoticeGeneration`을 위반합니다. `ReadmitFromZero`는 뒤 조각을 첫 조각으로 오인하고 `AdvanceAcceptedId`는 마지막 접수 뒤 존재하지 않는 다음 ID를 요구합니다. `RejectPublished`는 게시본이 달라졌다는 이유로 정상 복구를 거부합니다. 세 경우 모두 `NoticeIdentity`를 위반합니다. 재등록은 상태·커서·전송 횟수를 바꾸지 않습니다.
 
-실제 해시 바이트, ID 길이와 원본 ID의 본문 불일치 표시는 모델 밖입니다. `src/store/tests/flow/recovery.rs`에서 전송 전 실패가 확정된 뒤의 재발급과 접수, 이전 형식의 해시와 잘못된 ID를 검사합니다. `src/store/delivery/tests.rs`에서 SDK가 재발급 ID를 만들 수 없는 길이의 요청과 최대 세대를 확인합니다.
+`0012_waiting_admission.sql`과 `record_waiting.sql`은 최초 안내의 요청 ID, 방, 스레드, 본문 해시와 조각 수를 묶은 검증값을 답장과 같은 트랜잭션에 저장합니다. `find_reply.sql`과 `waiting_admission.sql`은 각각 재등록과 발송에서 이 값을 읽습니다. 실제 해시 바이트, ID 길이, 이전 스키마의 누락된 근거와 원본 ID의 본문 불일치 표시는 모델 밖입니다. `src/store/tests/flow/templates.rs`에서 500자와 501자 경계, 부분·최종 접수, 재발급과 롤백, 11번 이관까지 적용한 DB 복구를 검사합니다. 등록 근거가 없는 미정산 재발급 안내는 `src/store/delivery/legacy.rs`에서 수신함 또는 선점한 대기열의 원문을 조회합니다. 검사기와 발송기는 같은 명령 해석기, 접두사, 방·스레드와 안내 키를 사용합니다. 10번까지의 조건부 입력과 11번 이후의 `legacy_if`를 구분합니다. 수신 작업이 먼저 복구되면 원래 안내를 확인하고 원문을 지우기 전에 검증값을 기록합니다. 아직 재발급하지 않은 원래 ID도 포함합니다. 이후 Iris가 전송 전 실패를 확정하면 원문을 다시 읽지 않고 같은 안내의 재발급 여부를 검증합니다. 이 조회와 검증값 복원은 Rust에서 정상·오류 사례를 확인합니다. `src/store/tests/flow/recovery.rs`에서 전송 전 실패가 확정된 뒤의 재발급과 접수, 이전 형식의 해시와 잘못된 ID를 검사합니다. `src/store/delivery/tests.rs`에서 SDK가 재발급 ID를 만들 수 없는 길이의 요청과 최대 세대를 확인합니다.
 
 ## 이력 검사와 발송 순서
 
@@ -42,6 +42,8 @@
 
 복구 거부를 모델링할 때 결과 미확정 여부를 계산하는 논리식을 괄호로 묶어 거부 상태도 도달 가능하게 했습니다. 이 조건이 빠지면 `RejectEvidence`를 검출하지 못합니다. `src/store/tests/flow/recovery.rs`는 재발급된 실제 행의 필드를 하나씩 바꿔 수신과 발송 작업자의 처리 순서를 모두 검사합니다. 재발급 세대 상한, 밀리초 단위의 시각과 실제 해시 변환은 Rust 시험에서 확인합니다.
 
-기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
+기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다. 게임 코드 `560d62e`와 검증 모델을 함께 반영한 위 커밋에서 정상 설정 4개와 반례 45개를 대조했습니다. 분할 안내와 게시 변경 반례 3개를 더해 현재 총 48개를 검사합니다. `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
 
-`src/messages/chunks.rs`의 `split`은 `src/store/delivery/payload.rs`에서 쓰던 500자 분할 규칙을 그대로 사용합니다. 답변·현황·게임 재개에서 오답과 안내를 머리말에 모으고 최신 문답을 마지막 줄에 배치합니다. 최대 250자인 질문과 짧은 판정은 한 줄에 들어가므로 분할 시에도 마지막 조각에 함께 남습니다. `food_status_keeps_wrong_guesses_above_history_and_question_27_at_the_bottom`에서 한 건과 두 건을 대조합니다. 빈 줄은 한 건에 들어갈 때만 넣고, 제목을 포함해 500자를 넘기면 제목 유무에 따른 발송 건수와 줄 경계를 저장 전에 비교합니다. 이미 저장한 본문에는 제목을 다시 붙이지 않습니다. `src/store/delivery/tests.rs`에서 제목에 따른 발송 횟수와 이관된 조각의 발송 위치·요청 ID를 검사합니다. 기존 대기 안내는 `src/turn/legacy.rs`에서 이미 접수된 묶음을 복구할 때만 생성합니다. 모델의 승인과 커서 전이는 같습니다.
+`src/messages/chunks.rs`의 `split`은 `src/store/delivery/payload.rs`에서 쓰던 500자 분할 규칙을 그대로 빌린 반복자로 유지합니다. 답변·현황·게임 재개에서 오답과 안내를 머리말에 모으고 최신 문답을 마지막 줄에 배치합니다. 최대 250자인 질문과 짧은 판정은 한 줄에 들어가므로 분할 시에도 마지막 조각에 함께 남습니다. `food_status_keeps_wrong_guesses_above_history_and_question_27_at_the_bottom`에서 한 건과 두 건을 대조합니다. 빈 줄은 한 건에 들어갈 때만 넣고, 제목을 포함해 500자를 넘기면 제목 유무에 따른 발송 건수와 줄 경계를 저장 전에 비교합니다. 이미 저장한 본문에는 제목을 다시 붙이지 않습니다. `src/store/delivery/tests.rs`에서 제목에 따른 발송 횟수와 이관된 조각의 발송 위치·요청 ID를 검사합니다. 기존 대기 안내는 `src/turn/legacy.rs`에서 이미 접수된 묶음을 복구할 때만 생성합니다. 모델의 승인과 커서 전이는 같습니다.
+
+새 본문은 `templates.db`에서 검증한 스냅샷으로 완성한 뒤 발송 원장에 저장합니다. 이미 저장한 대기 안내와 답장 조각의 본문 및 요청 ID는 게시나 롤백 때 다시 만들지 않습니다. 렌더링 오류로 격리된 본답은 발송 대상에 추가하지 않습니다. 런타임 정리와 통계 보존의 대기 시각은 서로 독립적이며 발송 상태를 변경하지 않습니다. `iris-client-rs` 0.3.6과 `iris-shared-h3` 0.3.4 갱신 후에도 전송 직전 기한 만료와 미발신 판정 계약은 동일합니다.

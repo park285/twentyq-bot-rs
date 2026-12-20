@@ -1,11 +1,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::LazyLock;
 
-use rand::seq::IteratorRandom;
 use serde::Deserialize;
 
 use crate::category::Category;
 use crate::command::TopicRequest;
-use crate::game::{PlaceKind, Topic};
+use crate::game::{PlaceKind, Topic, literal_key};
+
+mod groups;
+pub(crate) use groups::selection;
 
 const SOURCES: [&str; 7] = [
     include_str!("../assets/topics/concept.json"),
@@ -17,17 +20,46 @@ const SOURCES: [&str; 7] = [
     include_str!("../assets/topics/saza.json"),
 ];
 
+const RETIRED: &str = include_str!("../assets/topic-archive.json");
+
 const BROAD: &str = "동물 식물 곤충 새 물고기 음식 과일 채소 고기 과자 음료 물건 가구 전자제품 도구 옷 장소 학교 공원 회사 개념 감정 운동 영화 속담 사자성어 관용어 견과류 생선 소스 한과 차 도시 수도 항구도시 마을 열대어 색 숫자 계절 날씨 소리 냄새 맛 문자 언어 스포츠 게임 놀이 여가 취미 인간관계 직업 직장생활 학교생활 악기 예술 음악 종교 경제 기술 과학 문학 역사 문화 정치 철학 윤리 심리 사회";
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Entry {
     name: String,
     details: serde_json::Map<String, serde_json::Value>,
 }
 
+fn read_topics(source: &str) -> Result<impl Iterator<Item = Topic>, jsonv::Invalid> {
+    let groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source)?;
+    Ok(groups.into_iter().flat_map(|(category, entries)| {
+        entries.into_iter().map(move |entry| Topic {
+            name: entry.name.trim().to_owned(),
+            category,
+            details: entry.details,
+        })
+    }))
+}
+
+fn aliases(topic: &Topic) -> impl Iterator<Item = &str> {
+    topic
+        .details
+        .get("aliases")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+}
+
+fn answer_names(topic: &Topic) -> impl Iterator<Item = &str> {
+    std::iter::once(topic.name.as_str()).chain(aliases(topic))
+}
+
 pub struct Catalog {
     topics: Vec<Topic>,
     names: HashMap<String, usize>,
+    pools: BTreeMap<Category, groups::Pool>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -42,57 +74,42 @@ impl Catalog {
     pub fn load() -> Result<Self, CatalogError> {
         let mut topics = Vec::new();
         for source in SOURCES {
-            let groups: BTreeMap<Category, Vec<Entry>> = jsonv::from_str(source)?;
-            for (category, entries) in groups {
-                topics.extend(
-                    entries
-                        .into_iter()
-                        .map(|entry| Topic {
-                            name: entry.name.trim().to_owned(),
-                            category,
-                            details: entry.details,
-                        })
-                        .filter(eligible),
-                );
-            }
+            topics.extend(read_topics(source)?.filter(has_clear_scope));
         }
-        if Category::ALL
-            .iter()
-            .any(|&category| !topics.iter().any(|topic| topic.category == category))
-        {
+        let catalog = Self::index(topics);
+        if !catalog.complete() {
             return Err(CatalogError::MissingCategory);
         }
-        Ok(Self::index(topics))
+        Ok(catalog)
     }
 
     fn index(topics: Vec<Topic>) -> Self {
         let mut names = HashMap::with_capacity(topics.len());
+        let mut pools = BTreeMap::<Category, groups::Pool>::new();
         for (index, topic) in topics.iter().enumerate() {
-            let key = crate::game::literal_key(&topic.name);
-            if !key.is_empty() {
+            pools.entry(topic.category).or_default().add(topic, index);
+            for key in answer_names(topic)
+                .map(literal_key)
+                .filter(|key| !key.is_empty())
+            {
                 names.entry(key).or_insert(index);
             }
         }
-        Self { topics, names }
+        Self {
+            topics,
+            names,
+            pools,
+        }
     }
 
     pub(crate) fn canonical_name(&self, name: &str) -> Option<&str> {
         self.names
-            .get(&crate::game::literal_key(name))
+            .get(&literal_key(name))
             .map(|&index| self.topics[index].name.as_str())
     }
 
     pub fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
-        let banned = excluded
-            .iter()
-            .map(|name| name.trim().to_lowercase())
-            .collect::<HashSet<_>>();
-        self.topics
-            .iter()
-            .filter(|topic| {
-                request.allows(topic.category) && !banned.contains(&topic.name.to_lowercase())
-            })
-            .choose(&mut rand::rng())
+        self.select_group(request, None, excluded)
     }
 }
 
@@ -109,6 +126,13 @@ fn quality_key(text: &str) -> String {
 }
 
 pub fn eligible(topic: &Topic) -> bool {
+    has_clear_scope(topic)
+        && !ARCHIVE
+            .excluded
+            .contains(&(topic.category, literal_key(&topic.name)))
+}
+
+fn has_clear_scope(topic: &Topic) -> bool {
     let name = topic.name.trim();
     if name.is_empty()
         || matches!(
@@ -161,112 +185,85 @@ impl Topic {
     }
 }
 
-type Archive = BTreeMap<Category, BTreeMap<String, Topic>>;
+#[derive(Clone)]
+struct AnswerOwner {
+    category: Category,
+    target: String,
+}
+
+#[derive(Default)]
+struct Archive {
+    by_hash: BTreeMap<Category, BTreeMap<String, Topic>>,
+    excluded: HashSet<(Category, String)>,
+    owners: HashMap<String, Option<AnswerOwner>>,
+}
+
+static ARCHIVE: LazyLock<Archive> = LazyLock::new(archive);
+
+impl Archive {
+    fn index_answers(&mut self, topic: &Topic) {
+        let owner = AnswerOwner {
+            category: topic.category,
+            target: literal_key(&topic.name),
+        };
+        for name in answer_names(topic) {
+            self.owners
+                .entry(literal_key(name))
+                .and_modify(|entry| *entry = None)
+                .or_insert_with(|| Some(owner.clone()));
+        }
+    }
+
+    fn insert(&mut self, topic: Topic) {
+        let hash = crate::scope::digest(topic.name.as_bytes());
+        self.by_hash
+            .entry(topic.category)
+            .or_default()
+            .entry(hash)
+            .or_insert(topic);
+    }
+}
 
 fn archive() -> Archive {
-    let mut archive = Archive::new();
+    let mut archive = Archive::default();
     for source in SOURCES {
-        let groups: BTreeMap<Category, Vec<Entry>> =
-            jsonv::from_str(source).expect("embedded topic catalog must be valid");
-        for (category, entries) in groups {
-            index_archive(archive.entry(category).or_default(), category, entries);
+        for topic in read_topics(source).expect("embedded topic catalog must be valid") {
+            archive.index_answers(&topic);
+            archive
+                .excluded
+                .extend(aliases(&topic).map(|name| (topic.category, literal_key(name))));
+            archive.insert(topic);
         }
+    }
+    for topic in read_topics(RETIRED).expect("embedded topic archive must be valid") {
+        archive
+            .excluded
+            .insert((topic.category, literal_key(&topic.name)));
+        archive.insert(topic);
     }
     archive
 }
 
-fn index_archive(topics: &mut BTreeMap<String, Topic>, category: Category, entries: Vec<Entry>) {
-    for entry in entries {
-        let name = entry.name.trim();
-        let key = crate::scope::digest(name.as_bytes());
-        topics.entry(key).or_insert_with(|| Topic {
-            category,
-            name: name.to_owned(),
-            details: entry.details,
-        });
-    }
-}
-
 impl Catalog {
+    pub(crate) fn ambiguous_target(key: &str) -> bool {
+        matches!(ARCHIVE.owners.get(key), Some(None))
+    }
+
+    pub(crate) fn accepts_alias(category: Category, target: &str, alias: &str) -> bool {
+        if Self::ambiguous_target(target) {
+            return false;
+        }
+        match ARCHIVE.owners.get(alias) {
+            None => true,
+            Some(Some(owner)) => owner.category == category && owner.target == target,
+            Some(None) => false,
+        }
+    }
+
     pub(crate) fn archived_topic(category: Category, hash: &str) -> Option<&'static Topic> {
-        static ARCHIVE: std::sync::LazyLock<Archive> = std::sync::LazyLock::new(archive);
-        ARCHIVE.get(&category)?.get(hash)
+        ARCHIVE.by_hash.get(&category)?.get(hash)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    impl Catalog {
-        pub(crate) fn pin_replay_topic(
-            &mut self,
-            category: Category,
-            reference: Option<&str>,
-        ) -> String {
-            let topic = match reference {
-                Some(hash) => Self::archived_topic(category, hash)
-                    .expect("validated replay topic")
-                    .clone(),
-                None => self
-                    .topics
-                    .iter()
-                    .find(|topic| topic.category == category)
-                    .unwrap()
-                    .clone(),
-            };
-            let target = topic.name.clone();
-            *self = Self::index(vec![topic]);
-            target
-        }
-    }
-
-    #[test]
-    fn all_categories_have_eligible_local_choices_and_respect_exhaustion() {
-        let catalog = Catalog::load().unwrap();
-        for category in Category::ALL {
-            let request = TopicRequest::Specific(category);
-            let first = catalog.select(request, &[]).unwrap();
-            assert_eq!(first.category, category);
-            let banned: Vec<_> = catalog
-                .topics
-                .iter()
-                .filter(|topic| topic.category == category)
-                .map(|topic| topic.name.to_uppercase())
-                .collect();
-            assert!(catalog.select(request, &banned).is_none());
-        }
-    }
-
-    #[test]
-    fn every_catalog_place_has_a_kind_and_legacy_topics_retain_their_scope() {
-        for (category, entries) in archive() {
-            for mut topic in entries.into_values() {
-                let kind = topic.declared_place_kind();
-                assert_eq!(
-                    kind.is_some(),
-                    category == Category::Place,
-                    "{}",
-                    topic.name
-                );
-                topic.details.remove("place_kind");
-                assert_eq!(topic.place_kind(), kind, "{}", topic.name);
-            }
-        }
-    }
-
-    #[test]
-    fn rejects_ambiguous_and_overly_broad_topics() {
-        for (category, name) in [
-            (Category::Object, "배"),
-            (Category::Concept, "밤"),
-            (Category::Food, "견 과 류?"),
-        ] {
-            assert!(!eligible(&Topic {
-                name: name.into(),
-                category,
-                details: serde_json::Map::new()
-            }));
-        }
-    }
-}
+mod tests;

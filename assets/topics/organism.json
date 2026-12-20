@@ -5,7 +5,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "인간"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -13,7 +17,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "사람과 함께 살도록 길들여진 동물로 품종이나 나이에 제한을 두지 않습니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -21,7 +27,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -29,7 +36,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -37,7 +45,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "사람을 태우거나 수레를 끄는 데 길들여 온 발굽동물입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -45,7 +55,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -53,7 +64,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -61,7 +73,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -69,7 +82,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -77,7 +91,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -85,7 +100,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -93,7 +109,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -101,7 +118,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -109,7 +127,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -117,7 +136,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -125,7 +145,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -133,7 +154,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -141,7 +163,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -149,15 +172,18 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "곰",
+      "name": "불곰",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "갈색 계통의 털이 나고 어깨에 근육이 불룩하게 발달한 큰 곰입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -165,7 +191,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -173,7 +200,15 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "판다곰",
+          "자이언트판다",
+          "대왕판다",
+          "팬더"
+        ],
+        "answer_scope": "흑백 털에 눈 주위가 검은 곰을 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -181,7 +216,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -189,7 +225,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -197,7 +234,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -205,7 +243,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -213,7 +252,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -221,7 +261,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -229,7 +270,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -237,7 +279,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "사람과 가까운 유인원과 구분해 일상에서 원숭이라 부르는 동물을 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -245,7 +289,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -253,7 +298,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -261,7 +307,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -269,7 +316,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -277,7 +325,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -285,15 +334,18 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "사슴",
+      "name": "꽃사슴",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "성체가 되어도 여름털에 흰 반점이 나타나는 사슴입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -301,7 +353,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -309,7 +362,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -317,7 +371,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 강과 하천에서 먹이를 찾고 땅 위에서도 생활하는 포유류입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -325,7 +381,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 바다에 살며 바위로 먹이의 껍데기를 깨기도 하는 포유류입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -333,7 +391,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -341,7 +400,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "동아시아에서 볼 수 있는 개와 가까운 야생 동물입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -349,7 +410,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "아메리카너구리"
+        ],
+        "answer_scope": "북아메리카 원산으로 꼬리에 줄무늬가 있는 동물입니다. 너구리와 구분합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -357,7 +423,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -365,15 +432,19 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "날개로 날아다니는 포유류를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "고래",
+      "name": "혹등고래",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "가슴지느러미가 매우 길고 수컷이 긴 노래를 부르는 것으로 알려진 대형 고래입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -381,7 +452,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "물 밖으로 뛰어오르거나 무리 지어 헤엄치는 것으로 잘 알려진 소형 고래류입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -389,7 +462,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "작은 귓바퀴가 있고 털이 촘촘한 물개류를 가리킵니다. 바다사자나 바다표범과 구분합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -397,7 +472,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "귓바퀴가 있고 큰 앞지느러미로 헤엄치는 바다 포유류입니다. 물개와 바다표범은 제외합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -405,7 +482,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "물범"
+        ],
+        "answer_scope": "바깥으로 드러난 귓바퀴가 없고 뒷지느러미를 앞으로 굽히기 어려운 물범류입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -413,7 +495,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -421,7 +504,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -429,7 +513,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -437,7 +522,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -445,7 +531,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -453,7 +540,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -461,7 +549,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -469,7 +558,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -477,7 +567,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -485,7 +576,431 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "당나귀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "노새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "물소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "들소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "순록",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "산양",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "노루",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "사막여우",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "스라소니",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "삵",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "살쾡이"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "담비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "몽구스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "나무늘보",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "아르마딜로",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "개미핥기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "천산갑",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "카피바라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "친칠라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "기니피그",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "모르모트"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "프레리도그",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "하늘다람쥐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "레서판다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "레드판다"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "웜뱃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "오리너구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "가시두더지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "여우원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "개코원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "일각고래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "범고래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "대왕고래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "흰긴수염고래"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "흰돌고래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "벨루가"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바다코끼리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "혹멧돼지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "사향노루",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "보노보",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "피그미침팬지"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "코요테",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "흡혈박쥐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바위너구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "땅돼지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "오카피",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "안경원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "주머니쥐",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "코주부원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "마멋",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "향유고래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -493,7 +1008,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -501,7 +1017,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "농가에서 알이나 고기를 얻기 위해 길러 온 집오리를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -509,7 +1027,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -517,7 +1036,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -525,7 +1045,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -533,7 +1054,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -541,7 +1063,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -549,7 +1072,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -557,7 +1081,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 죽은 동물을 먹으며 머리에 깃털이 드문 대형 맹금류를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -565,7 +1091,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "공중에서 빠르게 급강하해 새를 사냥하는 매를 가리킵니다. 참매와 구별합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -573,7 +1101,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "머리가 둥글고 귀처럼 솟은 깃털이 없는 야행성 새를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -581,7 +1111,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "머리 양옆에 귀처럼 솟은 깃털이 두드러지는 부엉이를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -589,7 +1121,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -597,7 +1130,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -605,7 +1139,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -613,7 +1148,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "공작새"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -621,7 +1160,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "고니"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -629,7 +1172,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -637,15 +1181,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "학",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "학"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -653,7 +1193,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -661,7 +1202,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -669,7 +1211,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -677,7 +1220,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -685,7 +1229,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -693,7 +1238,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "숲에서 짧고 둥근 날개와 긴 꼬리로 빠르게 방향을 바꿔 사냥하는 맹금류입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -701,7 +1248,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -709,7 +1257,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -717,7 +1266,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "홍학"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -725,7 +1278,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "사다새"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -733,7 +1290,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -741,7 +1299,294 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "꾀꼬리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "뻐꾸기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "직박구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "박새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "검은 머리에 흰 뺨이 있고 가슴에 검은 줄이 있는 작은 새입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "원앙",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "청둥오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷의 머리에 녹색 광택이 나고 물가에서 생활하는 야생 오리입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "가마우지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "왜가리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "백로",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "저어새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "솔개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "황조롱이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "큰부리새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "에뮤",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "키위새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "뉴질랜드에 사는 날지 못하는 새입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "동박새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "물까치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "흰머리수리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "참수리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "신천옹",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "앨버트로스",
+          "알바트로스"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "두견새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "쇠오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "메추라기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "뜸부기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "파랑새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "어치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "후투티",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "딱새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "동고비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "때까치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "넓적부리황새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -749,7 +1594,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "비늘이 있고 다리 없이 긴 몸통으로 움직이는 파충류를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -757,23 +1604,29 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "긴 꼬리와 네 다리를 가진 소형 파충류로, 발가락에 흡착 구조가 발달한 도마뱀붙이와 구분합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "악어",
+      "name": "나일악어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "아프리카의 강과 호수 등에 사는 큰 악어입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "거북",
+      "name": "육지거북",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "단단하고 주로 위로 볼록한 등딱지가 있으며 뭍에서 생활하는 거북입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -781,7 +1634,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -789,7 +1643,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -797,7 +1652,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "논이나 연못에서 볼 수 있는 개구리로, 주로 나무 위를 오르는 청개구리나 큰 황소개구리와 구별합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -805,7 +1662,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -813,7 +1671,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -821,23 +1680,282 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "장수도롱뇽",
+      "name": "인도코브라",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "목을 펼쳤을 때 등에 안경 모양 무늬가 나타나기도 하는 코브라입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "상어",
+      "name": "방울뱀",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "아나콘다",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "도마뱀붙이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "게코"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "목도리도마뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "코모도왕도마뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "코모도드래곤"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "자라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "등딱지가 가죽처럼 말랑하고 주로 민물에 사는 파충류입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바다거북",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "청개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "황소개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "구렁이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "살모사",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "유혈목이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "비단뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "카이만",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "가비알",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "악어거북",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "뱀목거북",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "남생이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "금개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "무당개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "독화살개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "유리개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "아홀로틀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "우파루파",
+          "멕시코도롱뇽"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "산개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "발톱개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "뿔도마뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "투아타라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "백상아리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "톱니가 있는 삼각형 이빨과 흰 배를 가진 대형 상어입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -845,7 +1963,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "다랑어"
+        ],
+        "answer_scope": "다랑어류 물고기를 통틀어 부르는 이름입니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -853,7 +1976,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -861,7 +1985,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -869,7 +1994,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -877,7 +2003,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "넙치"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
@@ -885,7 +2015,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -893,7 +2024,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "몸통이 길고 입 주변에 수염이 있는 민물고기로, 관상용으로 기르는 금붕어와 구별합니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -901,15 +2034,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "열대어",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -917,7 +2043,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -925,7 +2052,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "머리가 말과 닮은 바닷물고기를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -933,7 +2062,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -941,7 +2071,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -949,7 +2080,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -957,7 +2089,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -965,7 +2098,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -973,7 +2107,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -981,7 +2116,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "민물과 바다를 오가며 자라는 뱀장어를 가리킵니다.",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -989,7 +2126,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -997,143 +2135,1085 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "문어",
+      "name": "개복치",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "오징어",
+      "name": "흰동가리",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "클라운피시"
+        ],
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "낙지",
+      "name": "고래상어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "새우",
+      "name": "철갑상어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "게",
+      "name": "날치",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "랍스터",
+      "name": "피라냐",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "가재",
+      "name": "전기뱀장어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "조개",
+      "name": "아귀",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "굴",
+      "name": "명태",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "홍합",
+      "name": "꽁치",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "전복",
+      "name": "가자미",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "불가사리",
+      "name": "가물치",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "해파리",
+      "name": "쏘가리",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "산호",
+      "name": "은어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "성게",
+      "name": "산천어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "말미잘",
+      "name": "빙어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
-      "name": "따개비",
+      "name": "숭어",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "전어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "도루묵",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "쥐치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "청어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "쏠배감펭",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "먹장어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "꼼장어",
+          "곰장어"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "곰치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "빨판상어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "귀상어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "청새치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "만새기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "물총고기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "구피",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "금눈돔",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "도치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "배 쪽에 바위에 붙을 수 있는 빨판이 있는 둥글고 통통한 바닷물고기입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "블루길",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "매머드",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "맘모스"
+        ],
+        "answer_scope": "긴 엄니로 잘 알려진 멸종한 코끼리의 친척입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "도도새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "도도"
+        ],
+        "answer_scope": "날지 못했고 지금은 멸종한 모리셔스섬의 새입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "티라노사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "티라노",
+          "티렉스",
+          "T-Rex"
+        ],
+        "answer_scope": "큰 머리와 짧은 앞다리로 알려진 육식 공룡입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "트리케라톱스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "얼굴에 뿔이 세 개 달린 초식 공룡입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "스테고사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "등에 큰 골판이 늘어서 있고 꼬리에 가시가 있던 공룡입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "브라키오사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "목이 길고 앞다리가 뒷다리보다 긴 초식 공룡입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "프테라노돈",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "공룡이 살던 시대에 날아다니던 익룡의 한 종류입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "벨로키랍토르",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "벨로시랩터",
+          "벨로키랩터"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "안킬로사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "파라사우롤로푸스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "디플로도쿠스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "알로사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "스피노사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "이구아노돈",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "모사사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "플레시오사우루스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "시조새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "메갈로돈",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "검치호",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "검치호랑이"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "털코뿔소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "주머니늑대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "태즈메이니아호랑이",
+          "태즈메이니아주머니늑대"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "큰바다쇠오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "여행비둘기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "야크",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "사향소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "말코손바닥사슴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "무스"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "호저",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "산미치광이"
+        ],
+        "answer_scope": "몸에 긴 가시가 난 설치류로, 고슴도치와는 다른 동물입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "밍크",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "모피로도 알려진 족제빗과 동물을 가리킵니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "페럿",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "페릿"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "사향고양이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "쿼카",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "날여우원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "앞다리와 뒷다리 사이의 넓은 막을 펴고 나무 사이를 활공하는 동물입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "긴팔원숭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "북극여우",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "추운 툰드라에 살고 계절에 따라 털갈이를 하는 여우를 가리킵니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "갈기늑대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "남아메리카에 살며 긴 다리와 목덜미의 검은 갈기가 특징인 갯과 동물입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바다이구아나",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "갈라파고스 제도에서 바다에 들어가 해조류를 먹는 이구아나를 뜻합니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "가시복",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "부풀었을 때 몸을 덮은 긴 가시가 곤두서는 물고기입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "해오라기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "검은머리물떼새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "물까마귀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "계곡에서 잠수해 먹이를 찾는 작은 새입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "굴뚝새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "칼새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "낫처럼 길고 굽은 날개로 공중에서 빠르게 날며 곤충을 잡는 새를 뜻합니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "노랑할미새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "오목눈이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸이 둥글고 꼬리가 긴 작은 새를 가리킵니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "물닭",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물가에서 살며 이마와 부리가 하얗고 몸은 검은 새입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "논병아리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "가창오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "개개비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바다오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "코뿔새",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "화식조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "극락조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "군함조",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "능구렁이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "바다뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "뿔개구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "팩맨개구리"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "날도마뱀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "갈비뼈로 지탱하는 옆구리의 막을 펼쳐 활공하는 도마뱀입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "산갈치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "말뚝망둥어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "갯벌 위를 가슴지느러미로 움직이고 머리 위쪽에 눈이 튀어나온 물고기입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "우럭",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "조피볼락"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "삼치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "민어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "조기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "참조기"
+        ],
+        "answer_scope": "굴비를 만드는 데 흔히 쓰는 참조기라는 물고기를 가리킵니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "전갱이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "방어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "겨울철 횟감으로도 잘 알려진 바닷물고기를 가리킵니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "황새치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "양미리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "학꽁치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "버들치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "납자루",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "꺽지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "칠성장어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "입이 둥근 빨판 모양이고 몸 양쪽에 아가미구멍이 일곱 개씩 있는 동물입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "베타",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷끼리 싸우는 습성으로 알려진 관상용 민물고기입니다.",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "실러캔스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "실라칸스"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "피라루쿠",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "만타가오리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "쥐가오리"
+        ],
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "환도상어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
+      }
+    },
+    {
+      "name": "톱상어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "척추동물"
       }
     },
     {
@@ -1141,23 +3221,18 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
-      "name": "벌",
+      "name": "배추흰나비",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "나비",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "애벌레가 배추와 같은 식물의 잎을 먹고 날개가 흰 나비입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1165,7 +3240,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 밤에 활동하고 더듬이 끝이 나비처럼 뭉툭하지 않은 날개 달린 곤충입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1173,7 +3250,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "긴 배와 두 쌍의 날개가 있는 곤충입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1181,7 +3260,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1189,7 +3269,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1197,7 +3278,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "낫처럼 생긴 앞다리로 먹이를 잡는 곤충입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1205,7 +3288,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1213,7 +3297,12 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "집 안팎의 음식물 등에 모이는 집파리를 가리킵니다.",
+        "aliases": [
+          "집파리"
+        ],
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1221,7 +3310,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1229,15 +3319,18 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
-      "name": "딱정벌레",
+      "name": "폭탄먼지벌레",
       "details": {
-        "source": "twentyq_generic_quality_v2",
+        "source": "twentyq_curated",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "위협을 받으면 배 끝에서 뜨거운 액체를 분사하는 딱정벌레입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1245,7 +3338,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1253,7 +3347,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "둥글고 도톰한 몸에 광택이 나는 딱지날개가 있으며 장수풍뎅이처럼 긴 뿔은 없습니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1261,7 +3357,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷의 머리에 끝이 갈라진 큰 뿔이 있는 풍뎅이입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1269,55 +3367,9 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "거미",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "전갈",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "지네",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "달팽이",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "지렁이",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "노래기",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷의 큰턱이 사슴뿔처럼 길게 자라는 곤충입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1325,7 +3377,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1333,7 +3386,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1341,7 +3395,11 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "aliases": [
+          "개똥벌레"
+        ],
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1349,7 +3407,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1357,7 +3416,1382 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "벼룩",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "빈대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "말벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꿀벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "땅강아지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "하늘소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "쇠똥구리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "대벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물방개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "누에",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "고치를 짓는 누에나방의 애벌레를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "방아깨비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "송충이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "호랑나비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "장구애비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물장군",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "노린재",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "길앞잡이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "비단벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꽃무지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "사마귀붙이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "집게벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "날도래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "초파리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "등에",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "가위벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "잎을 둥글게 잘라서 집을 짓는 벌을 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "쌍살벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "문어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "둥근 머리 모양 부분과 여덟 개의 굵은 팔이 있으며 낙지나 주꾸미와 구별합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "오징어",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "길쭉한 몸통과 열 개의 팔이 있는, 한국에서 흔히 보는 오징어를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "낙지",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "새우",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸이 옆으로 납작하고 긴 수염이 있으며 배를 재빨리 구부려 뒤로 헤엄치는 갑각류입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꽃게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "등딱지 양쪽 끝이 뾰족하고 마지막 다리 한 쌍이 헤엄치기에 알맞게 납작한 게입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "랍스터",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "바닷가재",
+          "로브스터"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "가재",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 민물에 사는 집게발이 큰 갑각류입니다. 바닷가재와 구분합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "모시조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "갯벌에서 많이 잡히며 국물을 내는 데 쓰는 두 장의 껍데기를 가진 조개입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "굴",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "바닷가 바위 등에 붙어서 사는 두 장의 껍데기를 가진 연체동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "홍합",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "전복",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "불가사리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸통을 중심으로 여러 팔이 별 모양으로 뻗고 아래쪽 관족으로 이동하는 바다 동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "해파리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "산호",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "성게",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "둥근 껍데기에 움직이는 가시가 빽빽이 돋은 바다 동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "말미잘",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "따개비",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "거미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "전갈",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "지네",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "달팽이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "지렁이",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "노래기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "갯지렁이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "해삼",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "바다 밑바닥에서 살며 몸이 길쭉하고 표면에 돌기가 있는 극피동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "소라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "투구게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "소라게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "갯가재",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "크릴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "크릴새우"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "진드기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "공벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸을 공처럼 둥글게 말 수 있고 축축한 육지에서 사는 작은 갑각류입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "거머리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "민달팽이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "플라나리아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "쥐며느리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "돌 밑이나 낙엽 밑에 살며 공벌레와 달리 몸을 완전히 둥글게 말지 못합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "우렁이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "가리비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "주꾸미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "한치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꼴뚜기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "앵무조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "개불",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "바다나리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "멍게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "해면동물",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "대게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "바지락",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "대왕오징어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물벼룩",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "곰벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "다리가 여덟 개 달려 있고 아주 작은 몸을 말려 건조한 환경을 견디는 완보동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "군소",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "바다토끼"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "암모나이트",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "나선 모양의 껍데기 화석으로 잘 알려진 멸종한 바다 동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "삼엽충",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "고생대 바다에서 살았던 멸종한 절지동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "바다전갈",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "각다귀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "깔따구",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "강도래",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물자라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷이 등 위에 알을 지고 다니는 수서 곤충입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "게아재비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "송장헤엄치게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "등을 아래로 향하고 물속을 헤엄치는 곤충입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물맴이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "실잠자리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸이 가늘고 대개 쉴 때 날개를 등 위에 모으는 잠자리를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "개미귀신",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "모래에 깔때기 모양의 함정을 파서 작은 곤충을 잡는 명주잠자리의 애벌레입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "거품벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "팥바구미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "풀잠자리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꽃매미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "여치",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "베짱이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꼽등이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "곱등이"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "좀벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "머릿니",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "쌀바구미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "쌀 같은 곡물의 낟알을 파먹는 작은 바구미를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "도토리거위벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "나무좀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "호박벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "몸에 털이 많고 꽃에서 꿀과 꽃가루를 모으는 벌입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "맵시벌",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "호랑거미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "깡충거미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "물거미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "타란툴라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "응애",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "식물의 잎 등에서 볼 수 있는 작은 거미강 동물을 뜻합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "투구새우",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "부채새우",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "쏙",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "갯벌에 굴을 파고 사는 갑각류로 갯가재와 구별합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "다슬기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "갯강구",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "바닷가 바위 틈에 살며 여러 쌍의 다리로 빠르게 기어 다니는 갑각류입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "농게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "수컷의 한쪽 집게발이 매우 큰 갯벌의 게입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "달랑게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "참게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "피조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꼬막",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "맛조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "대합",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "백합조개"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "키조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "재첩",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "진주조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "갑오징어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "빗해파리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "갯민숭달팽이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "바다민달팽이"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "미더덕",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "거미불가사리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "가운데 둥근 판과 가늘고 긴 팔이 뚜렷하게 나뉘는 바다 동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "촌충",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "조충"
+        ],
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "회충",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "요충",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "히드라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "민물에 살고 촉수로 먹이를 잡는 작은 자포동물입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "러브버그",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "붉은등우단털파리"
+        ],
+        "answer_scope": "여기서는 암수가 붙어서 다니는 모습으로 잘 알려진 붉은등우단털파리를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "도롱이벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "도롱이나방 애벌레"
+        ],
+        "answer_scope": "잎이나 나뭇가지로 주머니 같은 집을 만들고 들어가 사는 도롱이나방의 애벌레입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "꽃등에",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "벌처럼 생겼지만 날개가 한 쌍이고 꽃에 자주 찾아오는 곤충입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "파리매",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "실지렁이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물 밑의 진흙 속에서 사는 가늘고 붉은 지렁이류를 가리킵니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "바다반디",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물속에서 빛을 내는 아주 작은 갑각류로, 곤충인 반딧불이와 구분합니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "거북손",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "바닷가 바위에 붙어 살며 거북의 발을 닮은 갑각류입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "야자집게",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "코코넛크랩"
+        ],
+        "answer_scope": "주로 육지에서 생활하며 튼튼한 집게를 가진 대형 갑각류입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "개오지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "표면이 매끈하고 껍데기 아래에 좁고 긴 입구가 있는 바다의 고둥입니다.",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "삿갓조개",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "조개벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "무척추동물"
+      }
+    },
+    {
+      "name": "창고기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "작은 물고기처럼 보이지만 척추뼈가 없고 몸을 따라 척삭이 뻗어 있는 바다 동물입니다.",
+        "subcategory": "무척추동물"
       }
     },
     {
@@ -1365,7 +4799,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1373,7 +4808,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1381,7 +4817,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1389,7 +4826,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1397,7 +4835,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1405,15 +4844,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "대나무",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1421,327 +4853,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "선인장",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "장미",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "튤립",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "국화",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "해바라기",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "민들레",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "진달래",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "개나리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "무궁화",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "연꽃",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "백합",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "난초",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "라벤더",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "코스모스",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "카네이션",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "수국",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "아카시아",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "목련",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "동백",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "철쭉",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "제비꽃",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "봉선화",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "고사리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "이끼",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "버섯",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "곰팡이",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "미역",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "다시마",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "김",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "파래",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "잔디",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "벼",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "밀",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "보리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "옥수수",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "콩",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "감자",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "고구마",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "토마토",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "딸기",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1749,7 +4862,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1757,7 +4871,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1765,7 +4880,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1773,7 +4889,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1781,7 +4898,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -1789,231 +4907,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "호박",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "오이",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "가지",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "배추",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "상추",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "양파",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "마늘",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "파",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "고추",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "당근",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "무",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "브로콜리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "양배추",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "깻잎",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "시금치",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "부추",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "미나리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "갈대",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "억새",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "클로버",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "토끼풀",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "민트",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "바질",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "로즈마리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "파슬리",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "고수",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "유채",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "목화",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2021,7 +4916,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2029,7 +4925,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2037,7 +4934,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2045,15 +4943,8 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
-      }
-    },
-    {
-      "name": "바나나나무",
-      "details": {
-        "source": "twentyq_generic_quality_v2",
-        "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2061,15 +4952,671 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
-      "name": "파인애플",
+      "name": "전나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "향나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "편백나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "느티나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "자작나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "플라타너스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "매화나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "매실나무"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "석류나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "오동나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "올리브나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "바오바브나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "유칼립투스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "아까시나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "한국에서 아카시아라고 흔히 부르는 흰 꽃송이가 달리는 나무입니다.",
+        "aliases": [
+          "아카시아"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "무화과나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "등나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "호랑가시나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "삼나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "잣나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "팽나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "회화나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "대추나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "복숭아나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "모과나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "라일락",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "탱자나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "측백나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "호두나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "자귀나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "맹그로브",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "월계수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "녹나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "두릅나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "대나무",
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "answer_scope": "줄기는 단단하지만 벼과에 속하며 마디가 뚜렷하고 죽순을 내는 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "선인장",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "장미",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "튤립",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "국화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "해바라기",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "민들레",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "진달래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "개나리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "무궁화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "연꽃",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "백합",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "난초",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "라벤더",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "코스모스",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "카네이션",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "수국",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "목련",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "동백",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "동백나무"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "철쭉",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "제비꽃",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "봉선화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "봉숭아"
+        ],
+        "answer_scope": "여름에 꽃이 피며 손톱에 물을 들이는 데 쓰는 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "고사리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "이끼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "잔디",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "벼",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "곡식인 쌀을 얻기 위해 기르는 식물을 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "밀",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "보리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "갈대",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물가나 습지에서 큰 무리를 이루며 자라는 벼과 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "억새",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "주로 산이나 들의 비교적 건조한 땅에서 볼 수 있는 벼과 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "클로버",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "토끼풀"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "민트",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "음료나 요리에 향을 더하는 허브 식물 무리를 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "바질",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "로즈마리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "파슬리",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "고수",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "잎과 씨를 요리에 쓰는 향이 강한 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "유채",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "목화",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "바나나나무",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "나무처럼 보이지만 잎집이 겹쳐 줄기처럼 서는 큰 풀로, 열매 자체와 구별합니다.",
+        "subcategory": "식물·균류·미생물"
       }
     },
     {
@@ -2077,7 +5624,1499 @@
       "details": {
         "source": "twentyq_generic_quality_v2",
         "category": "생물",
-        "quality": "generic_common_topic"
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "나팔꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "수선화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "수련",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "팬지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "채송화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "안개꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "금잔화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "맨드라미",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "붓꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "할미꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "양귀비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "해당화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "들깨",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "깻잎과 기름을 얻기 위해 재배하는 식물 자체를 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "강아지풀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "도꼬마리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "냉이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "쑥",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "쐐기풀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "부들",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "부레옥잠",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "개구리밥",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "파리지옥",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "끈끈이주걱",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "미모사",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "알로에",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "인삼",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "담쟁이덩굴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "은방울꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "접시꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "달맞이꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "물망초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "패랭이꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "작약",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "모란",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "히아신스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "천일홍",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "메밀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "메꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "강황",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "율무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "질경이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "옥잠화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "산세비에리아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "몬스테라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "거베라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "꽃무릇",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "능소화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "금어초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "해국",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "백일홍",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "송이버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "소나무 뿌리와 공생하며 가을에 자라는 향이 짙은 버섯입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "검은빵곰팡이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "빵에 솜털처럼 자라고 검은 포자낭을 만드는 곰팡이입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "파래",
+      "details": {
+        "source": "twentyq_generic_quality_v2",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "김이나 미역과 구별되는 초록빛의 얇은 바닷말입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "짚신벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "수많은 섬모로 헤엄치며 길쭉한 신발 모양을 한 단세포 생물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "아메바",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "대장균",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "효모",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "이스트"
+        ],
+        "answer_scope": "빵 반죽을 부풀리거나 술을 빚을 때 쓰는 단세포 균류를 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "유산균",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "당을 분해해 젖산을 만드는 세균을 가리킵니다.",
+        "aliases": [
+          "젖산균"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "푸른곰팡이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "송로버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "트러플"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "광대버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "영지버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "동충하초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "망태버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "상황버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "모자반",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "클로렐라",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "유글레나",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "연두벌레"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "우뭇가사리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "돌말",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "해캄",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "볼복스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "누룩곰팡이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "고초균",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "비피더스균",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "청각",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "사슴뿔처럼 가지가 갈라지는 녹색 바닷말을 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "메타세쿼이아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "메타세콰이아"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "주목",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "씨를 감싸는 붉은 가종피과 사철 푸른 잎이 특징인 나무입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "낙엽송",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "일본잎갈나무"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "느릅나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "오리나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "물푸레나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "가문비나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "뽕나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "칠엽수",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "때죽나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "배롱나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "목백일홍"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "이팝나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "산수유나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "산수유"
+        ],
+        "answer_scope": "이른 봄에 노란 꽃이 피고 가을에 붉은 열매가 달리는 나무입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "생강나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "산딸나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "보리수나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "고로쇠나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "닥나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "옻나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "구상나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "화살나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "남천",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "잎이 붉게 물들고 빨간 열매가 달리는 관상용 떨기나무를 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "개암나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "치자나무",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "찔레꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "찔레"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "으름덩굴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "칡",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "인동덩굴",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "인동초"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "겨우살이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "다른 나무의 가지에 붙어 물과 양분을 얻으며 스스로 광합성도 하는 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "박주가리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "열매가 벌어지면 가벼운 털이 달린 씨가 날아가는 덩굴식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "프리지어",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "후리지아"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "글라디올러스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "리시안셔스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "베고니아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "시클라멘",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "페튜니아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "제라늄",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "포인세티아",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "아네모네",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "카라꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "깔때기처럼 말린 포가 꽃을 감싸는 관상식물을 뜻합니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "금낭화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "복수초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "앵초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "노루귀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "참나리",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "얼레지",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "금계국",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "구절초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "개망초",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "닭의장풀",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "달개비"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "쇠뜨기",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "바랭이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "명아주",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "맥문동",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "까마중",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "피마자",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "아주까리"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "쇠비름",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "자운영",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "별꽃",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "수레국화",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "수세미오이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "수세미외"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "호리병박",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "부처손",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "고비",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "봄에 어린잎이 둥글게 말려 나오는 양치식물을 가리킵니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "조릿대",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "마름",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물 위에 잎이 뜨고 뿔처럼 뾰족한 열매가 달리는 수생 식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "검정말",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "소철",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "용설란",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "에델바이스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "네펜데스",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "벌레잡이통풀"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "통발",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "작은 주머니로 물속의 미세한 동물을 잡는 식충식물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "석이버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "구름버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "운지버섯"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "말굽버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "잎새버섯",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "매생이",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "톳",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "남세균",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "aliases": [
+          "남조류"
+        ],
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "야광충",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "answer_scope": "물결에 자극을 받으면 푸른빛을 내는 바닷속의 작은 생물입니다.",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "나팔벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
+      }
+    },
+    {
+      "name": "종벌레",
+      "details": {
+        "source": "twentyq_curated",
+        "category": "생물",
+        "quality": "generic_common_topic",
+        "subcategory": "식물·균류·미생물"
       }
     }
   ]

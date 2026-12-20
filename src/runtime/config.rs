@@ -30,7 +30,7 @@ impl Config {
         let model_timeout = Timeout::load(env).ok_or(workers::Error::Settings)?;
         workers.validate_llm(model_timeout.duration())?;
         let database = PathBuf::from(env.require("TWENTYQ_SQLITE_PATH")?);
-        if !database.is_absolute() {
+        if !crate::message_templates::valid_game_path(&database) {
             return Err(Error::Config);
         }
         let probes = SocketAddr::new(

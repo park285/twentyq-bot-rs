@@ -46,7 +46,15 @@ impl Claim {
         })
     }
     pub(crate) fn decode(&self, prefix: &str) -> Result<Incoming, Error> {
-        let turn = match &self.source {
+        Self::decode_source(&self.source, self.ordering_key(), prefix)
+    }
+
+    pub(super) fn decode_source(
+        source: &Source,
+        ordering_key: &str,
+        prefix: &str,
+    ) -> Result<Incoming, Error> {
+        let turn = match source {
             Source::Inbox {
                 message_token,
                 body,
@@ -59,7 +67,7 @@ impl Claim {
                     return Err(Error::Identity);
                 }
                 let scope = Scope::from_message(&message, prefix).map_err(|_| Error::Identity)?;
-                if token(&scope.id()) != self.ordering_key() {
+                if token(&scope.id()) != ordering_key {
                     return Err(Error::Identity);
                 }
                 if !matches!(message.json.message_type.as_str(), "" | "1") {

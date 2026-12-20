@@ -388,10 +388,10 @@ impl Store {
         &self,
         claim: &Claim,
         turn: &Turn,
-        text: String,
+        notice: crate::turn::WaitingNotice,
     ) -> Result<(), Error> {
         let lease = claim.lease.clone();
-        let mut replies = outbox::prepare(turn, &[Reply::Waiting(text)])?;
+        let mut replies = outbox::prepare(turn, &[Reply::Waiting(notice)])?;
         let reply = replies.pop().ok_or(Error::InvalidData)?;
         let id = turn.message_id.clone();
         let room = turn.scope.room().to_owned();

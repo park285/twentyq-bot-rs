@@ -53,9 +53,9 @@ impl Registration {
             return false;
         }
         if let Some(name) = canonical(&self.name.spelling) {
-            name.clone_into(&mut self.name.spelling);
+            self.name = Term::new(name.to_owned());
         }
-        true
+        !crate::topics::Catalog::ambiguous_target(&self.name.key)
     }
 
     pub(super) fn put(&self, tx: &Transaction<'_>, now: i64) -> Result<(), Error> {

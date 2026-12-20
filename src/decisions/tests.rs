@@ -1413,6 +1413,7 @@ fn observatory_comparison_keeps_observed_history_separate_from_expected_answers(
         .to_owned();
     let input = batch_input(&id, &request);
     assert_eq!(input["place_kind"], "generic");
+    assert_eq!(input["details"]["subcategory"], "생활공간·시설");
     assert_eq!(input["history"].as_array().unwrap().len(), 17);
     assert_eq!(input["history"], serde_json::to_value(&history).unwrap());
     let mut scores = calibration::Scorecard::default();
