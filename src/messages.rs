@@ -2,46 +2,19 @@ use std::fmt::Write;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
-use serde_json::Value;
 
 use crate::game::round::{MAX_WRONG_SHOWN, QuestionRecord, Round, WrongGuesses};
 use crate::scope::digest;
 use crate::turn::Reply;
 
+pub mod catalog;
 pub mod chunks;
 pub mod reports;
+mod specs;
 
-static MESSAGES: LazyLock<Value> = LazyLock::new(|| {
-    yaml_serde::from_str(include_str!("../assets/game-messages.yml"))
-        .expect("the built-in Korean message catalog must be valid YAML")
-});
-
-pub fn render(key: &str, replacements: &[(&str, &str)]) -> String {
-    let mut text = key
-        .split('.')
-        .fold(&MESSAGES["toon"], |v, part| &v[part])
-        .as_str()
-        .unwrap_or_else(|| panic!("missing built-in template {key}"));
-    let mut result = String::with_capacity(text.len());
-    while let Some((before, tail)) = text.split_once('{') {
-        let (name, after) = tail
-            .split_once('}')
-            .expect("template placeholder must close");
-        result.push_str(before);
-        let (_, value) = replacements
-            .iter()
-            .find(|(param, _)| *param == name)
-            .unwrap_or_else(|| panic!("missing argument {name} in {key}"));
-        result.push_str(value);
-        text = after;
-    }
-    result.push_str(text);
-    result
-}
-
-pub fn fixed(key: &str) -> String {
-    render(key, &[])
-}
+#[cfg(test)]
+use catalog::sample;
+use catalog::{Messages, Rendered};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +51,17 @@ pub fn help(prefix: &str) -> Reply {
         writeln!(text, "\n{prefix}{name} - {}", entry.description)
             .expect("String writes are infallible");
     }
+    writeln!(text, "\n세부 분류 선택 예시  {prefix} 시작 식재료")
+        .expect("String writes are infallible");
+    for category in crate::category::Category::ALL {
+        writeln!(
+            text,
+            "{} — {}",
+            category.topic_label(),
+            category.subcategories().join(", ")
+        )
+        .expect("String writes are infallible");
+    }
     if prefix == "/스자" {
         Reply::Help { image: IMAGE, text }
     } else {
@@ -85,23 +69,25 @@ pub fn help(prefix: &str) -> Reply {
     }
 }
 
-fn api_question(index: usize, item: &QuestionRecord) -> String {
-    let mut number = (index + 1).to_string();
-    if item.chain {
-        number.push_str(&fixed("status.chain_suffix"));
+impl Messages<'_> {
+    fn api_question(&self, index: usize, item: &QuestionRecord) -> Rendered {
+        let mut number = (index + 1).to_string();
+        if item.chain {
+            number.push_str(&self.fixed("status.chain_suffix"));
+        }
+        self.question(&number, item, "status.question_answer")
     }
-    question(&number, item, "status.question_answer")
-}
 
-fn question(number: &str, item: &QuestionRecord, template: &str) -> String {
-    render(
-        template,
-        &[
-            ("number", number),
-            ("question", &item.question),
-            ("answer", item.answer.text()),
-        ],
-    )
+    fn question(&self, number: &str, item: &QuestionRecord, template: &str) -> Rendered {
+        self.render(
+            template,
+            &[
+                ("number", number),
+                ("question", &item.question),
+                ("answer", item.answer.text()),
+            ],
+        )
+    }
 }
 
 const MAX_WRONG_CHARS: usize = 30;
@@ -129,17 +115,21 @@ fn format_wrong_guesses(wrong: &WrongGuesses) -> String {
     rendered
 }
 
-fn chat_text(mut lines: Vec<String>, mut entries: Vec<String>) -> String {
+fn chat_text(
+    messages: &Messages<'_>,
+    mut lines: Vec<String>,
+    mut entries: Vec<String>,
+) -> Rendered {
     let Some(latest) = entries.pop() else {
-        return lines.join("\n");
+        return Ok(lines.join("\n"));
     };
     let history_start = lines.len();
     let has_history = !entries.is_empty();
     if has_history {
-        lines.push(fixed("status.history"));
+        lines.push(messages.fixed("status.history"));
         lines.extend(entries);
     }
-    lines.push(render("status.latest", &[("entry", &latest)]));
+    lines.push(messages.render("status.latest", &[("entry", &latest)])?);
     let breaks = lines.len() - 1;
     let size = breaks + lines.iter().map(|line| line.chars().count()).sum::<usize>();
     if size < chunks::LIMIT {
@@ -150,94 +140,117 @@ fn chat_text(mut lines: Vec<String>, mut entries: Vec<String>) -> String {
     }
     let text = lines.join("\n");
     if !has_history || size <= chunks::LIMIT {
-        return text;
+        return Ok(text);
     }
     let heading = lines.remove(history_start);
     let plain = lines.join("\n");
-    let parts = chunks::split(&text);
-    if parts.len() > chunks::split(&plain).len()
-        || parts
-            .iter()
-            .any(|part| part.lines().next_back() == Some(heading.as_str()))
-    {
-        return plain;
+    let omit_heading = {
+        let mut plain_parts = chunks::split(&plain);
+        chunks::split(&text).any(|part| {
+            plain_parts.next().is_none() || part.lines().next_back() == Some(heading.as_str())
+        })
+    };
+    if omit_heading {
+        return Ok(plain);
     }
-    text
+    Ok(text)
 }
 
-impl Round {
-    fn wrong_line(&self) -> Option<String> {
-        (!self.wrong.recent.is_empty()).then(|| {
-            render(
-                "status.wrong_guesses",
-                &[("guesses", &format_wrong_guesses(&self.wrong))],
-            )
-        })
+pub struct RoundText<'a> {
+    round: &'a Round,
+    messages: &'a Messages<'a>,
+}
+
+impl Messages<'_> {
+    pub(crate) const fn round<'a>(&'a self, round: &'a Round) -> RoundText<'a> {
+        RoundText {
+            round,
+            messages: self,
+        }
+    }
+}
+
+impl RoundText<'_> {
+    fn wrong_line(&self) -> Rendered<Option<String>> {
+        (!self.round.wrong.recent.is_empty())
+            .then(|| {
+                self.messages.render(
+                    "status.wrong_guesses",
+                    &[("guesses", &format_wrong_guesses(&self.round.wrong))],
+                )
+            })
+            .transpose()
     }
 
-    fn hint_lines(&self) -> Option<String> {
-        (!self.hints.is_empty()).then(|| {
-            self.hints
-                .iter()
-                .enumerate()
-                .map(|(index, hint)| {
-                    render(
-                        "status.hint_line",
-                        &[
-                            ("number", &(index + 1).to_string()),
-                            ("content", &hint.text),
-                        ],
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
+    fn hint_lines(&self) -> Rendered<Option<String>> {
+        if self.round.hints.is_empty() {
+            return Ok(None);
+        }
+        let lines = self
+            .round
+            .hints
+            .iter()
+            .enumerate()
+            .map(|(index, hint)| {
+                self.messages.render(
+                    "status.hint_line",
+                    &[
+                        ("number", &(index + 1).to_string()),
+                        ("content", &hint.text),
+                    ],
+                )
+            })
+            .collect::<Rendered<Vec<_>>>()?;
+        Ok(Some(lines.join("\n")))
     }
 
-    pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Vec<Reply> {
-        vec![self.status_reply(pending, None)]
+    pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Rendered<Vec<Reply>> {
+        Ok(vec![self.status_reply(pending, None)?])
     }
 
     pub(crate) fn status_reply(
         &self,
         pending: Option<&QuestionRecord>,
         skipped: Option<String>,
-    ) -> Reply {
-        let header = self.status_header("status.chat_header");
-        Reply::Text(self.chat_status(header, pending, skipped))
+    ) -> Rendered<Reply> {
+        let header = self.status_header("status.chat_header")?;
+        self.chat_status(header, pending, skipped).map(Reply::Text)
     }
 
-    fn status_header(&self, template: &str) -> String {
-        let remaining = if self.hints.is_empty() { "1" } else { "0" };
-        render(
+    fn status_header(&self, template: &str) -> Rendered {
+        let remaining = if self.round.hints.is_empty() {
+            "1"
+        } else {
+            "0"
+        };
+        self.messages.render(
             template,
             &[
-                ("category", self.topic.category.label()),
+                ("category", &self.round.topic.category_title()),
                 ("remaining", remaining),
             ],
         )
     }
 
-    pub(crate) fn status_text(&self) -> String {
-        let mut lines = vec![self.status_header("status.header_with_category")];
-        lines.extend(self.wrong_line());
-        lines.extend(
-            self.questions
-                .iter()
-                .enumerate()
-                .map(|(i, item)| api_question(i, item)),
-        );
-        lines.extend(self.hint_lines());
-        lines.join("\n")
+    pub(crate) fn status_text(&self) -> Rendered {
+        let mut lines = vec![self.status_header("status.header_with_category")?];
+        lines.extend(self.wrong_line()?);
+        for (index, item) in self.round.questions.iter().enumerate() {
+            lines.push(self.messages.api_question(index, item)?);
+        }
+        lines.extend(self.hint_lines()?);
+        Ok(lines.join("\n"))
     }
 
-    fn status_hint(&self, pending: Option<&QuestionRecord>) -> Option<String> {
-        let hint = self.hints.last()?;
-        let count = self.questions.len() + usize::from(pending.is_some()) - hint.after;
+    fn status_hint(&self, pending: Option<&QuestionRecord>) -> Rendered<Option<String>> {
+        let Some(hint) = self.round.hints.last() else {
+            return Ok(None);
+        };
+        let count = self.round.questions.len() + usize::from(pending.is_some()) - hint.after;
         if pending.is_none() || (count > 0 && count.is_multiple_of(5)) {
             self.hint_lines()
         } else {
-            None
+            Ok(None)
         }
     }
 
@@ -246,48 +259,53 @@ impl Round {
         header: String,
         pending: Option<&QuestionRecord>,
         skipped: Option<String>,
-    ) -> String {
+    ) -> Rendered {
         let entries = self
+            .round
             .questions
             .iter()
             .chain(pending)
             .enumerate()
-            .map(|(i, item)| question(&(i + 1).to_string(), item, "status.entry"))
-            .collect::<Vec<_>>();
+            .map(|(i, item)| {
+                self.messages
+                    .question(&(i + 1).to_string(), item, "status.entry")
+            })
+            .collect::<Rendered<Vec<_>>>()?;
         let mut lines = vec![header];
-        lines.extend(self.wrong_line());
-        lines.extend(self.status_hint(pending));
+        lines.extend(self.wrong_line()?);
+        lines.extend(self.status_hint(pending)?);
         lines.extend(skipped);
-        chat_text(lines, entries)
+        chat_text(self.messages, lines, entries)
     }
 
-    pub(crate) fn resume(&self) -> String {
-        let header = render(
+    pub(crate) fn resume(&self) -> Rendered {
+        let header = self.messages.render(
             "start.resume_header",
-            &[("header", &self.status_header("status.chat_header"))],
-        );
+            &[("header", &self.status_header("status.chat_header")?)],
+        )?;
         self.chat_status(header, None, None)
     }
 
-    pub(crate) fn success(&self) -> String {
-        let wrong = if self.wrong.recent.is_empty() {
+    pub(crate) fn success(&self) -> Rendered {
+        let wrong = if self.round.wrong.recent.is_empty() {
             String::new()
         } else {
-            render(
+            self.messages.render(
                 "answer.wrong_guess_section",
-                &[("wrongGuesses", &format_wrong_guesses(&self.wrong))],
-            )
+                &[("wrongGuesses", &format_wrong_guesses(&self.round.wrong))],
+            )?
         };
-        let hint_count = self.hints.len().to_string();
-        let hints = if self.hints.is_empty() {
-            fixed("answer.hint_section_none")
+        let hint_count = self.round.hints.len().to_string();
+        let hints = if self.round.hints.is_empty() {
+            self.messages.fixed("answer.hint_section_none")
         } else {
             let list = self
+                .round
                 .hints
                 .iter()
                 .enumerate()
                 .map(|(index, hint)| {
-                    render(
+                    self.messages.render(
                         "answer.hint_item",
                         &[
                             ("question", &format!("힌트 #{}", index + 1)),
@@ -295,18 +313,18 @@ impl Round {
                         ],
                     )
                 })
-                .collect::<Vec<_>>()
+                .collect::<Rendered<Vec<_>>>()?
                 .join("\n");
-            render(
+            self.messages.render(
                 "answer.hint_section_used",
                 &[("hintCount", &hint_count), ("hintList", &list)],
-            )
+            )?
         };
-        render(
+        self.messages.render(
             "answer.success",
             &[
-                ("target", &self.topic.name),
-                ("questionCount", &self.questions.len().to_string()),
+                ("target", &self.round.topic.name),
+                ("questionCount", &self.round.questions.len().to_string()),
                 ("hintCount", &hint_count),
                 ("maxHints", "1"),
                 ("wrongGuessBlock", &wrong),
@@ -315,20 +333,21 @@ impl Round {
         )
     }
 
-    pub(crate) fn surrender(&self) -> String {
-        let hints = if self.hints.is_empty() {
+    pub(crate) fn surrender(&self) -> Rendered {
+        let hints = if self.round.hints.is_empty() {
             String::new()
         } else {
-            let header = render(
+            let header = self.messages.render(
                 "surrender.hint_block_header",
-                &[("hintCount", &self.hints.len().to_string())],
-            );
+                &[("hintCount", &self.round.hints.len().to_string())],
+            )?;
             let lines = self
+                .round
                 .hints
                 .iter()
                 .enumerate()
                 .map(|(index, hint)| {
-                    render(
+                    self.messages.render(
                         "surrender.hint_item",
                         &[
                             ("hintNumber", &(index + 1).to_string()),
@@ -336,18 +355,18 @@ impl Round {
                         ],
                     )
                 })
-                .collect::<Vec<_>>()
+                .collect::<Rendered<Vec<_>>>()?
                 .join("\n");
             format!("{header}{lines}")
         };
-        let category = render(
+        let category = self.messages.render(
             "surrender.category_line",
-            &[("category", self.topic.category.label())],
-        );
-        render(
+            &[("category", &self.round.topic.category_title())],
+        )?;
+        self.messages.render(
             "surrender.result",
             &[
-                ("target", &self.topic.name),
+                ("target", &self.round.topic.name),
                 ("hintBlock", &hints),
                 ("categoryLine", &category),
             ],
@@ -361,10 +380,12 @@ mod tests {
 
     #[test]
     fn user_values_are_never_interpreted_as_placeholders() {
-        let output = render(
-            "answer.wrong_guess",
-            &[("nickname", "{guess}"), ("guess", "{target}")],
-        );
+        let output = sample()
+            .render(
+                "answer.wrong_guess",
+                &[("nickname", "{guess}"), ("guess", "{target}")],
+            )
+            .unwrap();
         assert_eq!(output, "{guess}님 「{target}」는 정답이 아닙니다");
     }
 
@@ -376,6 +397,16 @@ mod tests {
         };
         assert!(text.contains("/20q 시작"));
         assert!(!text.contains("/스자"));
+    }
+
+    #[test]
+    fn text_help_lists_all_groups_in_one_message() {
+        let Reply::Text(text) = help("/20q") else {
+            panic!()
+        };
+        assert!(text.contains("/20q 시작 식재료"));
+        assert!(text.contains("표현 — 사자성어, 속담"));
+        assert!(text.chars().count() <= 500);
     }
 
     #[test]
@@ -419,7 +450,7 @@ mod tests {
             ballot: None,
             guess_wait: 0,
         };
-        let text = round.surrender();
+        let text = sample().round(&round).surrender().unwrap();
         assert!(text.contains("힌트 #1: 첫째\n  힌트 #2: 둘째"));
     }
 }

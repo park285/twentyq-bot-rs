@@ -35,17 +35,59 @@ pub(super) struct Prepared {
 }
 
 impl Attempt {
-    pub(super) fn prepare(&self) -> Result<Prepared, Error> {
-        let payload = Payload::verified(&self.payload, &self.room, &self.hash)?;
+    fn verify_waiting(&self, prefix: &str, payload: &Payload, hash: &str) -> Result<(), Error> {
+        if let Some(original) = &self.admission {
+            original.verify(
+                &request_id(&self.message_id, &self.phase, self.ordinal, 0),
+                payload,
+                [&self.hash, hash],
+            )?;
+        } else if matches!(
+            self.phase.as_str(),
+            "waiting" | "queued_waiting" | "chain_waiting"
+        ) && self.generation.is_some_and(|generation| generation > 0)
+            && (self.ordinal != 0
+                || self.cursor != 0
+                || self
+                    .legacy
+                    .as_ref()
+                    .is_none_or(|notice| !notice.matches(prefix, &self.message_id, payload)))
+        {
+            return Err(Error::InvalidData);
+        }
+        Ok(())
+    }
+
+    fn prepare_text(&self, text: &str) -> Result<(Content, bool), Error> {
+        let index = usize::try_from(self.cursor).map_err(|_| Error::InvalidData)?;
+        let mut chunks = split(text);
+        let part = chunks
+            .nth(index)
+            .filter(|part| !part.is_empty())
+            .ok_or(Error::InvalidData)?;
+        let (more, count) = if self.admission.is_some() {
+            let rest = chunks.count();
+            (
+                rest > 0,
+                index.checked_add(1).and_then(|n| n.checked_add(rest)),
+            )
+        } else {
+            (chunks.next().is_some(), None)
+        };
+        if let Some(waiting) = &self.admission
+            && count.is_none_or(|total| !waiting.has_chunks(total))
+        {
+            return Err(Error::InvalidData);
+        }
+        Ok((Content::Text(part.to_owned()), more))
+    }
+
+    pub(super) fn prepare(&self, prefix: &str) -> Result<Prepared, Error> {
+        let (payload, hash) = Payload::verified(&self.payload, &self.room, &self.hash)?;
+        self.verify_waiting(prefix, &payload, &hash)?;
         let (content, more) = match (payload.kind.as_str(), payload.image) {
             ("final" | "waiting", None) if payload.fallback.is_none() => {
-                let mut parts = split(&payload.text);
-                let index = usize::try_from(self.cursor).map_err(|_| Error::InvalidData)?;
-                if index >= parts.len() || parts[index].is_empty() {
-                    return Err(Error::InvalidData);
-                }
-                let more = index + 1 < parts.len();
-                (Content::Text(parts.swap_remove(index)), more)
+                self.prepare_text(&payload.text)?
             }
             ("image", Some(encoded))
                 if self.cursor == 0 && payload.text.is_empty() && !encoded.is_empty() =>
@@ -96,23 +138,24 @@ impl Attempt {
             request_id: value.client_request_id,
             payload: serialized,
             hash: value.payload_hash,
+            waiting: None,
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::split;
+    use crate::messages::chunks::split;
 
     #[test]
     fn chunk_boundaries_match_the_persisted_go_cursor() {
         let input = format!("{}\n나\n{}", "가".repeat(499), "다".repeat(501));
         assert_eq!(
-            split(&input),
+            split(&input).collect::<Vec<_>>(),
             ["가".repeat(499), "나".into(), "다".repeat(500), "다".into()]
         );
-        assert_eq!(split("\n가\n\n나\n"), ["가\n\n나\n"]);
-        assert_eq!(split(&format!("{}\n끝", "이".repeat(498))).len(), 1);
-        assert_eq!(split(""), [""]);
+        assert!(split("\n가\n\n나\n").eq(["가\n\n나\n"]));
+        assert_eq!(split(&format!("{}\n끝", "이".repeat(498))).count(), 1);
+        assert!(split("").eq([""]));
     }
 }

@@ -22,10 +22,10 @@ httputil = { package = "iris-shared-httputil", version = "0.2.2" }
 hyper = { version = "1.13.1", default-features = false, features = ["server", "http1"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
 ipnet = "2.12.3"
-iris-h3 = { package = "iris-shared-h3", version = "0.3.3" }
+iris-h3 = { package = "iris-shared-h3", version = "0.3.4" }
 google-cloud-auth = { version = "1.20.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", version = "0.3.5" }
+iris-client = { package = "iris-client-rs", version = "0.3.6" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.1" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
@@ -36,6 +36,8 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
 sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.2" }
+templates = { package = "iris-shared-templates", version = "0.1.0" }
+templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.0" }
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }

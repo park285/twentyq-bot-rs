@@ -9,11 +9,13 @@ use crate::access::{Access, Denial};
 use crate::command::{Admin, Command, Participation, TopicRequest};
 use crate::decisions::{self, Decisions};
 use crate::game::round::{Change, Round, VoteResult};
-use crate::messages::{fixed, help, render, reports};
+use crate::message_templates::{Messages, Rendered};
+use crate::messages::help;
 use crate::store::{self, Claim, Failure, FailurePolicy, GameCommit, Incoming, QueueLimits, Store};
 use crate::topics::{self, Catalog};
 use crate::turn::{Plan, Reply, Session, Turn};
 use crate::vertex::{self, Vertex};
+use templates_sqlite::Snapshot;
 
 mod answer;
 
@@ -26,10 +28,13 @@ pub struct Models {
 struct Action<'a> {
     claim: &'a Claim,
     turn: &'a Turn,
+    messages: &'a Messages<'a>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("render game message: {0}")]
+    Template(#[from] templates::Error),
     #[error(transparent)]
     State(#[from] store::Error),
     #[error(transparent)]
@@ -117,6 +122,7 @@ impl Budget {
 }
 
 pub struct Bot {
+    messages: Option<Arc<Snapshot>>,
     writer: store::GameWriter,
     store: Arc<Store>,
     prefix: String,
@@ -147,7 +153,7 @@ impl Bot {
         models: Models,
         queue: QueueLimits,
     ) -> Result<Self, Error> {
-        let prefix = env.parse_or("TWENTYQ_COMMAND_PREFIX", String::from("/20q"))?;
+        let prefix = crate::command::configured_prefix(env)?;
         if prefix.trim().is_empty()
             || queue.ttl.as_millis() == 0
             || env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")? == Some(false)
@@ -155,6 +161,7 @@ impl Bot {
             return Err(Error::Settings);
         }
         Ok(Self {
+            messages: None,
             writer: store::GameWriter::new(&store).with_capture(
                 env.bool("TWENTYQ_REPLAY_CAPTURE")?.unwrap_or(false),
                 capture_deadline(env)?,
@@ -167,6 +174,18 @@ impl Bot {
             vertex: models.vertex,
             queue,
         })
+    }
+
+    pub(crate) fn with_templates(mut self, snapshot: Arc<Snapshot>) -> Self {
+        self.messages = Some(snapshot);
+        self
+    }
+
+    pub(crate) fn messages(&self, room: &str) -> Messages<'_> {
+        match &self.messages {
+            Some(snapshot) => Messages::published(snapshot, room),
+            None => Messages::embedded(room),
+        }
     }
 
     #[cfg(test)]
@@ -263,16 +282,21 @@ impl Bot {
         if !priority && self.store.defer_behind_pending(&claim, &turn).await? {
             return Ok(Progress::Deferred);
         }
+        let messages = self.messages(turn.scope.room());
         let action = Action {
+            messages: &messages,
             claim: &claim,
             turn: &turn,
         };
-        let (session, plan) = match denial {
-            Some(reason) => (Session::Independent, denied(&turn, reason)),
-            None => match self.prepare_with_lease(action, &command, budget).await {
-                Ok(prepared) => prepared,
-                Err(error) => return self.preparation_failed(claim, error, budget).await,
-            },
+        let prepared = match denial {
+            Some(reason) => denied(&messages, &turn, reason)
+                .map(|plan| (Session::Independent, plan))
+                .map_err(Error::Template),
+            None => self.prepare_with_lease(action, &command, budget).await,
+        };
+        let (session, plan) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => return self.preparation_failed(claim, error, budget).await,
         };
         let game = GameCommit {
             claim,
@@ -298,7 +322,8 @@ impl Bot {
     ) -> Result<Progress, Error> {
         let policy = budget.failure_policy();
         let failure = match error {
-            Error::State(store::Error::CompletionConflict | store::Error::InvalidData) => {
+            Error::Template(_)
+            | Error::State(store::Error::CompletionConflict | store::Error::InvalidData) => {
                 self.store.quarantine_conflict(claim, policy).await?;
                 return Ok(Progress::Quarantined);
             }
@@ -382,14 +407,18 @@ impl Bot {
         action: Action<'_>,
         command: &Command<'_>,
     ) -> Result<(Session, Plan), Error> {
+        let messages = action.messages;
         let turn = action.turn;
         let session = self.session(turn, command).await?;
         let round = session.round();
         if command.requires_session() && round.is_none() {
-            return Ok((session, Plan::reply(self.with_prefix("error.no_session"))));
+            return Ok((
+                session,
+                Plan::reply(self.with_prefix(messages, "error.no_session")?),
+            ));
         }
         let action = self.dispatch_with_waiting(action, command, round).await;
-        let mut plan = Self::response_plan(action, command)?;
+        let mut plan = Self::response_plan(messages, action, command)?;
         plan.mutation.participation = match (&plan.mutation.change, command.participation()) {
             (Change::None, Participation::Register) => Participation::UpdateNickname,
             (_, participation) => participation,
@@ -398,7 +427,7 @@ impl Bot {
             && matches!(plan.mutation.change, Change::None)
             && let Some(active) = round
         {
-            plan.replies.extend(active.status(None));
+            plan.replies.extend(messages.round(active).status(None)?);
         }
         Ok((session, plan))
     }
@@ -419,22 +448,26 @@ impl Bot {
         }
     }
 
-    fn response_plan(action: Result<Plan, Error>, command: &Command<'_>) -> Result<Plan, Error> {
+    fn response_plan(
+        messages: &Messages<'_>,
+        action: Result<Plan, Error>,
+        command: &Command<'_>,
+    ) -> Result<Plan, Error> {
         Ok(match action {
             Ok(plan) => plan,
-            Err(Error::Decisions(error)) => Self::decision_error(&error),
+            Err(Error::Decisions(error)) => Self::decision_error(messages, &error),
             Err(Error::State(store::Error::InvalidData))
                 if matches!(command, Command::UserStats(_)) =>
             {
-                Plan::reply(fixed("error.generic_error"))
+                Plan::reply(messages.fixed("error.generic_error"))
             }
-            Err(Error::Generation(error)) => Self::generation_error(&error),
+            Err(Error::Generation(error)) => Self::generation_error(messages, &error),
             Err(error) => return Err(error),
         })
     }
 
-    fn decision_error(error: &decisions::Error) -> Plan {
-        Plan::reply(fixed(match error {
+    fn decision_error(messages: &Messages<'_>, error: &decisions::Error) -> Plan {
+        Plan::reply(messages.fixed(match error {
             decisions::Error::Blocked => "error.ai_safety_block",
             decisions::Error::InvalidInput => "error.invalid_question.default",
             decisions::Error::Timeout => "error.ai_timeout",
@@ -442,15 +475,15 @@ impl Bot {
         }))
     }
 
-    fn generation_error(error: &vertex::Error) -> Plan {
-        Plan::reply(fixed(match error {
+    fn generation_error(messages: &Messages<'_>, error: &vertex::Error) -> Plan {
+        Plan::reply(messages.fixed(match error {
             vertex::Error::Timeout => "error.ai_timeout",
             _ => "error.generic_error",
         }))
     }
 
-    fn with_prefix(&self, key: &str) -> String {
-        render(key, &[("prefix", &self.prefix)])
+    fn with_prefix(&self, messages: &Messages<'_>, key: &str) -> Rendered {
+        messages.render(key, &[("prefix", &self.prefix)])
     }
 
     async fn dispatch_with_waiting(
@@ -459,7 +492,10 @@ impl Bot {
         command: &Command<'_>,
         round: Option<&Round>,
     ) -> Result<Plan, Error> {
-        let waiting = |key| self.store.waiting(action.claim, action.turn, fixed(key));
+        let waiting = |key| {
+            self.store
+                .waiting(action.claim, action.turn, action.messages.waiting(key))
+        };
         match command {
             Command::Start(_) if round.is_none() => waiting("start.waiting").await?,
             Command::Hint(_) if round.is_some_and(|game| game.hints.is_empty()) => {
@@ -488,7 +524,11 @@ impl Bot {
             return done;
         }
         self.store
-            .waiting(action.claim, action.turn, fixed("processing.waiting"))
+            .waiting(
+                action.claim,
+                action.turn,
+                action.messages.waiting("processing.waiting"),
+            )
             .await?;
         work.await
     }
@@ -499,33 +539,38 @@ impl Bot {
         command: &Command<'_>,
         round: Option<&Round>,
     ) -> Result<Plan, Error> {
-        let Action { claim, turn } = action;
+        let Action {
+            claim,
+            turn,
+            messages,
+        } = action;
         let active = || round.ok_or(store::Error::Stale);
         Ok(match command {
             Command::Help => Plan::new(Change::None, vec![help(&self.prefix)]),
             Command::Start(categories) => self.start(action, round, categories).await?,
-            Command::Status => Plan::new(Change::None, active()?.status(None)),
-            Command::Hint(_) => self.hint(claim, active()?).await?,
+            Command::Status => Plan::new(Change::None, messages.round(active()?).status(None)?),
+            Command::Hint(_) => self.hint(messages, claim, active()?).await?,
             Command::Ask(question) => self.answer(action, active()?, *question).await?,
-            Command::Agree => self.vote(active()?, active()?.approve(&turn.user_id)),
+            Command::Agree => self.vote(messages, active()?, active()?.approve(&turn.user_id))?,
             Command::Surrender => self.vote(
+                messages,
                 active()?,
                 active()?.propose(&turn.user_id, self.store.now()?),
-            ),
-            Command::Reject => Plan::reply(fixed("vote.reject_not_supported")),
-            Command::Unknown => Plan::reply(fixed("error.unknown_command")),
+            )?,
+            Command::Reject => Plan::reply(messages.fixed("vote.reject_not_supported")),
+            Command::Unknown => Plan::reply(messages.fixed("error.unknown_command")),
             Command::SingleQuestionOnly(_) => {
-                Plan::reply(self.with_prefix("error.single_question"))
+                Plan::reply(self.with_prefix(messages, "error.single_question")?)
             }
-            Command::TooManyQuestions => Plan::reply(fixed("error.chain_limit")),
-            Command::Admin(command) => admin_plan(*command, round),
-            Command::RoomStats(period) => Plan::reply(reports::room(
-                self.store.room_stats(turn.scope.room(), *period).await?,
-            )),
+            Command::TooManyQuestions => Plan::reply(messages.fixed("error.chain_limit")),
+            Command::Admin(command) => admin_plan(messages, *command, round)?,
+            Command::RoomStats(period) => Plan::reply(
+                messages.room(self.store.room_stats(turn.scope.room(), *period).await?)?,
+            ),
             Command::UserStats(target) => {
-                Plan::reply(reports::player(self.store.user_stats(turn, *target).await?))
+                Plan::reply(messages.player(self.store.user_stats(turn, *target).await?)?)
             }
-            Command::Model => Plan::reply(self.model_info()),
+            Command::Model => Plan::reply(self.model_info(messages)?),
         })
     }
 
@@ -535,44 +580,53 @@ impl Bot {
         round: Option<&Round>,
         categories: &[&str],
     ) -> Result<Plan, Error> {
+        let Action {
+            claim,
+            turn,
+            messages,
+        } = action;
         if let Some(game) = round {
-            return Ok(Plan::reply(game.resume()));
+            return Ok(Plan::reply(messages.round(game).resume()?));
         }
-        let Action { claim, turn } = action;
-        let request = TopicRequest::select(categories);
+        let (request, group) = topics::selection(categories);
         let banned = self.store.recent(turn.scope.id(), request).await?;
-        let topic = if let Some(topic) = self.catalog.select(request, &banned) {
+        let topic = if let Some(topic) = self.catalog.select_group(request, group, &banned) {
             topic.clone()
+        } else if group.is_some() {
+            return Err(vertex::Error::Exhausted.into());
         } else {
             self.store.begin_model(claim).await?;
             self.vertex.select(request, banned).await?
         };
-        let category = render(
+        let category = messages.render(
             "start.category_prefix",
-            &[("category", topic.category.label())],
-        );
+            &[("category", &topic.category_title())],
+        )?;
         let mut message = if request == TopicRequest::Unknown {
-            fixed("start.invalid_category_warning")
+            messages.fixed("start.invalid_category_warning")
         } else {
             String::new()
         };
-        message.push_str(&render(
-            "start.ready_with_category",
-            &[("category", &category)],
-        ));
+        message
+            .push_str(&messages.render("start.ready_with_category", &[("category", &category)])?);
         Ok(Plan::new(Change::Start(topic), vec![Reply::Text(message)]))
     }
 
-    async fn hint(&self, claim: &Claim, round: &Round) -> Result<Plan, Error> {
+    async fn hint(
+        &self,
+        messages: &Messages<'_>,
+        claim: &Claim,
+        round: &Round,
+    ) -> Result<Plan, Error> {
         if !round.hints.is_empty() {
-            return Ok(Plan::reply(render(
+            return Ok(Plan::reply(messages.render(
                 "error.hint_limit_exceeded",
                 &[
                     ("hintCount", &round.hints.len().to_string()),
                     ("maxHints", "1"),
                     ("remaining", "0"),
                 ],
-            )));
+            )?));
         }
         self.store.begin_model(claim).await?;
         let hint = self
@@ -584,26 +638,36 @@ impl Bot {
                     .map_err(Error::from)
             })
             .await?;
-        let message = render("hint.generated", &[("hintNumber", "1"), ("content", &hint)]);
+        let message =
+            messages.render("hint.generated", &[("hintNumber", "1"), ("content", &hint)])?;
         Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))
     }
 
-    fn vote(&self, round: &Round, result: VoteResult) -> Plan {
+    fn vote(&self, messages: &Messages<'_>, round: &Round, result: VoteResult) -> Rendered<Plan> {
         let refresh = matches!(result, VoteResult::Refresh(_));
         let (key, vote) = match result {
             VoteResult::Finish => {
-                return Plan::new(Change::Surrender, vec![Reply::Text(round.surrender())]);
+                return Ok(Plan::new(
+                    Change::Surrender,
+                    vec![Reply::Text(messages.round(round).surrender()?)],
+                ));
             }
-            VoteResult::Missing => return Plan::reply(self.with_prefix("vote.not_found")),
-            VoteResult::AlreadyVoted => return Plan::reply(fixed("vote.already_voted")),
-            VoteResult::Ineligible => return Plan::reply(fixed("vote.cannot_vote")),
+            VoteResult::Missing => {
+                return self
+                    .with_prefix(messages, "vote.not_found")
+                    .map(Plan::reply);
+            }
+            VoteResult::AlreadyVoted => {
+                return Ok(Plan::reply(messages.fixed("vote.already_voted")));
+            }
+            VoteResult::Ineligible => return Ok(Plan::reply(messages.fixed("vote.cannot_vote"))),
             VoteResult::Open(vote) => ("vote.start", vote),
             VoteResult::Progress(vote) => ("vote.agree_progress", vote),
             VoteResult::Refresh(vote) => ("vote.in_progress", vote),
         };
         let required = vote.required();
         let current = vote.approvals.len();
-        let text = render(
+        let text = messages.render(
             key,
             &[
                 ("prefix", &self.prefix),
@@ -611,58 +675,58 @@ impl Bot {
                 ("current", &current.to_string()),
                 ("remain", &required.saturating_sub(current).to_string()),
             ],
-        );
-        if refresh {
+        )?;
+        Ok(if refresh {
             Plan::reply(text)
         } else {
             Plan::new(Change::Ballot(vote), vec![Reply::Text(text)])
-        }
+        })
     }
 
-    fn model_info(&self) -> String {
-        [
-            fixed("model_info.header"),
-            render("model_info.default", &[("model", self.vertex.model())]),
-            render("model_info.hints", &[("model", self.vertex.model())]),
-            render("model_info.answer", &[("model", decisions::MODEL)]),
-            render("model_info.verify", &[("model", decisions::MODEL)]),
-            render("model_info.max_retries", &[("value", "0")]),
-            render("model_info.transport", &[("mode", self.vertex.transport())]),
+    fn model_info(&self, messages: &Messages<'_>) -> Rendered {
+        Ok([
+            messages.fixed("model_info.header"),
+            messages.render("model_info.default", &[("model", self.vertex.model())])?,
+            messages.render("model_info.hints", &[("model", self.vertex.model())])?,
+            messages.render("model_info.answer", &[("model", decisions::MODEL)])?,
+            messages.render("model_info.verify", &[("model", decisions::MODEL)])?,
+            messages.render("model_info.max_retries", &[("value", "0")])?,
+            messages.render("model_info.transport", &[("mode", self.vertex.transport())])?,
         ]
-        .join("\n")
+        .join("\n"))
     }
 }
 
-fn denied(turn: &Turn, reason: Denial) -> Plan {
-    match reason {
+fn denied(messages: &Messages<'_>, turn: &Turn, reason: Denial) -> Rendered<Plan> {
+    Ok(match reason {
         Denial::Ignore => Plan::new(Change::None, Vec::new()),
-        Denial::NotAdmin => Plan::reply(fixed("error.no_permission")),
-        Denial::BlockedUser => Plan::reply(render(
+        Denial::NotAdmin => Plan::reply(messages.fixed("error.no_permission")),
+        Denial::BlockedUser => Plan::reply(messages.render(
             "error.user_blocked",
-            &[("nickname", turn.display_name())],
-        )),
-        Denial::BlockedRoom => Plan::reply(fixed("error.chat_blocked")),
-    }
+            &[("nickname", &turn.display_name(messages))],
+        )?),
+        Denial::BlockedRoom => Plan::reply(messages.fixed("error.chat_blocked")),
+    })
 }
 
-fn admin_plan(command: Admin, round: Option<&Round>) -> Plan {
-    match command {
+fn admin_plan(messages: &Messages<'_>, command: Admin, round: Option<&Round>) -> Rendered<Plan> {
+    Ok(match command {
         Admin::ClearAll => Plan::new(
             Change::Clear,
-            vec![Reply::Text(fixed("admin.clear_all_success"))],
+            vec![Reply::Text(messages.fixed("admin.clear_all_success"))],
         ),
         Admin::ForceEnd => match round {
-            None => Plan::reply(fixed("error.no_session_short")),
+            None => Plan::reply(messages.fixed("error.no_session_short")),
             Some(game) => Plan::new(
                 Change::ForceEnd,
                 vec![Reply::Text(format!(
                     "{}{}",
-                    fixed("admin.force_end_prefix"),
-                    game.surrender()
+                    messages.fixed("admin.force_end_prefix"),
+                    messages.round(game).surrender()?
                 ))],
             ),
         },
-    }
+    })
 }
 
 #[cfg(test)]

@@ -79,6 +79,10 @@ const MIGRATIONS: &[Migration] = &[
         "0011_retire_if.sql",
         include_str!("store/migrations/0011_retire_if.sql"),
     ),
+    Migration::from_static(
+        "0012_waiting_admission.sql",
+        include_str!("store/migrations/0012_waiting_admission.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -97,6 +101,8 @@ pub enum Error {
     MissingOrigin,
     #[error("a fresh install requires a new database path")]
     NotEmpty,
+    #[error("game database requires an absolute path outside the templates.db file family")]
+    InvalidPath,
     #[error("unexpected system clock or duration")]
     Time,
     #[error("SQLite operation failed")]
@@ -315,7 +321,8 @@ impl Store {
     }
 
     async fn new_target(path: &Path) -> Result<Self, Error> {
-        if path.try_exists().map_err(|_| Error::NotEmpty)? {
+        if !matches!(path.symlink_metadata(), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+        {
             return Err(Error::NotEmpty);
         }
         let store = Self::connect(path).await?;
@@ -352,6 +359,9 @@ impl Store {
     }
 
     async fn connect(path: &Path) -> Result<Self, Error> {
+        if !crate::message_templates::valid_game_path(path) {
+            return Err(Error::InvalidPath);
+        }
         Ok(Self {
             activity: activity::Activity::default(),
             write_tasks: tokio_util::task::TaskTracker::new(),
@@ -378,21 +388,29 @@ impl Store {
     }
 
     pub async fn inspect(path: &Path) -> Result<Origin, Error> {
+        Self::inspect_with_prefix(path, crate::command::DEFAULT_PREFIX).await
+    }
+
+    pub async fn inspect_with_prefix(path: &Path, prefix: &str) -> Result<Origin, Error> {
+        if !crate::message_templates::independent_files(path) {
+            return Err(Error::InvalidPath);
+        }
         if !path.is_file() {
             return Err(Error::MissingOrigin);
         }
         let path = path.to_owned();
+        let prefix = prefix.to_owned();
         let now = Clock::system().now()?;
         tokio::task::spawn_blocking(move || {
             let has_sidecar =
                 sidecar_non_empty(&path, "-wal") || sidecar_non_empty(&path, "-journal");
-            match open_inspect(&path, false, now) {
+            match open_inspect(&path, false, now, &prefix) {
                 Ok(origin) => Ok(origin),
                 Err(Error::Sql(err)) if is_readonly_open(&err) && has_sidecar => {
                     Err(Error::WalRecoveryRequired)
                 }
                 Err(Error::Sql(err)) if is_readonly_open(&err) && !has_sidecar => {
-                    open_inspect(&path, true, now)
+                    open_inspect(&path, true, now, &prefix)
                 }
                 Err(err) => Err(err),
             }
@@ -402,8 +420,15 @@ impl Store {
     }
 
     pub async fn check(&self) -> Result<Origin, Error> {
+        self.check_with_prefix(crate::command::DEFAULT_PREFIX).await
+    }
+
+    pub async fn check_with_prefix(&self, prefix: &str) -> Result<Origin, Error> {
+        let prefix = prefix.to_owned();
         let now = self.now()?;
-        self.db.read(move |db| check_connection(db, now)).await
+        self.db
+            .read(move |db| check_connection(db, now, &prefix))
+            .await
     }
 
     pub async fn close(&self) -> Result<(), Error> {
@@ -482,8 +507,8 @@ fn immutable_uri(path: &Path) -> Result<String, Error> {
     Ok(format!("file:{encoded}?mode=ro&immutable=1"))
 }
 
-fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error> {
-    check_connection(&read_only(path, immutable)?, now)
+fn open_inspect(path: &Path, immutable: bool, now: i64, prefix: &str) -> Result<Origin, Error> {
+    check_connection(&read_only(path, immutable)?, now, prefix)
 }
 
 fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
@@ -501,7 +526,12 @@ fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
     Ok(conn)
 }
 
-fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
+struct VerifiedSchema {
+    indexed: bool,
+    notices: delivery::NoticeSchema,
+}
+
+fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
     use sha2::{Digest, Sha256};
 
     let exists: bool = tx.query_one(
@@ -523,24 +553,7 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
-    let replay = tx.table_exists(None, "game_replay_transcripts")?;
-    let failures = tx.table_exists(None, "game_replay_failures")?;
-    let legacy_if: bool = tx.query_one(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('iris_webhook_inbox') WHERE name = 'legacy_if')",
-        [],
-        |row| row.get(0),
-    )?;
-    if !matches!(
-        (applied.len(), indexed, replay, failures, legacy_if),
-        (7, false, false, false, false)
-            | (8, true, false, false, false)
-            | (9, true, true, false, false)
-            | (10, true, true, true, false)
-            | (11, true, true, true, true)
-    ) {
-        return Err(Error::InvalidData);
-    }
+    let schema = verify_schema(tx, applied.len())?;
     for ((version, name, sum), (expected, migration)) in
         applied.iter().zip((1_i64..).zip(MIGRATIONS))
     {
@@ -551,7 +564,39 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<bool, Error> {
             return Err(Error::InvalidData);
         }
     }
-    Ok(indexed)
+    Ok(schema)
+}
+
+fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema, Error> {
+    let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
+    let replay = tx.table_exists(None, "game_replay_transcripts")?;
+    let failures = tx.table_exists(None, "game_replay_failures")?;
+    let legacy_if: bool = tx.query_one(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('iris_webhook_inbox') WHERE name = 'legacy_if')",
+        [],
+        |row| row.get(0),
+    )?;
+    let waiting = tx.table_exists(None, "game_waiting_admission")?;
+    if waiting != (version == 12)
+        || !matches!(
+            (version, indexed, replay, failures, legacy_if),
+            (7, false, false, false, false)
+                | (8, true, false, false, false)
+                | (9, true, true, false, false)
+                | (10, true, true, true, false)
+                | (11 | 12, true, true, true, true)
+        )
+    {
+        return Err(Error::InvalidData);
+    }
+    let notices = if waiting {
+        delivery::NoticeSchema::Published
+    } else if legacy_if {
+        delivery::NoticeSchema::SingleQuestion
+    } else {
+        delivery::NoticeSchema::Conditional
+    };
+    Ok(VerifiedSchema { indexed, notices })
 }
 
 fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
@@ -586,10 +631,10 @@ fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
     Ok(())
 }
 
-fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
+fn check_connection(db: &Connection, now: i64, prefix: &str) -> Result<Origin, Error> {
     let tx = db.unchecked_transaction()?;
     let origin = read_origin(&tx)?;
-    let indexed = verify_migrations(&tx)?;
+    let schema = verify_migrations(&tx)?;
     if !quick_check_ok(&tx)?
         || tx.prepare("PRAGMA foreign_key_check")?.exists([])?
         || !tx.query_one(
@@ -601,8 +646,8 @@ fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
         return Err(Error::InvalidData);
     }
     statistics::validate(&tx)?;
-    delivery::validate_pending(&tx, now)?;
-    synonyms::validate(&tx, indexed)?;
+    delivery::validate_pending(&tx, now, prefix, schema.notices)?;
+    synonyms::validate(&tx, schema.indexed)?;
     validate_games(&tx, now)?;
     tx.commit()?;
     Ok(origin)

@@ -289,7 +289,10 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
         .unwrap()
         .unwrap();
     let (job, turn) = claim(&store, "win", "/스자 정답 고양이").await;
-    let plan = win(round.success());
+    let plan = win(crate::message_templates::sample()
+        .round(&round)
+        .success()
+        .unwrap());
     (
         temp,
         store,
@@ -462,7 +465,15 @@ async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
             created_at: NOW - 120_000,
         });
         if vote {
-            game.plan = Plan::new(Change::Surrender, vec![Reply::Text(round.surrender())]);
+            game.plan = Plan::new(
+                Change::Surrender,
+                vec![Reply::Text(
+                    crate::message_templates::sample()
+                        .round(round)
+                        .surrender()
+                        .unwrap(),
+                )],
+            );
         }
         let result = GameWriter::new(&store).commit(game, limits(), POLICY).await;
         if vote {

@@ -64,9 +64,44 @@ fn game_reads(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+fn waiting_plan(db: &Connection, phase: &str) -> Result<(), Error> {
+    let identity = explain(
+        db,
+        include_str!("../queries/find_reply.sql"),
+        params!["resume", "waiting", 0],
+    )?;
+    println!("{phase} waiting\n{identity}");
+    assert!(
+        identity.contains("SEARCH o USING INDEX")
+            && identity.contains("SEARCH admission USING INTEGER PRIMARY KEY")
+            && !identity.contains("SCAN "),
+        "{identity}"
+    );
+    let record = explain(db, include_str!("../queries/waiting_admission.sql"), [112])?;
+    assert!(record.contains("USING INTEGER PRIMARY KEY"), "{record}");
+    let inbox = explain(
+        db,
+        include_str!("../queries/legacy_waiting_inbox.sql"),
+        ["sha256:token"],
+    )?;
+    let queue = explain(
+        db,
+        include_str!("../queries/legacy_waiting_queue.sql"),
+        ["room-7", "resume"],
+    )?;
+    for plan in [inbox, queue] {
+        assert!(
+            plan.contains("SEARCH ") && !plan.contains("SCAN "),
+            "{plan}"
+        );
+    }
+    Ok(())
+}
+
 fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     expiration(db)?;
     game_reads(db)?;
+    waiting_plan(db, phase)?;
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, [cutoff])?;
         let inbox = explain(db, HEADS, [cutoff, 16])?;
@@ -127,6 +162,8 @@ async fn active_fifo_and_history_queries_stay_indexed_after_backlog_changes() {
             WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 8000)
             INSERT INTO iris_reply_outbox(scope,message_id, phase, ordinal,room_id,client_request_id,payload,payload_hash,status,available_at,created_at,updated_at,expires_at)
             SELECT 'twentyq','msg-'||(i/2),'reply',i%2,'room', 'request-'||i, '{}', format('%064x',i),'accepted',i,i,i,i+300000 FROM ids;
+            INSERT INTO game_waiting_admission(reply_id,binding,chunks)
+            SELECT id, payload_hash, 1 FROM iris_reply_outbox WHERE id % 2 = 0;
             ANALYZE;
             UPDATE iris_reply_outbox SET status='pending' WHERE id>7500;
             UPDATE iris_webhook_inbox SET status='pending', terminal_at=NULL WHERE id>7500;

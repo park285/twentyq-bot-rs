@@ -8,7 +8,7 @@ vars == <<delivery, history, nextSent, conflict>>
 
 Init ==
     /\ history = [source |-> "fresh", eligible |-> FALSE] /\ nextSent = FALSE /\ conflict = FALSE
-    /\ notice \in BOOLEAN /\ replay = [kind |-> "none", duplicate |-> FALSE, before |-> 0, after |-> 0]
+    /\ notice \in {"reply", "short", "long"} /\ replay = [kind |-> "none", duplicate |-> FALSE, before |-> 0, after |-> 0]
     /\ phase = "due" /\ cursor = 0 /\ generation = 0 /\ attempts = 0
     /\ uncertain = FALSE /\ valid = TRUE /\ ids = {} /\ accepted = {} /\ reissueSafe = TRUE /\ reviewSafe = TRUE
 
@@ -47,7 +47,7 @@ Mismatch ==
 
 Rejected ==
     /\ phase = "inflight"
-    /\ phase' = IF uncertain /\ Mutation # "FallbackOnUnknown" THEN "due" ELSE IF notice THEN "dead" ELSE "fallback"
+    /\ phase' = IF uncertain /\ Mutation # "FallbackOnUnknown" THEN "due" ELSE IF notice # "reply" THEN "dead" ELSE "fallback"
     /\ reviewSafe' = (phase' # "fallback" \/ ~uncertain)
     /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
 
@@ -65,7 +65,7 @@ Recover ==
 
 Accepted ==
     /\ phase = "inflight" \/ (phase = "expired" /\ Mutation = "AdvanceExpired")
-    /\ phase' = IF notice \/ cursor = 1 THEN "accepted" ELSE "due"
+    /\ phase' = IF notice = "short" \/ cursor = 1 THEN "accepted" ELSE "due"
     /\ valid' = (phase = "inflight") /\ uncertain' = FALSE
     /\ cursor' = (IF Mutation = "SkipFirstChunk" THEN cursor + 2 ELSE cursor + 1)
     /\ generation' = IF phase' = "accepted" THEN generation ELSE 0
@@ -81,12 +81,15 @@ Horizon ==
     /\ UNCHANGED <<cursor, generation, attempts, valid, ids, uncertain, accepted, reissueSafe>>
 
 Readmit ==
-    /\ notice /\ generation > 0 /\ replay.kind = "none"
-    /\ \E k \in {"matching", "foreign", "changed", "otherPhase"} :
-        LET known == k # "foreign" \/ Mutation = "TrustForeignId"
-            equal == k # "changed" \/ Mutation = "IgnoreNoticeHash"
+    /\ notice # "reply" /\ (generation > 0 \/ cursor > 0) /\ replay.kind = "none"
+    /\ \E k \in {"matching", "published", "foreign", "changed", "otherPhase"} :
+        LET stored == IF phase = "accepted" THEN cursor - 1 ELSE cursor
+            requested == IF Mutation = "ReadmitFromZero" THEN 0
+                         ELSE IF phase = "accepted" /\ Mutation # "AdvanceAcceptedId" THEN cursor - 1 ELSE cursor
+            known == (k # "foreign" /\ requested = stored) \/ Mutation = "TrustForeignId"
+            equal == (k # "changed" /\ (k # "published" \/ Mutation # "RejectPublished")) \/ Mutation = "IgnoreNoticeHash"
             eligible == phase # "review" \/ Mutation = "ReuseReviewedNotice"
-            duplicate == known /\ equal /\ eligible /\ k # "otherPhase" /\ Mutation # "RejectReissue"
+            duplicate == known /\ equal /\ eligible /\ k # "otherPhase" /\ (generation = 0 \/ Mutation # "RejectReissue")
         IN /\ generation' = IF duplicate /\ Mutation = "ResetReissuedId" THEN 0 ELSE generation
            /\ replay' = [kind |-> IF phase = "review" THEN "review" ELSE k, duplicate |-> duplicate, before |-> generation, after |-> generation']
     /\ UNCHANGED <<phase, cursor, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice>>
@@ -112,12 +115,12 @@ Restore ==
 
 Blocked == phase \in {"due","inflight","expired"}
 FollowingReply ==
-    /\ ~notice /\ ~nextSent /\ (~Blocked \/ Mutation = "OvertakeFirst")
+    /\ notice = "reply" /\ ~nextSent /\ (~Blocked \/ Mutation = "OvertakeFirst")
     /\ nextSent' = TRUE
     /\ UNCHANGED <<delivery, history, conflict>>
 
 ConflictingFallback ==
-    /\ ~notice /\ phase = "inflight" /\ ~uncertain
+    /\ notice = "reply" /\ phase = "inflight" /\ ~uncertain
     /\ phase' = IF Mutation = "AbortFallback" THEN "inflight" ELSE "review"
     /\ conflict' = TRUE
     /\ UNCHANGED <<cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent>>
@@ -131,11 +134,11 @@ VerifiedHistory ==
 ChunkBudget == phase = "due" /\ cursor = 1 /\ generation = 0 /\ ~uncertain => attempts = 0
 NoOvertaking == nextSent => ~Blocked
 FallbackIsolation == conflict => phase = "review"
-NoticeIdentity == replay.duplicate = (replay.kind = "matching")
+NoticeIdentity == replay.duplicate = (replay.kind \in {"matching", "published"})
 NoticeGeneration == replay.before = replay.after
 StableRetryId == uncertain => <<cursor,generation>> \in ids
 NoUnprovenReissue == reissueSafe
 NoFallbackOnUnknown == reviewSafe
 LiveCursor == valid
-ContiguousCursor == cursor = Cardinality(accepted) /\ (phase = "accepted" => accepted = (IF notice THEN {0} ELSE {0,1}))
+ContiguousCursor == cursor = Cardinality(accepted) /\ (phase = "accepted" => accepted = (IF notice = "short" THEN {0} ELSE {0,1}))
 ====

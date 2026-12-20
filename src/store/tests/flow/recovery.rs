@@ -1,5 +1,5 @@
 use super::*;
-use crate::messages::fixed;
+use crate::message_templates::sample;
 use crate::store::Incoming;
 
 #[tokio::test]
@@ -83,7 +83,7 @@ async fn reserve_start(store: &Arc<Store>, id: &str) {
         panic!()
     };
     store
-        .waiting(&claim, &turn, fixed("start.waiting"))
+        .waiting(&claim, &turn, sample().waiting("start.waiting"))
         .await
         .unwrap();
 }
@@ -140,8 +140,37 @@ async fn check_resumed(store: &Store, game: &Bot, accepted: bool) {
 }
 
 #[tokio::test]
+async fn a_reissued_notice_requires_the_original_binding_even_after_scrubbing() {
+    for (accepted, publisher_first) in [(false, true), (false, false), (true, false)] {
+        let (_dir, store) = setup().await;
+        store.clock.millis.store(NOW, Ordering::Relaxed);
+        let (game, _) = bot(&store, &[]).await;
+        reserve_start(&store, "resume").await;
+        crate::store::Publisher::reissue_waiting(&store, accepted).await;
+        store.write(sqlitedb::Priority::High, |tx,_| {
+            let payload = r#"{"chatId":"room","type":"waiting","text":"무관한 대기 안내"}"#;
+            tx.execute("UPDATE iris_reply_outbox SET payload=iif(payload IS NULL,NULL,?1),payload_hash=?2",
+                sqlitedb::rusqlite::params![payload, crate::scope::digest(payload.as_bytes())])?;
+            Ok(())
+        }).await.unwrap();
+        store.advance_replay_clock();
+        if !accepted {
+            assert!(matches!(store.check().await, Err(Error::InvalidData)));
+        }
+        if publisher_first {
+            crate::store::Publisher::review_waiting(&store).await;
+        }
+        quarantined_start(&store, &game, "tampered waiting identity").await;
+        if !accepted && !publisher_first {
+            crate::store::Publisher::review_waiting(&store).await;
+        }
+    }
+}
+
+#[tokio::test]
 async fn foreign_id_and_divergent_reissue_never_resume_the_game() {
     for sql in [
+        "UPDATE iris_reply_outbox SET status='accepted',payload=NULL,room_id=''",
         "UPDATE iris_reply_outbox SET client_request_id='twentyq:v1:different:waiting:0:r1'",
         "UPDATE iris_reply_outbox SET status='manual_review',terminal_reason='unmatched_request_id'",
         "UPDATE iris_reply_outbox SET client_request_id='twentyq:v1:resume:waiting:0:r1',attempts=2,first_attempt_at=created_at,status='manual_review',terminal_reason='unmatched_request_id'",
@@ -307,7 +336,7 @@ async fn an_escaped_legacy_waiting_hash_is_valid_after_reissue() {
         panic!()
     };
     store
-        .waiting(&job, &turn, fixed("start.waiting"))
+        .waiting(&job, &turn, sample().waiting("start.waiting"))
         .await
         .unwrap();
     store

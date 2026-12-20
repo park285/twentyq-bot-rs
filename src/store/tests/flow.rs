@@ -900,11 +900,16 @@ async fn a_reclaimed_start_keeps_the_accepted_notice_and_commits_once() {
         panic!()
     };
     store
-        .waiting(&claim, &turn, crate::messages::fixed("start.waiting"))
+        .waiting(
+            &claim,
+            &turn,
+            crate::message_templates::sample().waiting("start.waiting"),
+        )
         .await
         .unwrap();
     store.write(sqlitedb::Priority::High,|tx,_|{
         tx.execute("UPDATE iris_reply_outbox SET status='accepted',payload=NULL,room_id='',iris_request_id='notice' WHERE phase='waiting'",[])?;
+        tx.execute("INSERT INTO game_reply_chunk_cursor(reply_id,chunks_sent,updated_at) SELECT id,1,updated_at FROM iris_reply_outbox WHERE phase='waiting'",[])?;
         tx.execute("UPDATE iris_webhook_inbox SET attempts=6 WHERE status='processing'",[])?;
         Ok(())
     }).await.unwrap();
@@ -1653,7 +1658,7 @@ async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps(
         let (_temp, store) = setup().await;
         store.clock.millis.store(NOW, Ordering::Relaxed);
         let (game, listener) = bot(&store, &[]).await;
-        local(&store, &game, ("start", "/스자 시작 장소"), "a").await;
+        local(&store, &game, ("start", "/스자 시작 장소 자연환경"), "a").await;
         seed_observatory_history(&store, if later { 16 } else { 17 }).await;
         let first = if later {
             "건물에 쓰이는 장소임?, "
@@ -1675,7 +1680,7 @@ async fn conditional_skip_fits_with_the_compact_answer_on_first_and_later_steps(
         let text = reply(&store, "cond", phase).await;
         assert!(text.chars().count() <= 500);
         assert!(text.starts_with(
-            "[장소] 힌트 1회 남음\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"
+            "[장소 · 자연환경] 힌트 1회 남음\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?"
         ));
         assert!(text.contains("Q1 지구에 있는 장소임? → 예"));
         assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
@@ -1857,6 +1862,7 @@ async fn legacy_three_player_ballot_with_two_approvals_loads_and_finishes_cleanl
 
 mod recovery;
 mod reports;
+mod templates;
 
 #[tokio::test]
 async fn commas_in_an_ordinary_question_survive_processing_without_a_pending_job() {
@@ -2011,6 +2017,106 @@ async fn length_validation_uses_the_same_catalog_resolution_as_judgment() {
         game.pending_once(SCOPE, budget()).await.unwrap(),
         Progress::Idle
     );
+}
+
+#[tokio::test]
+async fn ordinary_start_and_resume_show_the_same_broad_clue() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(round.topic.category, crate::category::Category::Movie);
+    let label = round.topic.category_title();
+    assert!(label.contains(" · "));
+    assert!(reply(&store, "start", "reply").await.contains(&label));
+    let (restarted, _) = bot(&store, &[]).await;
+    for (id, text) in [("resume", "/스자 시작 영화"), ("status", "/스자 현황")] {
+        local(&store, &restarted, (id, text), "a").await;
+        assert!(reply(&store, id, "reply").await.contains(&label));
+    }
+}
+
+#[tokio::test]
+async fn a_mismatched_clue_warns_before_starting_a_regular_game() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 음식 척추동물"), "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(round.topic.category, crate::category::Category::Movie);
+    let message = reply(&store, "start", "reply").await;
+    assert!(message.contains("선택이 불가능한 주제"));
+    assert!(message.contains(&round.topic.category_title()));
+}
+
+#[tokio::test]
+async fn a_subcategory_alone_restricts_the_draw_within_its_parent() {
+    let (_temp, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 속담"), "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        round.topic.category,
+        crate::category::Category::IdiomProverb
+    );
+    assert_eq!(round.topic.subcategory(), Some("속담"));
+    assert!(
+        reply(&store, "start", "reply")
+            .await
+            .contains("표현 · 속담")
+    );
+}
+
+#[tokio::test]
+async fn a_catalog_alias_wins_locally_and_keeps_the_representative_in_history() {
+    use crate::category::Category;
+    use crate::command::TopicRequest;
+
+    let (_temp, store) = setup().await;
+    let (mut game, _, _) = review_bot(&store).await;
+    let hash = crate::scope::digest("초밥".as_bytes());
+    game.pin_replay_topic(Category::Food, Some(&hash), vec![]);
+    local(&store, &game, ("start", "/스자 시작 음식"), "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(round.topic.details["aliases"], json!(["스시"]));
+    local(&store, &game, ("win", "/스자 정답 스 시인가요?"), "a").await;
+    let text = reply(&store, "win", "reply").await;
+    assert!(
+        text.contains("정답입니다") && text.contains("초밥"),
+        "{text}"
+    );
+    let recent = store
+        .recent(SCOPE.into(), TopicRequest::Specific(Category::Food))
+        .await
+        .unwrap();
+    assert!(!recent.is_empty() && recent.iter().all(|name| name == "초밥"));
+    let calls = store
+        .db
+        .read(|db| -> Result<i64, Error> {
+            Ok(db.query_one(
+                "SELECT sum(model_started) FROM iris_webhook_inbox",
+                [],
+                |row| row.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(calls, 0);
 }
 
 #[tokio::test]

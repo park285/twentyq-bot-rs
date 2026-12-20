@@ -1,7 +1,7 @@
 use super::{FollowUp, Input, Lane, Plan, Questions, Reply, Turn};
 use crate::command::{Command, Condition, split_word};
 use crate::game::Outcome;
-use crate::messages::render;
+use crate::message_templates::{Messages, Rendered};
 
 impl Input {
     pub(crate) fn restore(prefix: &str, message: String) -> Self {
@@ -45,22 +45,27 @@ impl Turn {
 
     pub(crate) fn resume_stored_questions(
         &self,
+        messages: &Messages<'_>,
         plan: &mut Plan,
         outcome: Outcome,
-    ) -> Option<String> {
+    ) -> Rendered<Option<String>> {
         let Input::StoredQuestion { rest, .. } = &self.input else {
-            return None;
+            return Ok(None);
         };
-        let (first, tail) = rest.split_first()?;
+        let Some((first, tail)) = rest.split_first() else {
+            return Ok(None);
+        };
         let condition = match self.lane {
             Lane::Chain { condition, .. } => condition,
             Lane::Direct | Lane::Queued => Condition::IfYes,
         };
         if !outcome.continues(condition) {
-            return Some(render(
-                "chain.condition_not_met",
-                &[("questions", &rest.join(", "))],
-            ));
+            return messages
+                .render(
+                    "chain.condition_not_met",
+                    &[("questions", &rest.join(", "))],
+                )
+                .map(Some);
         }
         if matches!(self.lane, Lane::Chain { .. }) {
             plan.follow_up = FollowUp::Continue;
@@ -70,27 +75,32 @@ impl Turn {
                 rest: tail.to_vec(),
                 condition,
             });
-            plan.replies.push(self.queue_notice(rest));
+            plan.replies.push(self.queue_notice(messages, rest)?);
         }
-        None
+        Ok(None)
     }
 
-    fn queue_notice(&self, rest: &[String]) -> Reply {
+    fn queue_notice(&self, messages: &Messages<'_>, rest: &[String]) -> Rendered<Reply> {
         let details = rest
             .iter()
             .enumerate()
             .map(|(index, question)| {
-                render(
+                messages.render(
                     "chain.queue_item",
                     &[("index", &(index + 1).to_string()), ("question", question)],
                 )
             })
-            .collect::<Vec<_>>()
+            .collect::<Rendered<Vec<_>>>()?
             .join("\n");
-        Reply::Notice(render(
-            "lock.message_queued",
-            &[("user", self.display_name()), ("queueDetails", &details)],
-        ))
+        messages
+            .render(
+                "lock.message_queued",
+                &[
+                    ("user", &self.display_name(messages)),
+                    ("queueDetails", &details),
+                ],
+            )
+            .map(Reply::Notice)
     }
 }
 

@@ -27,6 +27,15 @@ pub(super) async fn setup() -> (TempDir, Arc<Store>) {
     (temp, Arc::new(store))
 }
 
+pub async fn pre_template_store(path: &Path) {
+    let store = Store::connect(path).await.unwrap();
+    store.db.migrate(&MIGRATIONS[..10]).await.unwrap();
+    store
+        .test_execute("INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1)")
+        .await;
+    store.close().await.unwrap();
+}
+
 impl Store {
     pub(crate) async fn wait_for_replay_delivery(&self) {
         loop {

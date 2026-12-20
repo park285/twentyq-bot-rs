@@ -166,7 +166,7 @@ async fn verify_reply(store: &Store, cause: &Cause) {
     assert!(
         reply(store, "error", "reply")
             .await
-            .eq(&crate::messages::fixed(message))
+            .eq(&crate::message_templates::sample().fixed(message))
     );
 }
 

@@ -29,18 +29,19 @@ impl Turn {
         }
     }
 
-    pub(crate) fn display_name(&self) -> &str {
+    pub(crate) fn display_name(
+        &self,
+        messages: &crate::message_templates::Messages<'_>,
+    ) -> std::borrow::Cow<'_, str> {
         self.sender
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| {
-                if self.user_id.is_empty() || self.user_id == self.scope.room() {
-                    "누군가"
-                } else {
-                    &self.user_id
-                }
+            .or_else(|| {
+                (!self.user_id.is_empty() && self.user_id != self.scope.room())
+                    .then_some(self.user_id.as_str())
             })
+            .map_or_else(|| messages.fixed("user.anonymous").into(), Into::into)
     }
 }
 
@@ -51,10 +52,15 @@ pub enum Lane {
     Chain { condition: Condition, step: u32 },
 }
 
+pub struct WaitingNotice {
+    pub key: &'static str,
+    pub text: String,
+}
+
 pub enum Reply {
     Text(String),
     Notice(String),
-    Waiting(String),
+    Waiting(WaitingNotice),
     Help { image: &'static [u8], text: String },
 }
 

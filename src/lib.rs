@@ -6,6 +6,7 @@ pub mod decisions;
 pub mod game;
 mod guard;
 mod messages;
+pub use messages::catalog as message_templates;
 mod model;
 pub mod runtime;
 pub mod scope;

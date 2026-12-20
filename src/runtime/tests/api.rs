@@ -9,6 +9,7 @@ async fn setup() -> (TempDir, Arc<Service>) {
     tls::certificate(dir.path());
     let env = settings(dir.path(), "127.0.0.1:1".parse().unwrap());
     let cfg = Config::load(&env).unwrap();
+    let templates = install_templates(&cfg.database).await;
     let (decisions, _) = local_client().await;
     let vertex = Vertex::new(
         &env,
@@ -17,7 +18,16 @@ async fn setup() -> (TempDir, Arc<Service>) {
     .unwrap();
     (
         dir,
-        Service::new(&env, cfg, store, Models { decisions, vertex }).unwrap(),
+        Service::new(
+            &env,
+            cfg,
+            Stores {
+                game: store,
+                templates,
+            },
+            Models { decisions, vertex },
+        )
+        .unwrap(),
     )
 }
 
@@ -517,6 +527,21 @@ async fn scoped_api_identifiers_resolve_to_room_wide_statistics() {
 }
 
 #[tokio::test]
+async fn catalog_aliases_resolve_to_the_same_stored_name_and_key() {
+    let (_dir, service) = setup().await;
+    let path = "/admin/synonyms";
+    request(&service, "POST", path, ADMIN)
+        .send(r#"{"canonical":"김밥","aliases":["스 시"]}"#, &[], 400)
+        .await;
+    request(&service, "POST", path, ADMIN)
+        .send(r#"{"canonical":"스 시","aliases":["sushi"]}"#, &[], 200)
+        .await;
+    let found = admin(&service, "/admin/synonyms?q=sushi").await;
+    assert_eq!(found["synonyms"][0]["canonical"], "초밥");
+    service.store.check().await.unwrap();
+}
+
+#[tokio::test]
 async fn synonym_integrity_uses_literal_keys_and_allows_deleting_legacy_rows() {
     let (_dir, service) = setup().await;
     for body in [
@@ -525,6 +550,9 @@ async fn synonym_integrity_uses_literal_keys_and_allows_deleting_legacy_rows() {
         r#"{"canonical":"고양이","aliases":["Cat","c a t"]}"#,
         r#"{"canonical":"고양이","aliases":["냥 이"]}"#,
         r#"{"canonical":"냥 이","aliases":["새별칭"]}"#,
+        r#"{"canonical":"파 리","aliases":["파리시"]}"#,
+        r#"{"canonical":"프랑스 파리","aliases":["파리시"]}"#,
+        r#"{"canonical":"박쥐","aliases":["박쥐 영화"]}"#,
     ] {
         request(&service, "POST", "/admin/synonyms", ADMIN)
             .send(body, &[], 400)

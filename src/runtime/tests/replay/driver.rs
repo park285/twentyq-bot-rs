@@ -71,7 +71,7 @@ impl<'a> Driver<'a> {
     async fn start(&mut self, game: &Game, starter: usize) {
         let request = format!("시작 {}", game.category.key());
         let id = self.send(starter, &request).await;
-        check_wait_and_reply(&mut self.replies, "100", &id, game.category.label()).await;
+        check_wait_and_reply(&mut self.replies, "100", &id, game.category.topic_label()).await;
         for n in (0..game.players.len()).filter(|&n| n != starter) {
             let id = self.send(n, &request).await;
             assert!(self.receive(&id).await.contains("게임 재개"));

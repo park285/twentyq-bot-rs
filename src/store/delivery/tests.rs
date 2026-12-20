@@ -124,7 +124,10 @@ fn observatory_round() -> crate::game::round::Round {
 }
 
 async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
-    let replies = round.status(None);
+    let replies = crate::message_templates::sample()
+        .round(round)
+        .status(None)
+        .unwrap();
     assert_eq!(replies.len(), 1);
     let (_temp, publisher) = setup_reply(replies).await;
     let mut parts = Vec::new();
@@ -151,12 +154,31 @@ async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
 #[tokio::test]
 async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions() {
     let mut round = observatory_round();
-    assert_eq!(round.status_text().chars().count(), 519);
+    assert_eq!(
+        crate::message_templates::sample()
+            .round(&round)
+            .status_text()
+            .unwrap()
+            .chars()
+            .count(),
+        519
+    );
     let last = round.questions.pop().unwrap();
     let [before]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
-    assert_eq!(round.status_text().chars().count(), 491);
+    assert_eq!(
+        crate::message_templates::sample()
+            .round(&round)
+            .status_text()
+            .unwrap()
+            .chars()
+            .count(),
+        491
+    );
     assert!(before.ends_with("\n\n▶ Q19 사람을 위한 장소임? → 예"));
-    let pending = round.status(Some(&last));
+    let pending = crate::message_templates::sample()
+        .round(&round)
+        .status(Some(&last))
+        .unwrap();
     round.questions.push(last);
     let [text]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
     assert!(matches!(&pending[..], [Reply::Text(reply)] if *reply == text));
@@ -197,7 +219,13 @@ async fn food_status_keeps_wrong_guesses_above_history_and_question_27_at_the_bo
         )
     );
     assert!(text.ends_with("Q26 항목 26번 → 아마도 아니오\n\n▶ Q27 쉽게 녹음 → 아니오"));
-    assert_eq!(round.resume(), format!("🔄 게임 재개 · {text}"));
+    assert_eq!(
+        crate::message_templates::sample()
+            .round(&round)
+            .resume()
+            .unwrap(),
+        format!("🔄 게임 재개 · {text}")
+    );
     round.questions[0].question.push_str(&"가".repeat(34));
     let [first, last]: [String; 2] = delivered_status(&round).await.try_into().unwrap();
     assert!(first.ends_with("Q26 항목 26번 → 아마도 아니오"));
@@ -271,14 +299,20 @@ fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
         text: "밤하늘을 보세요.".into(),
         after: 13,
     });
-    let skipped = crate::messages::render(
-        "chain.condition_not_met",
-        &[("questions", "미국과 같은 대륙에 있는 장소인가요?")],
-    );
-    let Reply::Text(text) = round.status_reply(Some(&last), Some(skipped)) else {
+    let skipped = crate::message_templates::sample()
+        .render(
+            "chain.condition_not_met",
+            &[("questions", "미국과 같은 대륙에 있는 장소인가요?")],
+        )
+        .unwrap();
+    let Reply::Text(text) = crate::message_templates::sample()
+        .round(&round)
+        .status_reply(Some(&last), Some(skipped))
+        .unwrap()
+    else {
         panic!()
     };
-    assert_eq!(crate::messages::chunks::split(&text).len(), 1);
+    assert_eq!(crate::messages::chunks::split(&text).count(), 1);
     assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
     assert!(
         text.contains("💡#1 밤하늘을 보세요.\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?")
@@ -302,7 +336,13 @@ async fn long_status_keeps_latest_chain_answer_last_and_all_history_and_hints_on
     let latest = format!("▶ Q20 {} → 아니오", "별".repeat(250));
     assert!(parts[1].ends_with(&latest));
     let joined = parts.join("\n");
-    for text in [joined, round.resume()] {
+    for text in [
+        joined,
+        crate::message_templates::sample()
+            .round(&round)
+            .resume()
+            .unwrap(),
+    ] {
         assert!(
             text.lines()
                 .next()
@@ -836,7 +876,10 @@ async fn accepted_answer_supersedes_backed_off_waiting_notice() {
 
 async fn check_superseded(status: u16, expected: Delivery) {
     let (_temp, publisher) = setup_reply(vec![
-        Reply::Waiting("대기".into()),
+        Reply::Waiting(crate::turn::WaitingNotice {
+            key: "start.waiting",
+            text: "대기".into(),
+        }),
         Reply::Text("정답".into()),
     ])
     .await;
@@ -1030,7 +1073,9 @@ async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
 
 impl Publisher {
     pub(crate) async fn review_waiting(store: &Arc<Store>) {
-        let publisher = Self::new(Arc::clone(store), policy()).unwrap();
+        let publisher = Self::new(Arc::clone(store), policy())
+            .unwrap()
+            .with_prefix("/스자");
         assert_eq!(
             publisher.deliver_using(async |_| panic!()).await.unwrap(),
             Delivery::ManualReview
@@ -1038,12 +1083,30 @@ impl Publisher {
     }
 
     pub(crate) async fn reissue_waiting(store: &Arc<Store>, accepted: bool) {
+        Self::reissue_waiting_chunk(store, "", accepted).await;
+    }
+
+    pub(crate) async fn accept_waiting_chunk(store: &Arc<Store>) -> Delivery {
+        let publisher = Self::new(Arc::clone(store), policy())
+            .unwrap()
+            .with_prefix("/스자");
+        publisher
+            .deliver_using(async |request| {
+                let mut ack = receipt("text");
+                ack.room = request.room;
+                Ok(ack)
+            })
+            .await
+            .unwrap()
+    }
+
+    pub(crate) async fn reissue_waiting_chunk(store: &Arc<Store>, suffix: &str, accepted: bool) {
         let publisher = Self::new(Arc::clone(store), policy()).unwrap();
         let first = publisher
             .deliver_using(async |request| {
                 assert_eq!(
                     request.meta.client_request_id.as_deref(),
-                    Some("twentyq:v1:resume:waiting:0")
+                    Some(format!("twentyq:v1:resume:waiting:0{suffix}").as_str())
                 );
                 Err(failure(409, sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_FAILED))
             })
@@ -1055,7 +1118,7 @@ impl Publisher {
                 .deliver_using(async |request| {
                     assert_eq!(
                         request.meta.client_request_id.as_deref(),
-                        Some("twentyq:v1:resume:waiting:0:r1")
+                        Some(format!("twentyq:v1:resume:waiting:0{suffix}:r1").as_str())
                     );
                     let mut ack = receipt("text");
                     ack.room = request.room;

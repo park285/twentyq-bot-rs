@@ -57,6 +57,7 @@ impl PropertyPrompt {
 impl Topic {
     pub(crate) fn model_details(&self, hint: bool) -> BTreeMap<&'static str, &serde_json::Value> {
         [
+            "subcategory",
             "summary",
             "scope",
             "answer_scope",
@@ -72,6 +73,7 @@ impl Topic {
             }
             let value = self.details.get(key)?;
             let allowed = match key {
+                "subcategory" => self.subcategory().is_some(),
                 "aliases" | "attributes" | "avoid_hints" => value
                     .as_array()
                     .is_some_and(|items| items.iter().all(serde_json::Value::is_string)),

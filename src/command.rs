@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::category::Category;
 
+pub const DEFAULT_PREFIX: &str = "/20q";
+
+pub fn configured_prefix(env: &envutil::Env) -> Result<String, envutil::Error> {
+    env.parse_or("TWENTYQ_COMMAND_PREFIX", DEFAULT_PREFIX.to_owned())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Period {
     All,

@@ -292,15 +292,19 @@ impl Service {
             ["riddles"] => {
                 let scope = identity(headers, "x-session-id")
                     .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
+                let room = crate::scope::Scope::room_id(scope);
                 let round = self
                     .store
                     .round_state(scope.to_owned(), String::new())
                     .await?
                     .ok_or_else(|| Fault::plain(StatusCode::NOT_FOUND, "session_not_found"))?;
-                Ok(json_response(
-                    StatusCode::OK,
-                    &json!({"status":round.status_text()}),
-                ))
+                let text = self
+                    .bot
+                    .messages(&room)
+                    .round(&round)
+                    .status_text()
+                    .map_err(|_| Fault::internal())?;
+                Ok(json_response(StatusCode::OK, &json!({"status":text})))
             }
             ["stats", "rooms", room, "users", user] => {
                 if identity(headers, "x-user-id") != Some(user) {
