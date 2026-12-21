@@ -11,7 +11,8 @@ SELECT o.id, o.message_id, o.phase, o.ordinal, o.room_id, o.client_request_id, o
                      ELSE 'chain_reply' END
                  AND final.ordinal = 0 AND final.status = 'accepted'
            )
-       ELSE FALSE END, o.created_at, o.updated_at, media.data AS image_bytes
+       ELSE FALSE END, o.created_at, o.updated_at, media.data AS image_bytes,
+       json_type(o.payload, '$.image') IS NOT NULL AS legacy_image
 FROM iris_reply_outbox AS o
 LEFT JOIN game_reply_media AS media ON media.reply_id = o.id
 LEFT JOIN game_reply_chunk_cursor AS cursor ON cursor.reply_id = o.id

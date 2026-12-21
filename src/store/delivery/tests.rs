@@ -863,6 +863,36 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
 }
 
 #[tokio::test]
+async fn a_residual_inline_image_goes_to_review_before_claiming_a_send_attempt() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    publisher.store.test_execute(r#"DELETE FROM game_reply_media;
+        UPDATE iris_reply_outbox SET payload='{"chatId":"room","type":"imagx","text":"","image":"AQ=="}'"#).await;
+    assert!(matches!(
+        publisher.store.check().await,
+        Err(Error::InvalidData)
+    ));
+    assert_eq!(
+        publisher.deliver_using(async |_| panic!()).await.unwrap(),
+        Delivery::ManualReview
+    );
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<_, Error> {
+            assert!(db.query_one(
+                "SELECT status='manual_review' AND terminal_reason='invalid_stored_payload'
+            AND payload ->> 'image'='AQ==' AND attempts=0 AND first_attempt_at IS NULL
+            AND claim_token IS NULL AND lease_until IS NULL FROM iris_reply_outbox",
+                [],
+                |r| r.get::<_, bool>(0)
+            )?);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn uncertain_image_conflict_preserves_payload_without_a_new_dispatch() {
     let (_temp, publisher) = setup_reply(vec![help()]).await;
     let unknown = publisher

@@ -23,11 +23,12 @@ pub(super) fn keys_checked(tx: &Transaction<'_>) -> Result<bool, Error> {
     )
 }
 
-pub(super) fn apply(tx: &Transaction<'_>) -> Result<(), Error> {
+pub(super) fn apply(tx: &Transaction<'_>, clock: &super::Clock) -> Result<(), Error> {
     if keys_checked(tx)? {
-        return Ok(());
+        return super::reply_media::migrate(tx, true);
     }
     let binary = ready(tx)?;
+    super::cleanup::expire_game_scopes(tx, clock.now()?)?;
     tx.execute_batch(include_str!("queries/create_scope_map.sql"))?;
     map_messages(tx, binary)?;
     map_pending(tx, binary)?;
@@ -35,8 +36,8 @@ pub(super) fn apply(tx: &Transaction<'_>) -> Result<(), Error> {
     if !binary {
         map_replies(tx)?;
         tx.execute_batch(include_str!("queries/rewrite_players.sql"))?;
-        super::reply_media::migrate(tx)?;
     }
+    super::reply_media::migrate(tx, binary)?;
     tx.execute_batch(include_str!("queries/rewrite_queue_keys.sql"))?;
     if tx.execute(include_str!("queries/finish_binary_storage.sql"), [])? != 1 {
         return Err(Error::InvalidData);

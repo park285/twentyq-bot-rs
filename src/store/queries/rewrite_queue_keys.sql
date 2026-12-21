@@ -21,14 +21,16 @@ CREATE TEMP TABLE inbox_upgrade (
 ) STRICT;
 INSERT INTO inbox_upgrade
 SELECT i.id, CASE WHEN min(e.new_key) = max(e.new_key) THEN min(e.new_key) END
-FROM scope_evidence AS e JOIN iris_webhook_inbox AS i
+FROM scope_evidence AS e CROSS JOIN iris_webhook_inbox AS i
   ON i.scope = 'twentyq' AND i.message_id = e.message_id AND i.ordering_key = e.old_key
+WHERE i.status <> 'manual_review'
 GROUP BY i.id;
 INSERT INTO inbox_upgrade
 SELECT i.id, e.new_key FROM iris_webhook_inbox AS i
 JOIN (SELECT old_key, min(new_key) AS new_key FROM scope_evidence
       GROUP BY old_key HAVING min(new_key) = max(new_key)) AS e ON i.ordering_key = e.old_key
-WHERE i.payload = '{}' AND NOT EXISTS (SELECT 1 FROM inbox_upgrade WHERE id = i.id);
+WHERE i.status = 'completed' AND i.payload = '{}'
+  AND NOT EXISTS (SELECT 1 FROM inbox_upgrade WHERE id = i.id);
 UPDATE iris_webhook_inbox AS i SET ordering_key = u.new_key
 FROM inbox_upgrade AS u WHERE i.id = u.id AND i.ordering_key <> u.new_key;
 DROP TABLE inbox_upgrade;

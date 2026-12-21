@@ -52,6 +52,9 @@ pub(super) struct Converted {
 pub(super) fn convert(raw: &str, room: &str, hash: &str) -> Result<Option<Converted>, Error> {
     let mut value: Value = jsonv::from_str(raw).map_err(|_| Error::InvalidData)?;
     if value["type"] != "image" {
+        if value.get("image").is_some() {
+            return Err(Error::InvalidData);
+        }
         return Ok(None);
     }
     let Some(Value::String(encoded)) = value.as_object_mut().and_then(|v| v.remove("image")) else {
@@ -88,12 +91,25 @@ pub(super) fn record(
     Ok(())
 }
 
-pub(super) fn migrate(tx: &Transaction<'_>) -> Result<(), Error> {
-    let mut next = tx.prepare(include_str!("queries/legacy_reply_media.sql"))?;
+const RESIDUAL: &str = include_str!("queries/residual_reply_image.sql");
+
+pub(super) fn ensure_converted(tx: &Transaction<'_>) -> Result<(), Error> {
+    if tx.prepare(RESIDUAL)?.exists([i64::MIN])? {
+        return Err(Error::InvalidData);
+    }
+    Ok(())
+}
+
+pub(super) fn migrate(tx: &Transaction<'_>, binary: bool) -> Result<(), Error> {
+    let mut next = tx.prepare(if binary {
+        RESIDUAL
+    } else {
+        include_str!("queries/legacy_reply_media.sql")
+    })?;
     let mut replace = tx.prepare(include_str!("queries/replace_reply_media.sql"))?;
-    let mut last = 0_i64;
+    let mut first = i64::MIN;
     while let Some((id, room, body, hash)) = next
-        .query_row([last], |row| {
+        .query_row([first], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
@@ -108,7 +124,10 @@ pub(super) fn migrate(tx: &Transaction<'_>) -> Result<(), Error> {
         if replace.execute(params![id, converted.payload])? != 1 {
             return Err(Error::InvalidData);
         }
-        last = id;
+        let Some(next_id) = id.checked_add(1) else {
+            break;
+        };
+        first = next_id;
     }
     Ok(())
 }

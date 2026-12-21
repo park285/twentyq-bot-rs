@@ -201,20 +201,21 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
         .query_row([now], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
-                Attempt::load(row, now..until, tx, NoticeSchema::Binary),
+                (!row.get::<_, bool>("legacy_image")?)
+                    .then(|| Attempt::load(row, now..until, tx, NoticeSchema::Binary)),
             ))
         })
         .optional()?
     else {
         return Ok(None);
     };
-    let reason = match attempt.map_err(Error::stored) {
-        Ok(attempt) if attempt.generation.is_some() => {
+    let reason = match attempt.transpose().map_err(Error::stored) {
+        Ok(None) | Err(Error::InvalidData) => "invalid_stored_payload",
+        Ok(Some(attempt)) if attempt.generation.is_some() => {
             return begin(tx, attempt).map(Some);
         }
-        Ok(attempt) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
-        Ok(_) => "unmatched_request_id",
-        Err(Error::InvalidData) => "invalid_stored_payload",
+        Ok(Some(attempt)) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
+        Ok(Some(_)) => "unmatched_request_id",
         Err(error) => return Err(error),
     };
     if tx.execute(

@@ -4,7 +4,7 @@ use crate::store::upgrade::old_id;
 
 const OLD: &str = "roomthread:v1:cm9vbQ:MTAw";
 const CURRENT: &str = "roomthread:v2:4:room:100";
-const NOW: i64 = 1_800_000_000_000;
+const NOW: i64 = 4_102_444_800_000;
 
 pub(super) async fn previous(path: &Path) -> Store {
     let store = Store::connect(path).await.unwrap();
@@ -67,7 +67,7 @@ async fn prior_cutover(path: &Path, version: usize) -> Store {
             .test_execute("UPDATE twentyq_state_origin SET binary_storage=1")
             .await;
     }
-    if version == 14 {
+    if version >= 14 {
         store
             .test_execute("UPDATE twentyq_state_origin SET scope_keys_checked=1")
             .await;
@@ -278,6 +278,132 @@ async fn invalid_legacy_bytes_rollback_keys_and_images_and_leave_the_upgrade_res
     migrated.close().await.unwrap();
 }
 
+const HELP: &str = r#"{"chatId":"room","type":"image","text":"","image":"/wAB"}"#;
+
+fn old_help(tx: &Transaction<'_>, id: &str, body: &str, hash: &str) -> Result<(), Error> {
+    tx.execute(
+        include_str!("../queries/admit_reply.sql"),
+        params![
+            id,
+            "reply",
+            0,
+            "room",
+            format!("twentyq:v1:{id}:reply:0"),
+            body,
+            hash,
+            1,
+            NOW,
+            1
+        ],
+    )?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn inline_help_with_a_damaged_kind_or_hash_never_marks_a_partial_conversion_complete() {
+    for (body, hash) in [
+        (HELP.replacen("image", "imagx", 1), digest(HELP.as_bytes())),
+        (HELP.to_owned(), digest(b"mismatch")),
+        (HELP.replace("/wAB", ""), digest(HELP.as_bytes())),
+        (
+            r#"{"chatId":"room","type":"final","text":"notice","image":null}"#.to_owned(),
+            digest(HELP.as_bytes()),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        let old = previous(&path).await;
+        let damaged = body.clone();
+        old.write(Priority::High, move |tx, _| {
+            old_help(tx, "first", HELP, &digest(HELP.as_bytes()))?;
+            old_help(tx, "second", &damaged, &hash)?;
+            tx.execute("UPDATE iris_reply_outbox SET status='outcome_unknown',attempts=2,first_attempt_at=1
+                WHERE message_id='first'", [])?;
+            Ok(())
+        }).await.unwrap();
+        old.close().await.unwrap();
+        assert!(matches!(
+            Store::inspect(&path).await,
+            Err(Error::InvalidData)
+        ));
+        assert!(matches!(Store::open(&path).await, Err(Error::InvalidData)));
+        {
+            let db = Connection::open(&path).unwrap();
+            assert!(db.query_one("SELECT (SELECT NOT binary_storage AND NOT scope_keys_checked FROM twentyq_state_origin)
+                AND NOT EXISTS(SELECT 1 FROM game_reply_media)
+                AND (SELECT payload=?1 AND status='outcome_unknown' AND attempts=2 AND first_attempt_at=1
+                     FROM iris_reply_outbox WHERE message_id='first')
+                AND (SELECT payload=?2 AND status='pending' AND attempts=0 AND first_attempt_at IS NULL
+                     FROM iris_reply_outbox WHERE message_id='second')",
+                params![HELP, body], |r|r.get::<_,bool>(0)).unwrap());
+            db.execute(
+                "UPDATE iris_reply_outbox SET payload=?1,payload_hash=?2 WHERE message_id='second'",
+                params![HELP, digest(HELP.as_bytes())],
+            )
+            .unwrap();
+        }
+        assert_restored_help(&path).await;
+    }
+}
+
+async fn assert_restored_help(path: &Path) {
+    let store = Store::open(path).await.unwrap();
+    store.check().await.unwrap();
+    store.db.read(|db| -> Result<_, Error> {
+        assert!(db.query_one("SELECT (SELECT count(*)=2 FROM game_reply_media WHERE data=x'FF0001')
+            AND (SELECT binary_storage AND scope_keys_checked FROM twentyq_state_origin)
+            AND (SELECT status='outcome_unknown' AND attempts=2 AND first_attempt_at=1
+                 AND client_request_id='twentyq:v1:first:reply:0' FROM iris_reply_outbox WHERE message_id='first')",
+            [], |r|r.get::<_,bool>(0))?);
+        Ok(())
+    }).await.unwrap();
+    store.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn checked_databases_revisit_skipped_review_images_without_rewriting_scopes() {
+    for version in [12, 13, 14, 15] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        let old = prior_cutover(&path, version).await;
+        old.write(Priority::High, |tx, _| {
+            let changed = HELP.replacen("image", "imagx", 1);
+            old_help(tx, "held", &changed, &digest(HELP.as_bytes()))?;
+            tx.execute(
+                "UPDATE iris_reply_outbox SET status='manual_review',terminal_reason='uncertain',
+                attempts=3,first_attempt_at=1",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        old.close().await.unwrap();
+        assert!(matches!(Store::open(&path).await, Err(Error::InvalidData)));
+        {
+            let db = Connection::open(&path).unwrap();
+            assert!(
+                db.query_one(
+                    "SELECT status='manual_review' AND terminal_reason='uncertain'
+                AND attempts=3 AND first_attempt_at=1 AND payload ->> 'image'='/wAB'
+                AND NOT EXISTS(SELECT 1 FROM game_reply_media) FROM iris_reply_outbox",
+                    [],
+                    |r| r.get::<_, bool>(0)
+                )
+                .unwrap()
+            );
+            db.execute("UPDATE iris_reply_outbox SET payload=?1", [HELP])
+                .unwrap();
+        }
+        Store::open(&path).await.unwrap().close().await.unwrap();
+        let db = Connection::open(&path).unwrap();
+        assert!(db.query_one("SELECT status='manual_review' AND terminal_reason='uncertain'
+            AND attempts=3 AND first_attempt_at=1 AND json_type(payload,'$.image') IS NULL
+            AND payload_hash=?1 AND data=x'FF0001' FROM iris_reply_outbox JOIN game_reply_media ON reply_id=id",
+            [digest(HELP.as_bytes())], |r|r.get::<_,bool>(0)).unwrap());
+    }
+}
+
 fn colliding_requests(tx: &Transaction<'_>, prior: &str) -> Result<(), Error> {
     for (id, room, thread) in [("thread", "room", Some("100")), ("literal", OLD, None)] {
         let mut raw = message(id, "/스자 현황");
@@ -368,6 +494,129 @@ async fn colliding_room_and_thread_keep_independent_queues_and_the_owners_lease(
         Store::open(&path).await.unwrap().close().await.unwrap();
         let store = Store::open(&path).await.unwrap();
         assert_split_requests(&store).await;
+        store.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn quarantined_requests_keep_their_evidence_and_cannot_redirect_live_leases() {
+    for (version, prior) in [(12, OLD), (13, CURRENT), (14, CURRENT)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        let old = prior_cutover(&path, version).await;
+        let mut event = message("queued-thread", "/스자 현황");
+        event["room"] = "damaged\troom".into();
+        let original = event.to_string();
+        let pending = r#"{"roomId":false,"messageId":"queued-thread"}"#;
+        old.write(Priority::High, move |tx, _| {
+            colliding_requests(tx, prior)?;
+            tx.execute("INSERT INTO game_pending_messages(game,chat_id,user_id,payload,enqueued_at,expires_at,
+                claim_status,claim_attempts,terminal_at,terminal_reason,model_started)
+                VALUES('twentyq',?1,'held',?2,1,?3,'dead',3,4,'inconsistent_identity',1)",
+                params![prior, pending, NOW])?;
+            tx.execute(include_str!("../queries/admit.sql"),
+                params![token("queued-thread"), token(prior), event.to_string(), 1])?;
+            tx.execute("UPDATE iris_webhook_inbox SET status='manual_review',terminal_at=5,
+                terminal_reason='inconsistent_identity',model_started=1,attempts=2 WHERE message_id=?1",
+                [token("queued-thread")])?;
+            Ok(())
+        }).await.unwrap();
+        old.close().await.unwrap();
+        Store::open(&path).await.unwrap().close().await.unwrap();
+        let store = Store::open(&path).await.unwrap();
+        store.db.read(move |db| -> Result<_, Error> {
+            assert!(db.query_one("SELECT
+                (SELECT chat_id=?1 AND payload=?2 AND terminal_reason='inconsistent_identity' AND terminal_at=4
+                   AND claim_attempts=3 AND model_started=1 AND claim_token IS NULL AND lease_until IS NULL
+                   FROM game_pending_messages WHERE claim_status='dead')
+                AND (SELECT ordering_key=?3 AND payload=?4 AND terminal_reason='inconsistent_identity' AND terminal_at=5
+                   AND attempts=2 AND model_started=1 AND claim_token IS NULL AND lease_until IS NULL
+                   FROM iris_webhook_inbox WHERE status='manual_review')
+                AND (SELECT token='owner' AND expires_at=?5 FROM scope_leases)",
+                params![prior, pending, token(prior), original, NOW+1], |r|r.get::<_,bool>(0))?);
+            Ok(())
+        }).await.unwrap();
+        assert_split_requests(&store).await;
+        store.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_active_malformed_owner_still_blocks_conversion() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db/game.db");
+    let old = previous(&path).await;
+    old.write(Priority::High, |tx, _| {
+        colliding_requests(tx, OLD)?;
+        tx.execute(
+            "UPDATE game_pending_messages SET payload=json_set(payload,'$.roomId',42),
+            model_started=1 WHERE claim_status='claimed'",
+            [],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    old.close().await.unwrap();
+    assert!(matches!(Store::open(&path).await, Err(Error::InvalidData)));
+    let db = Connection::open(path).unwrap();
+    assert!(db.query_one("SELECT (SELECT NOT binary_storage AND NOT scope_keys_checked FROM twentyq_state_origin)
+        AND (SELECT chat_id=?1 AND model_started=1 AND claim_token='owner' AND lease_until=?2 AND claim_attempts=1
+             FROM game_pending_messages WHERE claim_status='claimed')
+        AND (SELECT ordering_key=?3 AND token='owner' FROM scope_leases)",
+        params![OLD, NOW+1, token(OLD)], |r|r.get::<_,bool>(0)).unwrap());
+}
+
+#[tokio::test]
+async fn only_unexpired_game_state_requires_an_owner_and_cleanup_rolls_back_with_conversion() {
+    for (version, prior) in [(12, OLD), (13, CURRENT), (14, CURRENT)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        let old = prior_cutover(&path, version).await;
+        old.write(Priority::High, move |tx, _| {
+            tx.execute(include_str!("../queries/save_round.sql"), params![prior,"{}",1,1])?;
+            tx.execute("WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<501)
+                INSERT INTO game_runtime_topic_history(game,chat_id,scope,category,topic,expires_at,created_at)
+                SELECT 'twentyq',?1,'global','','old',1,n FROM seq", [prior])?;
+            tx.execute("INSERT INTO game_rate_limits VALUES('twentyq',?1,'u','question',?2)", params![prior, i64::MAX])?;
+            tx.execute("INSERT INTO game_runtime_players VALUES('twentyq','other','u','kept',?1,1,1)", [i64::MAX])?;
+            Ok(())
+        }).await.unwrap();
+        old.close().await.unwrap();
+        assert!(matches!(Store::open(&path).await, Err(Error::Identity)));
+        {
+            let db = Connection::open(&path).unwrap();
+            assert!(
+                db.query_one(
+                    "SELECT (SELECT count(*)=501 FROM game_runtime_topic_history)
+                AND (SELECT chat_id=?1 FROM game_runtime_sessions)
+                AND (SELECT NOT scope_keys_checked FROM twentyq_state_origin)",
+                    [prior],
+                    |row| row.get::<_, bool>(0)
+                )
+                .unwrap()
+            );
+            db.execute("UPDATE game_rate_limits SET expires_at=1", [])
+                .unwrap();
+        }
+        let store = Store::open(&path).await.unwrap();
+        store
+            .db
+            .read(|db| -> Result<_, Error> {
+                assert!(db.query_one(
+                    "SELECT NOT EXISTS(SELECT 1 FROM game_runtime_scope_owners)
+                AND NOT EXISTS(SELECT 1 FROM game_runtime_sessions)
+                AND NOT EXISTS(SELECT 1 FROM game_runtime_topic_history)
+                AND NOT EXISTS(SELECT 1 FROM game_rate_limits)
+                AND (SELECT sender='kept' FROM game_runtime_players WHERE chat_id='other')
+                AND (SELECT scope_keys_checked FROM twentyq_state_origin)",
+                    [],
+                    |row| row.get::<_, bool>(0)
+                )?);
+                Ok(())
+            })
+            .await
+            .unwrap();
         store.close().await.unwrap();
     }
 }

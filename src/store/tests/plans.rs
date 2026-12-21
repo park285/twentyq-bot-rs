@@ -102,6 +102,15 @@ fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     expiration(db)?;
     game_reads(db)?;
     waiting_plan(db, phase)?;
+    let residual = explain(
+        db,
+        include_str!("../queries/residual_reply_image.sql"),
+        [i64::MIN],
+    )?;
+    assert!(
+        residual.contains("reply_legacy_image") && !residual.contains("TEMP B-TREE"),
+        "{residual}"
+    );
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, [cutoff])?;
         let inbox = explain(db, HEADS, [cutoff, 16])?;

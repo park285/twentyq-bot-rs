@@ -97,6 +97,10 @@ const MIGRATIONS: &[Migration] = &[
         "0015_runtime_ownership.sql",
         include_str!("store/migrations/0015_runtime_ownership.sql"),
     ),
+    Migration::from_static(
+        "0016_legacy_reply_image.sql",
+        include_str!("store/migrations/0016_legacy_reply_image.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -365,9 +369,7 @@ impl Store {
         let result = async {
             store.origin().await?;
             store.db.migrate(MIGRATIONS).await?;
-            store
-                .write(Priority::Normal, |tx, _| upgrade::apply(tx))
-                .await?;
+            store.write(Priority::Normal, upgrade::apply).await?;
             store.index_synonyms().await?;
             Ok(())
         }
@@ -606,12 +608,13 @@ fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema,
                 | (8, true, false, false, false)
                 | (9, true, true, false, false)
                 | (10, true, true, true, false)
-                | (11..=15, true, true, true, true)
+                | (11..=16, true, true, true, true)
         )
     {
         return Err(Error::InvalidData);
     }
     let notices = if binary {
+        reply_media::ensure_converted(tx)?;
         delivery::NoticeSchema::Binary
     } else if waiting {
         delivery::NoticeSchema::Published
