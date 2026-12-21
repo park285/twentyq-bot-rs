@@ -210,7 +210,7 @@ fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
         },
         ["nicknames"] => Read::Nicknames(page),
         ["users", "stats"] => Read::Users(page),
-        ["users", id, "stats"] => Read::User(id.trim().into()),
+        ["users", id, "stats"] => Read::User((*id).into()),
         ["audits"] => Read::Audits(page),
         ["refunds"] => Read::Refunds(page),
         _ => return Err(Fault::missing()),
@@ -243,7 +243,7 @@ async fn change<B: Body<Data = Bytes> + Send>(
     match (method, path) {
         (&Method::DELETE, ["sessions", name]) => Ok(Write::Clear(session_key(name)?.into())),
         (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete(input::legacy_synonym(name)?)),
-        (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset(id.trim().into())),
+        (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset((*id).into())),
         (&Method::POST, ["sessions", "cleanup"]) => Ok(Write::Expired),
         (&Method::POST, ["synonyms"]) => input::synonyms(body).await,
         (&Method::POST, ["games", session, "audit"]) => input::audit(session, body).await,
@@ -390,8 +390,9 @@ fn valid_path(method: &Method, path: &[&str]) -> bool {
     if path.iter().any(|s| s.is_empty()) {
         return false;
     }
-    if *method == Method::DELETE && matches!(path, ["admin", "synonyms", _]) {
-        return true;
+    match (method, path) {
+        (&Method::DELETE, ["admin", "synonyms", _])
+        | (&Method::GET | &Method::DELETE, ["admin", "users", _, "stats"]) => true,
+        _ => !path.iter().any(|s| s.chars().any(char::is_control)),
     }
-    !path.iter().any(|s| s.chars().any(char::is_control))
 }

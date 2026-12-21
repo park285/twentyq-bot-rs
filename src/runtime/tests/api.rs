@@ -6,6 +6,10 @@ const ADMIN: &str = "synthetic-admin";
 
 async fn setup() -> (TempDir, Arc<Service>) {
     let (dir, store) = store::tests::imported().await;
+    service_for(dir, store).await
+}
+
+async fn service_for(dir: TempDir, store: Arc<Store>) -> (TempDir, Arc<Service>) {
     tls::certificate(dir.path());
     let env = settings(dir.path(), "127.0.0.1:1".parse().unwrap());
     let cfg = Config::load(&env).unwrap();
@@ -548,6 +552,60 @@ async fn resetting_a_user_keeps_the_room_statistics() {
     );
     assert_eq!(admin(&service, "/admin/users/stats").await["total"], 0);
     assert_eq!(admin(&service, "/admin/stats").await["totalGamesPlayed"], 1);
+}
+
+#[tokio::test]
+async fn migrated_stats_ids_round_trip_without_trimming_or_decoding_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("state/game.db");
+    store::tests::pre_template_store(&db).await;
+    let users = [
+        "u",
+        "u ",
+        "1\t2",
+        "1%092",
+        "방:/?#%한글",
+        "u\0tail",
+        "u\u{3000}",
+    ];
+    {
+        let conn = sqlitedb::rusqlite::Connection::open(&db).unwrap();
+        for (n, user) in users.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO user_stats(id,chat_id,user_id,created_at,updated_at)
+                 VALUES (?1,'42',?2,1,2)",
+                sqlitedb::rusqlite::params![format!("old-{n}"), user],
+            )
+            .unwrap();
+        }
+    }
+    let store = Arc::new(Store::open(&db).await.unwrap());
+    let (_dir, service) = service_for(dir, store).await;
+    let listed = admin(&service, "/admin/users/stats").await;
+    let rows = listed["users"].as_array().unwrap();
+    assert_eq!(rows.len(), users.len());
+    for user in &users[1..] {
+        let row = rows.iter().find(|row| row["userId"] == *user).unwrap();
+        let id = row["id"].as_str().unwrap();
+        let escaped = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+        let path = format!("/admin/users/{escaped}/stats");
+        assert_eq!(admin(&service, &path).await["userId"], *user);
+        request(&service, "DELETE", &path, API)
+            .send("", &[], 401)
+            .await;
+        for count in [1, 0] {
+            let result = request(&service, "DELETE", &path, ADMIN)
+                .send("", &[], 200)
+                .await;
+            assert_eq!(result["deleted"], count);
+        }
+        request(&service, "GET", &path, ADMIN)
+            .send("", &[], 404)
+            .await;
+    }
+    let kept = admin(&service, "/admin/users/stats").await;
+    assert_eq!(kept["total"], 1);
+    assert_eq!(kept["users"][0]["userId"], "u");
 }
 
 #[tokio::test]
