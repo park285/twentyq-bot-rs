@@ -122,7 +122,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 `TWENTYQ_HEALTH_ADDR`에 별도 루프백 주소와 포트를 지정하면 API와 연결 한도를 공유하지 않는 `/health`와 `/ready` 전용 리스너를 엽니다. `twentyq --check-health`는 이 주소의 `/ready`가 HTTP 200을 반환할 때만 성공합니다. HTTP/3 연결은 외부에서 별도로 확인하십시오.
 
-`GET /api/twentyq/riddles`는 `X-Session-Id`를 사용합니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용하며 외부 HTTP/3에서는 기본적으로 차단되고 `TWENTYQ_ADMIN_H3_ENABLED=true`(32바이트 이상 `ADMIN_API_KEY` 필수)로만 허용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
+`GET /api/twentyq/riddles`는 `X-Session-Id`에 세션 키 원문을 UTF-8 바이트로 한 번만 전송합니다(최대 1,024바이트). 예를 들어 `roomthread:v2:3:방:100`, `roomthread:v2:3:a/b:100`입니다. 헤더에서 `%`는 문자 그대로이며 URL 디코딩하지 않습니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용하며 외부 HTTP/3에서는 기본적으로 차단되고 `TWENTYQ_ADMIN_H3_ENABLED=true`(32바이트 이상 `ADMIN_API_KEY` 필수)로만 허용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
 
 `METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 리스너에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`이며 루프백 이외 주소에 바인딩하려면 `TWENTYQ_METRICS_ALLOW_NON_LOOPBACK=true`와 공백 없는 32바이트 이상의 `TWENTYQ_METRICS_AUTH_TOKEN`이 필요합니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 1차 판정에는 `twentyq_decisions_`, 추가 심사에는 `twentyq_review_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
 
