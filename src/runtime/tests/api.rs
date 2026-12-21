@@ -65,7 +65,7 @@ impl Call<'_> {
             .uri(path)
             .header("x-api-key", key);
         for (name, value) in headers {
-            builder = builder.header(*name, *value);
+            builder = builder.header(*name, value.as_bytes());
         }
         let request = builder
             .body(Full::new(Bytes::copy_from_slice(data.as_bytes())))
@@ -215,6 +215,46 @@ async fn public_reads_are_scoped_to_the_principal_and_never_register_spectators(
             .send("", &[], expected)
             .await;
     }
+}
+
+#[tokio::test]
+async fn public_status_keeps_utf8_and_delimiters_in_the_exact_session_key() {
+    let (_dir, service) = setup().await;
+    let route = "/api/twentyq/riddles";
+    service.store.test_execute("WITH keys(id) AS (VALUES ('roomthread:v2:3:a/b:100'), ('roomthread:v2:3:방:100'), ('roomthread:v2:5:a%2Fb:100'), ('roomthread:v2:19:roomthread:v2:1:a:b:'), ('방'))
+        INSERT INTO game_runtime_sessions SELECT game, id, secret, expires_at, created_at, updated_at FROM game_runtime_sessions CROSS JOIN keys WHERE chat_id='room';
+        UPDATE game_runtime_history SET chat_id='roomthread:v2:3:방:100' WHERE chat_id='room';
+        UPDATE game_runtime_hint_counts SET chat_id='roomthread:v2:3:방:100' WHERE chat_id='room'").await;
+    for key in [
+        "roomthread:v2:3:a/b:100",
+        "roomthread:v2:3:방:100",
+        "roomthread:v2:5:a%2Fb:100",
+        "roomthread:v2:19:roomthread:v2:1:a:b:",
+        "방",
+    ] {
+        let result = request(&service, "GET", route, API)
+            .send("", &[("x-session-id", key)], 200)
+            .await;
+        assert_eq!(
+            result["status"].as_str().unwrap().contains("야행성입니다"),
+            key == "roomthread:v2:3:방:100"
+        );
+    }
+    for key in [
+        "roomthread:v1:cm9vbQ:MTAw",
+        "roomthread:v2:1:방:100",
+        "roomthread:v2:03:방:100",
+        "roomthread:v2:3:방:",
+        "roomthread:v2:3:방:1\t2",
+        "roomthread:v2:3:방:100 ",
+    ] {
+        request(&service, "GET", route, API)
+            .send("", &[("x-session-id", key)], 400)
+            .await;
+    }
+    request(&service, "GET", route, API)
+        .send("", &[("x-session-id", "room"), ("x-session-id", "방")], 400)
+        .await;
 }
 
 #[tokio::test]

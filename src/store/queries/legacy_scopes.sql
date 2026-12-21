@@ -17,5 +17,3 @@ UNION
 SELECT chat_id FROM game_runtime_topic_history WHERE chat_id GLOB 'roomthread:*'
 UNION
 SELECT chat_id FROM game_rate_limits WHERE chat_id GLOB 'roomthread:*'
-UNION
-SELECT chat_id FROM game_pending_messages WHERE chat_id GLOB 'roomthread:*'

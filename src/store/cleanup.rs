@@ -110,6 +110,11 @@ impl Store {
             report.deleted += count;
             report.backlogged += usize::from(count == BATCH * MAX_PER_TABLE);
         }
+        self.write(Priority::Normal, |tx, _| {
+            tx.execute(include_str!("queries/retire_legacy_receipts.sql"), [])?;
+            Ok(())
+        })
+        .await?;
         Ok(report)
     }
 

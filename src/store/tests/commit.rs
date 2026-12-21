@@ -405,7 +405,10 @@ async fn an_existing_go_completion_is_verified_without_scoring_again() {
     let (_temp, store, game) = winning().await;
     store
         .write(Priority::Normal, move |tx, _| {
-            tx.execute("UPDATE twentyq_state_origin SET legacy_receipts=1", [])?;
+            tx.execute(
+                "UPDATE twentyq_state_origin SET legacy_receipts_through=?1",
+                [NOW],
+            )?;
             tx.execute(
                 "INSERT INTO game_completion_stats_events VALUES (?1,'user',?2,?3)",
                 sqlitedb::rusqlite::params![SESSION_ID, RECEIPT, NOW],
@@ -460,7 +463,10 @@ async fn conflicting_score_or_analytics_rolls_back_the_game_and_quarantines_only
         let (_temp, store, game) = winning().await;
         store
             .write(Priority::Normal, move |tx, _| {
-                tx.execute("UPDATE twentyq_state_origin SET legacy_receipts=1", [])?;
+                tx.execute(
+                    "UPDATE twentyq_state_origin SET legacy_receipts_through=?1",
+                    [NOW],
+                )?;
                 let mut stmt = tx.prepare(prior)?;
                 let values: &[&dyn sqlitedb::rusqlite::ToSql] =
                     &[&SESSION_ID, &NOW, &LOGS_HASH, &SESSION_HASH];

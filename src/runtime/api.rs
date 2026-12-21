@@ -138,17 +138,31 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     (!first.is_empty() && values.next().is_none()).then_some(first)
 }
 
-fn identity<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    header(headers, name).filter(|s| {
-        s.len() <= if name == "x-session-id" { 1024 } else { 128 }
-            && s.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
-            && !s.contains("..")
-            && !["javascript:", "data:"].iter().any(|word| {
-                s.get(..word.len())
-                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(word))
-            })
-    })
+fn valid_identifier(s: &str) -> bool {
+    s.bytes()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
+        && !s.contains("..")
+        && !["javascript:", "data:"].iter().any(|word| {
+            s.get(..word.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(word))
+        })
+}
+
+fn session_header(headers: &HeaderMap) -> Option<(&str, &str)> {
+    let mut values = headers.get_all("x-session-id").iter();
+    let raw = values.next()?.as_bytes();
+    if raw.len() > 1024 || values.next().is_some() {
+        return None;
+    }
+    let key = std::str::from_utf8(raw).ok()?;
+    if key.is_empty() || key.chars().any(char::is_control) || key.trim() != key {
+        return None;
+    }
+    let room = crate::scope::Scope::session_room(key)?;
+    (key != room
+        || valid_identifier(key)
+        || !key.is_ascii() && key.chars().all(char::is_alphanumeric))
+    .then_some((key, room))
 }
 
 fn parameter(uri: &Uri, key: &str) -> Option<String> {
@@ -290,9 +304,8 @@ impl Service {
     async fn public_read(&self, path: &[&str], headers: &HeaderMap) -> Result<Reply, Fault> {
         match path {
             ["riddles"] => {
-                let scope = identity(headers, "x-session-id")
+                let (scope, room) = session_header(headers)
                     .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
-                let room = crate::scope::Scope::room_id(scope);
                 let round = self
                     .store
                     .round_state(scope.to_owned(), String::new())
@@ -300,14 +313,16 @@ impl Service {
                     .ok_or_else(|| Fault::plain(StatusCode::NOT_FOUND, "session_not_found"))?;
                 let text = self
                     .bot
-                    .messages(&room)
+                    .messages(room)
                     .round(&round)
                     .status_text()
                     .map_err(|_| Fault::internal())?;
                 Ok(json_response(StatusCode::OK, &json!({"status":text})))
             }
             ["stats", "rooms", room, "users", user] => {
-                if identity(headers, "x-user-id") != Some(user) {
+                if header(headers, "x-user-id").filter(|s| s.len() <= 128 && valid_identifier(s))
+                    != Some(user)
+                {
                     return Err(Fault::plain(
                         StatusCode::FORBIDDEN,
                         "forbidden: caller may only read its own stats",

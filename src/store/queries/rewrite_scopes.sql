@@ -18,13 +18,3 @@ UPDATE game_runtime_topic_history SET chat_id = scope_upgrade.new_id
 FROM scope_upgrade WHERE game_runtime_topic_history.chat_id = scope_upgrade.old_id;
 UPDATE game_rate_limits SET chat_id = scope_upgrade.new_id
 FROM scope_upgrade WHERE game_rate_limits.chat_id = scope_upgrade.old_id;
-UPDATE game_pending_messages SET chat_id = scope_upgrade.new_id
-FROM scope_upgrade WHERE game_pending_messages.chat_id = scope_upgrade.old_id;
-UPDATE iris_webhook_inbox SET ordering_key = scope_upgrade.new_key
-FROM scope_upgrade WHERE iris_webhook_inbox.ordering_key = scope_upgrade.old_key;
-UPDATE scope_leases SET ordering_key = scope_upgrade.new_key
-FROM scope_upgrade WHERE scope_leases.ordering_key = scope_upgrade.old_key;
-DROP TABLE scope_upgrade;
-
-UPDATE user_stats SET id = char(0) || rowid;
-UPDATE user_stats SET id = 'player:v3:' || octet_length(chat_id) || ':' || chat_id || ':' || user_id;

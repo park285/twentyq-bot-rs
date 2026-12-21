@@ -89,6 +89,10 @@ const MIGRATIONS: &[Migration] = &[
         "0013_binary_storage.sql",
         include_str!("store/migrations/0013_binary_storage.sql"),
     ),
+    Migration::from_static(
+        "0014_scope_identity.sql",
+        include_str!("store/migrations/0014_scope_identity.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -588,15 +592,16 @@ fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema,
     let waiting = tx.table_exists(None, "game_waiting_admission")?;
     let binary = tx.table_exists(None, "game_reply_media")?;
     if waiting != (version >= 12)
-        || binary != (version == 13)
+        || binary != (version >= 13)
         || (binary && !upgrade::ready(tx)?)
+        || (version == 14 && !upgrade::keys_checked(tx)?)
         || !matches!(
             (version, indexed, replay, failures, legacy_if),
             (7, false, false, false, false)
                 | (8, true, false, false, false)
                 | (9, true, true, false, false)
                 | (10, true, true, true, false)
-                | (11..=13, true, true, true, true)
+                | (11..=14, true, true, true, true)
         )
     {
         return Err(Error::InvalidData);
@@ -644,7 +649,7 @@ fn validate_games(tx: &Transaction<'_>, now: i64, binary: bool) -> Result<(), Er
         let scope = if binary {
             scope
         } else {
-            converted = upgrade::converted_id(scope)?;
+            converted = upgrade::pending_id(scope, payload)?;
             &converted
         };
         queue::Pending::decode(scope, row.get(1).map_err(Error::stored)?, payload)?;

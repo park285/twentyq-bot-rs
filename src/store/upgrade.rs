@@ -15,15 +15,33 @@ pub(super) fn ready(tx: &Transaction<'_>) -> Result<bool, Error> {
     )
 }
 
+pub(super) fn keys_checked(tx: &Transaction<'_>) -> Result<bool, Error> {
+    Ok(
+        tx.query_one(include_str!("queries/scope_keys_checked.sql"), [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
 pub(super) fn apply(tx: &Transaction<'_>) -> Result<(), Error> {
-    if ready(tx)? {
+    if keys_checked(tx)? {
         return Ok(());
     }
+    let binary = ready(tx)?;
     tx.execute_batch(include_str!("queries/create_scope_map.sql"))?;
-    map_stored_scopes(tx)?;
-    map_messages(tx)?;
-    tx.execute_batch(include_str!("queries/rewrite_scopes.sql"))?;
-    super::reply_media::migrate(tx)?;
+    map_messages(tx, binary)?;
+    map_pending(tx, binary)?;
+    if !binary {
+        map_replies(tx)?;
+        map_runtime(tx)?;
+        let rewrite = include_str!("queries/rewrite_scopes.sql");
+        tx.execute_batch(rewrite)?;
+        tx.execute_batch(include_str!("queries/advance_scopes.sql"))?;
+        tx.execute_batch(rewrite)?;
+        tx.execute_batch(include_str!("queries/rewrite_players.sql"))?;
+        super::reply_media::migrate(tx)?;
+    }
+    tx.execute_batch(include_str!("queries/rewrite_queue_keys.sql"))?;
     if tx.execute(include_str!("queries/finish_binary_storage.sql"), [])? != 1 {
         return Err(Error::InvalidData);
     }
@@ -46,7 +64,7 @@ fn decode(value: &str) -> Result<String, Error> {
     String::from_utf8(bytes).map_err(|_| Error::Identity)
 }
 
-pub(super) fn converted_id(id: &str) -> Result<String, Error> {
+fn converted_id(id: &str) -> Result<String, Error> {
     let Some(parts) = id.strip_prefix(OLD_PREFIX) else {
         return Ok(Scope::new(id, None).map_err(|_| Error::Identity)?.id());
     };
@@ -58,59 +76,198 @@ pub(super) fn converted_id(id: &str) -> Result<String, Error> {
     Ok(scope.id())
 }
 
-fn remember(tx: &Transaction<'_>, old: &str, new: &str) -> Result<(), Error> {
-    if old != new {
+#[derive(Default)]
+struct Source<'a> {
+    message: Option<&'a str>,
+    claim: Option<&'a str>,
+    pending: Option<i64>,
+}
+
+fn remember(tx: &Transaction<'_>, old: &str, new: &str, source: &Source<'_>) -> Result<(), Error> {
+    if old.starts_with("roomthread:") {
         tx.prepare_cached(include_str!("queries/remember_scope.sql"))?
-            .execute(params![old, new, token(old), token(new)])?;
+            .execute(params![
+                old,
+                new,
+                token(old),
+                token(new),
+                source.message,
+                source.claim,
+                source.pending
+            ])?;
     }
     Ok(())
 }
 
-fn map_stored_scopes(tx: &Transaction<'_>) -> Result<(), Error> {
+fn map_runtime(tx: &Transaction<'_>) -> Result<(), Error> {
     let mut statement = tx.prepare(include_str!("queries/legacy_scopes.sql"))?;
     let mut rows = statement.query([])?;
+    let mut targets = tx.prepare(include_str!("queries/scope_targets.sql"))?;
+    let mut stage = tx.prepare(include_str!("queries/stage_runtime.sql"))?;
     while let Some(row) = rows.next()? {
-        let old = row.get_ref(0)?.as_str().map_err(|_| Error::Identity)?;
-        remember(tx, old, &converted_id(old)?)?;
+        let old = text(row, 0)?;
+        let (first, last): (Option<String>, Option<String>) =
+            targets.query_one([old], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        if first != last {
+            return Err(Error::Identity);
+        }
+        let new = if let Some(id) = first {
+            id
+        } else {
+            let id = converted_id(old)?;
+            remember(tx, old, &id, &Source::default())?;
+            id
+        };
+        stage.execute(params![old, new])?;
     }
+    Ok(())
+}
+
+fn text<'a>(row: &'a sqlitedb::rusqlite::Row<'_>, index: usize) -> Result<&'a str, Error> {
+    row.get_ref(index)?.as_str().map_err(|_| Error::Identity)
+}
+
+fn map_replies(tx: &Transaction<'_>) -> Result<(), Error> {
     let mut replies = tx.prepare(include_str!("queries/legacy_reply_scopes.sql"))?;
     let mut rows = replies.query([])?;
     while let Some(row) = rows.next()? {
-        let room: String = row.get(0)?;
-        let thread: String = row.get(1)?;
-        let scope = Scope::new(&room, Some(&thread)).map_err(|_| Error::Identity)?;
-        remember(tx, &old_id(&scope), &scope.id())?;
+        let thread: Option<String> = row.get(1)?;
+        let scope = Scope::new(text(row, 0)?, thread.as_deref()).map_err(|_| Error::Identity)?;
+        let message = token(text(row, 2)?);
+        remember(
+            tx,
+            &old_id(&scope),
+            &scope.id(),
+            &Source {
+                message: Some(&message),
+                ..Source::default()
+            },
+        )?;
     }
     Ok(())
 }
 
-fn map_messages(tx: &Transaction<'_>) -> Result<(), Error> {
+#[derive(serde::Deserialize)]
+struct PendingKey {
+    #[serde(rename = "roomId")]
+    room: Option<String>,
+    #[serde(rename = "threadId")]
+    thread: Option<String>,
+    #[serde(rename = "messageId")]
+    message: Option<String>,
+}
+
+impl PendingKey {
+    fn target(&self, stored: &str, binary: bool) -> Result<String, Error> {
+        let room = self.room.as_deref().unwrap_or_default();
+        let thread = self.thread.as_deref();
+        if binary && Scope::from_pending(stored, room, thread).is_some() {
+            return Ok(stored.to_owned());
+        }
+        let previous;
+        let old = if binary {
+            previous = old_id(&Scope::from_pending(stored, "", None).ok_or(Error::Identity)?);
+            &previous
+        } else {
+            stored
+        };
+        if let Ok(explicit) = Scope::new(room, thread)
+            && old_id(&explicit) == old
+        {
+            return Ok(explicit.id());
+        }
+        let id = converted_id(old)?;
+        Scope::from_pending(&id, room, thread).ok_or(Error::Identity)?;
+        Ok(id)
+    }
+}
+
+pub(super) fn pending_id(stored: &str, raw: &str) -> Result<String, Error> {
+    let key: PendingKey = serde_json::from_str(raw).map_err(|_| Error::InvalidData)?;
+    key.target(stored, false)
+}
+
+fn map_pending(tx: &Transaction<'_>, binary: bool) -> Result<(), Error> {
+    let mut statement = tx.prepare(include_str!("queries/legacy_pending_scopes.sql"))?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let old = text(row, 1)?;
+        let key: PendingKey =
+            serde_json::from_str(text(row, 2)?).map_err(|_| Error::InvalidData)?;
+        let claim: Option<String> = row.get(3)?;
+        let message = key.message.as_deref().map(token);
+        let source = Source {
+            message: message.as_deref(),
+            claim: claim.as_deref(),
+            pending: Some(row.get(0)?),
+        };
+        remember(tx, old, &key.target(old, binary)?, &source)?;
+    }
+    Ok(())
+}
+
+fn map_messages(tx: &Transaction<'_>, binary: bool) -> Result<(), Error> {
     let mut statement = tx.prepare(include_str!("queries/legacy_scope_messages.sql"))?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
-        let bytes = row
-            .get_ref(1)?
-            .as_str()
-            .map_err(|_| Error::InvalidData)?
-            .as_bytes();
-        let Ok(message) = webhook::decode_message(bytes) else {
+        let Ok(message) = webhook::decode_message(text(row, 1)?.as_bytes()) else {
             continue;
         };
-        let stored = row.get_ref(0)?.as_str().map_err(|_| Error::Identity)?;
-        if let Some(scope) = message_scope(&message, stored) {
-            remember(tx, &old_id(&scope), &scope.id())?;
-        }
+        let stored = text(row, 0)?;
+        let Some((old, new)) = message_keys(&message, stored, binary) else {
+            continue;
+        };
+        let claim: Option<String> = row.get(3)?;
+        let source = Source {
+            message: Some(text(row, 2)?),
+            claim: claim.as_deref(),
+            pending: None,
+        };
+        remember(tx, &old, &new, &source)?;
     }
     Ok(())
 }
 
-pub(super) fn message_scope(message: &webhook::Message, stored: &str) -> Option<Scope> {
+fn message_keys(
+    message: &webhook::Message,
+    stored: &str,
+    binary: bool,
+) -> Option<(String, String)> {
+    if !binary {
+        let scope = message_scope(message, stored)?;
+        return Some((old_id(&scope), scope.id()));
+    }
+    for scope in candidates(message) {
+        let new = scope.id();
+        if token(&new) == stored {
+            return Some((new.clone(), new));
+        }
+        let old = old_id(&scope);
+        if !old.starts_with(OLD_PREFIX) {
+            continue;
+        }
+        let other = if scope.thread().is_some() {
+            Scope::new(&old, None).ok()?.id()
+        } else {
+            converted_id(&old).ok()?
+        };
+        if token(&other) == stored {
+            return Some((other, new));
+        }
+    }
+    None
+}
+
+fn candidates(message: &webhook::Message) -> impl Iterator<Item = Scope> + '_ {
     [
         message.json.thread_id.as_deref(),
         Some(message.json.chat_log_id.as_str()),
         None,
     ]
     .into_iter()
-    .filter_map(|thread| Scope::new(&message.room, thread).ok())
-    .find(|scope| token(&old_id(scope)) == stored)
+    .filter_map(move |thread| Scope::new(&message.room, thread).ok())
+}
+
+pub(super) fn message_scope(message: &webhook::Message, stored: &str) -> Option<Scope> {
+    candidates(message).find(|scope| token(&old_id(scope)) == stored)
 }

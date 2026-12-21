@@ -418,11 +418,14 @@ fn historical_scope(
     tx: &Transaction<'_>,
     turn: &Turn,
     category: &str,
+    started: i64,
 ) -> Result<Option<String>, Error> {
     if (turn.scope.thread().is_none() && !turn.scope.room().starts_with("roomthread:"))
-        || !tx.query_one(include_str!("queries/legacy_receipts.sql"), [], |row| {
-            row.get::<_, bool>(0)
-        })?
+        || !tx.query_one(
+            include_str!("queries/legacy_receipts.sql"),
+            [started],
+            |row| row.get::<_, bool>(0),
+        )?
     {
         return Ok(None);
     }
@@ -481,7 +484,7 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
         now,
     };
     let category = game.category.key().to_ascii_uppercase();
-    let historical = historical_scope(tx, turn, &category)?;
+    let historical = historical_scope(tx, turn, &category, round.created_at)?;
     let receipt_scope = historical.as_deref().unwrap_or(&scope);
     let session_id = session_id(receipt_scope, &category, &turn.message_id)?;
     let completed = OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)

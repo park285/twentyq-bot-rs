@@ -111,6 +111,10 @@ impl Scope {
         })
     }
 
+    pub(crate) fn session_room(id: &str) -> Option<&str> {
+        Some(Self::parts(id)?.room)
+    }
+
     pub(crate) fn room_id(value: &str) -> String {
         let id = value.trim();
         Self::parts(id).map_or(id, |key| key.room).to_owned()

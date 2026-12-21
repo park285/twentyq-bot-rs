@@ -950,7 +950,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.3.6"
-source = "git+https://github.com/park285/iris-client-rs.git?rev=5f487a88aaff75a788225274b5ee288ffc7c0248#5f487a88aaff75a788225274b5ee288ffc7c0248"
+source = "git+https://github.com/park285/iris-client-rs.git?rev=b09ccb6956ff4ec4e19e9d1fd39e43f983ece462#b09ccb6956ff4ec4e19e9d1fd39e43f983ece462"
 dependencies = [
  "aws-lc-rs",
  "bytes",

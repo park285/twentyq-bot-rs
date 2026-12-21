@@ -102,7 +102,7 @@ async fn upgrade_rekeys_inbox_and_pending_leases_without_touching_identity_or_hi
                 AND (SELECT ordering_key=?3 AND message_id=?4 AND payload='{}' FROM iris_webhook_inbox WHERE status='completed')
                 AND (SELECT ordering_key=?5 AND payload ->> 'text'='/custom 시작' FROM iris_webhook_inbox WHERE status='pending')
                 AND (SELECT id=?6 AND total_games_started=3 FROM user_stats)
-                AND (SELECT legacy_receipts FROM twentyq_state_origin)
+                AND (SELECT legacy_receipts_through=1 AND scope_keys_checked FROM twentyq_state_origin)
                 AND (SELECT payload_hash=?7 FROM game_completion_stats_events WHERE session_id='kept-id')",
                 params![CURRENT, NOW, token(CURRENT), token("chain"), token("roomthread:v2:4:room:201"), statistics::player_id("방:1", "user:1"), digest(b"receipt")], |r| r.get(0))?;
             assert!(retained);
@@ -175,4 +175,197 @@ async fn invalid_legacy_bytes_rollback_keys_and_images_and_leave_the_upgrade_res
         .await
         .unwrap();
     migrated.close().await.unwrap();
+}
+
+fn colliding_requests(tx: &Transaction<'_>, prior: &str) -> Result<(), Error> {
+    for (id, room, thread) in [("thread", "room", Some("100")), ("literal", OLD, None)] {
+        let mut raw = message(id, "/스자 현황");
+        raw["room"] = room.into();
+        if let Some(value) = thread {
+            raw["threadId"] = value.into();
+        }
+        tx.execute(
+            include_str!("../queries/admit.sql"),
+            params![token(id), token(prior), raw.to_string(), 1],
+        )?;
+        let pending = json!({"roomId":room, "threadId":thread, "messageId":format!("queued-{id}"), "content":"/스자 현황", "isChainBatch":false});
+        tx.query_one(
+            include_str!("../queries/pending_insert.sql"),
+            params![prior, id, pending.to_string(), 2, NOW + 20_000],
+            |_| Ok(()),
+        )?;
+    }
+    tx.execute("UPDATE game_pending_messages SET claim_status='claimed',claim_token='owner',claim_attempts=1,lease_until=?1,continuation_token='owner' WHERE user_id='literal'", [NOW+1])?;
+    tx.execute(
+        "INSERT INTO scope_leases VALUES(?1,'owner',?2)",
+        params![token(prior), NOW + 1],
+    )?;
+    Ok(())
+}
+
+fn check_turn(claim: &Claim, key: &str, message: &str) {
+    let Incoming::Command(turn) = claim.decode("/스자").unwrap() else {
+        panic!()
+    };
+    assert_eq!(turn.message_id, message);
+    assert_eq!(turn.scope.id(), key);
+}
+
+async fn check_queued_turn(store: &Store, key: &str, id: &str) {
+    let pending = store
+        .claim_pending(key, Duration::from_secs(1))
+        .await
+        .unwrap()
+        .unwrap();
+    check_turn(&pending, key, id);
+    assert_eq!(pending.attempts(), 1);
+}
+
+async fn check_lease_blocks_only_its_room(store: &Store, room: &str, duration: Duration) -> Claim {
+    let first = store.claim_inbox(duration).await.unwrap().unwrap();
+    check_turn(&first, CURRENT, "thread");
+    assert!(store.claim_inbox(duration).await.unwrap().is_none());
+    assert!(store.claim_pending(room, duration).await.unwrap().is_none());
+    first
+}
+
+async fn assert_split_requests(store: &Store) {
+    let set_time = |now| {
+        store
+            .clock
+            .millis
+            .store(now, std::sync::atomic::Ordering::Relaxed);
+    };
+    set_time(NOW);
+    let duration = Duration::from_secs(1);
+    let literal = Scope::new(OLD, None).unwrap().id();
+    let first = check_lease_blocks_only_its_room(store, &literal, duration).await;
+    set_time(NOW + 2);
+    let second = store.claim_inbox(duration).await.unwrap().unwrap();
+    check_turn(&second, &literal, "literal");
+    store.ignore(first, None).await.unwrap();
+    store.ignore(second, None).await.unwrap();
+    check_queued_turn(store, CURRENT, "queued-thread").await;
+    check_queued_turn(store, &literal, "queued-literal").await;
+}
+
+#[tokio::test]
+async fn colliding_room_and_thread_keep_independent_queues_and_the_owners_lease() {
+    for prior in [OLD, CURRENT] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        let old = previous(&path).await;
+        if prior == CURRENT {
+            old.db.migrate(&MIGRATIONS[..13]).await.unwrap();
+            old.test_execute("UPDATE twentyq_state_origin SET binary_storage=1")
+                .await;
+        }
+        old.write(Priority::High, move |tx, _| colliding_requests(tx, prior))
+            .await
+            .unwrap();
+        old.close().await.unwrap();
+        Store::open(&path).await.unwrap().close().await.unwrap();
+        let store = Store::open(&path).await.unwrap();
+        assert_split_requests(&store).await;
+        store.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn ambiguous_game_ownership_rolls_back_without_selecting_the_first_room() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db/game.db");
+    let old = previous(&path).await;
+    old.write(Priority::High, |tx, _| {
+        colliding_requests(tx, OLD)?;
+        tx.execute(
+            include_str!("../queries/save_round.sql"),
+            params![OLD, "{}", NOW, 1],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    old.close().await.unwrap();
+    assert!(matches!(Store::open(&path).await, Err(Error::Identity)));
+    let db = Connection::open(&path).unwrap();
+    let intact:bool=db.query_one("SELECT (SELECT NOT scope_keys_checked AND NOT binary_storage FROM twentyq_state_origin)
+        AND (SELECT chat_id=?1 FROM game_runtime_sessions)
+        AND (SELECT count(*)=2 FROM game_pending_messages WHERE chat_id=?1)
+        AND (SELECT count(*)=2 FROM iris_webhook_inbox WHERE ordering_key=?2)
+        AND (SELECT ordering_key=?2 AND token='owner' FROM scope_leases)",params![OLD,token(OLD)],|r|r.get(0)).unwrap();
+    assert!(intact);
+}
+
+#[tokio::test]
+async fn overlapping_old_and_new_primary_keys_move_together_without_losing_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db/game.db");
+    let old = previous(&path).await;
+    old.write(Priority::High, |tx,_| {
+        seed_scope(tx)?;
+        tx.execute(include_str!("../queries/save_round.sql"),params![CURRENT,"{}",NOW,2])?;
+        tx.execute("INSERT INTO game_rate_limits VALUES ('twentyq',?1,'u','question',?2)", params![CURRENT,NOW+1])?;
+        tx.execute("INSERT INTO scope_leases VALUES (?1,'other',?2)",params![token(CURRENT),NOW+1])?;
+        tx.execute("UPDATE game_pending_messages SET claim_status='queued',claim_token=NULL,claim_attempts=0,lease_until=NULL,continuation_token=NULL",[])?;
+        let raw=json!({"roomId":CURRENT,"content":"/스자 현황","messageId":"other","isChainBatch":false});
+        tx.query_one(include_str!("../queries/pending_insert.sql"),params![CURRENT,"user",raw.to_string(),2,NOW],|_|Ok(()))?;
+        Ok(())
+    }).await.unwrap();
+    old.close().await.unwrap();
+    let store = Store::open(&path).await.unwrap();
+    store.db.read(|db| -> Result<(), Error> {
+        let wrapped=Scope::new(CURRENT,None).unwrap().id();
+        for (key, counter, owner) in [(CURRENT, 1_i64,"lease"),(wrapped.as_str(),2,"other")] {
+            let ok:bool=db.query_one("SELECT (SELECT created_at=?2 FROM game_runtime_sessions WHERE chat_id=?1)
+                AND (SELECT expires_at=?3 FROM game_rate_limits WHERE chat_id=?1)
+                AND (SELECT enqueued_at=?2 FROM game_pending_messages WHERE chat_id=?1 AND user_id='user')
+                AND (SELECT token=?4 AND expires_at=?3 FROM scope_leases WHERE ordering_key=?5)",params![key,counter,NOW+counter-1,owner,token(key)],|r|r.get(0))?;
+            assert!(ok);
+        }
+        Ok(())
+    }).await.unwrap();
+    store.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn new_games_skip_old_receipts_and_retention_does_not_extend_the_cutover() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db/game.db");
+    let old = previous(&path).await;
+    old.write(Priority::High, |tx, _| seed_scope(tx))
+        .await
+        .unwrap();
+    old.close().await.unwrap();
+    let store = Store::open(&path).await.unwrap();
+    store
+        .clock
+        .millis
+        .store(NOW, std::sync::atomic::Ordering::Relaxed);
+    store
+        .write(Priority::Normal, |tx, _| {
+            let applies = |start: i64| {
+                tx.query_one(
+                    include_str!("../queries/legacy_receipts.sql"),
+                    [start],
+                    |r| r.get::<_, bool>(0),
+                )
+            };
+            assert!(applies(1)?);
+            assert!(!applies(2)?);
+            tx.execute(
+                "INSERT INTO game_completion_stats_events VALUES('current','user',?1,?2)",
+                params![digest(b"current"), NOW],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert_eq!(store.retain_statistics().await.unwrap().deleted, 1);
+    store.db.read(|db| -> Result<(), Error> {
+        let ok:bool=db.query_one("SELECT legacy_receipts_through IS NULL AND EXISTS (SELECT 1 FROM game_completion_stats_events WHERE session_id='current') FROM twentyq_state_origin",[],|r|r.get(0))?;
+        assert!(ok);
+        Ok(())
+    }).await.unwrap();
+    store.close().await.unwrap();
 }
