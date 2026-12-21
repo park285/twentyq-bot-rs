@@ -18,7 +18,7 @@ fn classify<'a>(
     round: &Round,
     followups: &[String],
     known: impl Fn(&str) -> bool + Copy,
-) -> Option<(&'a str, Next<'a>)> {
+) -> Option<(&'a str, Next)> {
     let first = round.classify(question, known)?;
     for text in followups {
         round.checked_body(Question::raw(text), known)?;
@@ -202,12 +202,12 @@ impl Bot {
                 };
                 guess(action, round, body, decision)?
             }
-            Next::Answer(text) => {
+            Next::Answer => {
                 let property = PropertyTurn {
                     messages,
                     round,
                     turn,
-                    text,
+                    text: body,
                     capture: self.writer.captures_replays()?,
                 };
                 return self.answer_property(claim, property).await;
