@@ -81,9 +81,9 @@ pub struct Round {
     pub guess_wait: u64,
 }
 
-pub enum Next<'a> {
+pub enum Next {
     Duplicate,
-    Answer(&'a str),
+    Answer,
     Exact,
     Verify,
     RateLimited(u64),
@@ -123,15 +123,15 @@ impl Round {
         &self,
         question: crate::command::Question<'a>,
         known: impl Fn(&str) -> bool,
-    ) -> Option<(&'a str, Next<'a>)> {
+    ) -> Option<(&'a str, Next)> {
         use crate::command::Question;
         let (body, exact) = self.checked_body(question, known)?;
         let next = match question {
             Question::Guess(_) if self.guess_wait > 0 => Next::RateLimited(self.guess_wait),
             Question::Guess(_) if exact => Next::Exact,
             Question::Guess(_) => Next::Verify,
-            Question::Property(text) => {
-                let key = equality_key(text);
+            Question::Property(_) => {
+                let key = equality_key(body);
                 if self
                     .questions
                     .iter()
@@ -139,7 +139,7 @@ impl Round {
                 {
                     Next::Duplicate
                 } else {
-                    Next::Answer(text)
+                    Next::Answer
                 }
             }
         };

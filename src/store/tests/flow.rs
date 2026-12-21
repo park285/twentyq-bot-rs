@@ -252,6 +252,42 @@ async fn commas_in_questions_and_guesses_survive_judgment_and_storage() {
     );
 }
 
+#[tokio::test]
+async fn property_questions_and_followups_keep_a_250_character_body() {
+    let (_temp, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, listener) = bot(&store, &[]).await;
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    let (fit, next) = ("가".repeat(250), "나".repeat(250));
+    local(&store, &game, ("long", &format!("/스자 {fit}가")), "a").await;
+    let chain = format!("/스자 if 동물인가요, {next}나");
+    local_legacy(&store, &game, ("long-next", &chain), "a").await;
+    for id in ["long", "long-next"] {
+        assert!(reply(&store, id, "reply").await.contains("250자"), "{id}");
+    }
+    admit(&store, "fit", &format!("/스자 {fit}"), "a").await;
+    let input = evaluate(&game, listener, &property("yes", 0.95), false).await;
+    assert_eq!(input["question"], fit);
+    let answer = single_reply(&store, "fit").await;
+    assert!(answer.contains(&format!("▶ Q1 {fit} → 예")));
+    let (game, listener) = bot(&store, &[]).await;
+    let chain = format!("/스자 if 동물인가요, {next}");
+    admit_legacy(&store, "chain", &chain, "a").await;
+    evaluate(&game, listener, &property("yes", 0.95), false).await;
+    let (game, listener) = bot(&store, &[]).await;
+    let input = evaluate(&game, listener, &property("no", 0.95), true).await;
+    assert_eq!(input["question"], next);
+    let step = reply_at(&store, "chain", "chain_reply", 0).await;
+    assert!(step.contains(&format!("{next} → 아니오")));
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let stored: Vec<&str> = round.questions.iter().map(|q| &*q.question).collect();
+    assert_eq!(stored, [&*fit, "동물인가요", &*next]);
+}
+
 async fn seed_pre_retirement_inbox(path: &std::path::Path) {
     let old = Store::connect(path).await.unwrap();
     old.db
