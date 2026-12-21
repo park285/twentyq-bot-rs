@@ -91,7 +91,7 @@ async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
             AND (SELECT count(*) FROM game_synonyms)=604
             AND (SELECT count(*) FROM twentyq_synonym_keys WHERE alias_key='purr')=2
             AND (SELECT sum(updated_at) FROM game_synonyms WHERE canonical IN ('고 양 이','고양이'))=24
-            AND (SELECT count(*) FROM sqlitedb_migrations)=14",[],|r|r.get(0))?;
+            AND (SELECT count(*) FROM sqlitedb_migrations)=?1",[i64::try_from(MIGRATIONS.len()).unwrap()],|r|r.get(0))?;
         assert!(valid);
         Ok(())
     }).await.unwrap();

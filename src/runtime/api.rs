@@ -151,13 +151,10 @@ fn valid_identifier(s: &str) -> bool {
 fn session_header(headers: &HeaderMap) -> Option<(&str, &str)> {
     let mut values = headers.get_all("x-session-id").iter();
     let raw = values.next()?.as_bytes();
-    if raw.len() > 1024 || values.next().is_some() {
+    if values.next().is_some() {
         return None;
     }
     let key = std::str::from_utf8(raw).ok()?;
-    if key.is_empty() || key.chars().any(char::is_control) || key.trim() != key {
-        return None;
-    }
     let room = crate::scope::Scope::session_room(key)?;
     (key != room
         || valid_identifier(key)
@@ -185,13 +182,18 @@ fn page(uri: &Uri) -> Page {
     }
 }
 
+fn session_key(key: &str) -> Result<&str, Fault> {
+    crate::scope::Scope::session_room(key).ok_or_else(Fault::invalid)?;
+    Ok(key)
+}
+
 fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
     let page = page(uri);
     Ok(match path {
         ["stats"] => Read::Summary,
         ["stats", "categories"] => Read::Categories,
         ["sessions"] => Read::Sessions(page),
-        ["sessions", key] => Read::Session((*key).into()),
+        ["sessions", key] => Read::Session(session_key(key)?.into()),
         ["games"] => Read::Games {
             page,
             room: parameter(uri, "chatId").map(|id| crate::scope::Scope::room_id(&id)),
@@ -239,9 +241,7 @@ async fn change<B: Body<Data = Bytes> + Send>(
     body: B,
 ) -> Result<Write, Fault> {
     match (method, path) {
-        (&Method::DELETE, ["sessions", name]) if !name.trim().is_empty() => {
-            Ok(Write::Clear(name.trim().into()))
-        }
+        (&Method::DELETE, ["sessions", name]) => Ok(Write::Clear(session_key(name)?.into())),
         (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete(input::legacy_synonym(name)?)),
         (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset(id.trim().into())),
         (&Method::POST, ["sessions", "cleanup"]) => Ok(Write::Expired),

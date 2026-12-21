@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 use crate::command::Command;
 
 const PREFIX: &str = "roomthread:v2:";
+const MAX_COMPONENT_CHARS: usize = 256;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Scope {
@@ -17,6 +18,8 @@ pub enum Error {
     Room,
     #[error("starting a game requires a thread or chat log identifier")]
     StartThread,
+    #[error("invalid room or thread identifier")]
+    Identifier,
 }
 
 impl Scope {
@@ -39,9 +42,14 @@ impl Scope {
     }
 
     pub(crate) fn new(room: &str, thread: Option<&str>) -> Result<Self, Error> {
+        let room = nonempty(room).ok_or(Error::Room)?;
+        let thread = thread.and_then(nonempty);
+        if !valid_target(room, thread) {
+            return Err(Error::Identifier);
+        }
         Ok(Self {
-            room: nonempty(room).ok_or(Error::Room)?.to_owned(),
-            thread: thread.and_then(nonempty).map(str::to_owned),
+            room: room.to_owned(),
+            thread: thread.map(str::to_owned),
         })
     }
 
@@ -66,6 +74,17 @@ impl Scope {
     }
 }
 
+fn valid_component(text: &str) -> bool {
+    !text.is_empty()
+        && text.trim() == text
+        && text.chars().count() <= MAX_COMPONENT_CHARS
+        && !text.chars().any(char::is_control)
+}
+
+fn valid_target(room: &str, thread: Option<&str>) -> bool {
+    valid_component(room) && thread.map_or(!matches!(room, "." | ".."), valid_component)
+}
+
 fn nonempty(text: &str) -> Option<&str> {
     let trimmed = text.trim();
     (!trimmed.is_empty()).then_some(trimmed)
@@ -87,7 +106,7 @@ struct Parts<'a> {
 impl Scope {
     fn parts(id: &str) -> Option<Parts<'_>> {
         let Some(suffix) = id.strip_prefix(PREFIX) else {
-            return (!id.starts_with("roomthread:")).then_some(Parts {
+            return (!id.starts_with("roomthread:") && valid_target(id, None)).then_some(Parts {
                 room: id,
                 thread: None,
             });
@@ -97,18 +116,10 @@ impl Scope {
             return None;
         }
         let (room, tail) = rest.split_at_checked(length.parse().ok()?)?;
-        let thread = tail.strip_prefix(':')?;
-        if room.is_empty()
-            || room.trim() != room
-            || thread.trim() != thread
-            || (thread.is_empty() && !room.starts_with("roomthread:"))
-        {
-            return None;
-        }
-        Some(Parts {
-            room,
-            thread: (!thread.is_empty()).then_some(thread),
-        })
+        let value = tail.strip_prefix(':')?;
+        let thread = (!value.is_empty()).then_some(value);
+        (valid_target(room, thread) && (thread.is_some() || room.starts_with("roomthread:")))
+            .then_some(Parts { room, thread })
     }
 
     pub(crate) fn session_room(id: &str) -> Option<&str> {
@@ -125,14 +136,16 @@ impl Scope {
             room: key_room,
             thread: key_thread,
         } = Self::parts(id)?;
-        if key_room.trim() != key_room
-            || nonempty(room).is_some_and(|room| room != key_room)
+        if nonempty(room).is_some_and(|room| room != key_room)
             || thread
                 .and_then(nonempty)
                 .is_some_and(|thread| Some(thread) != key_thread)
         {
             return None;
         }
-        Self::new(key_room, key_thread).ok()
+        Some(Self {
+            room: key_room.to_owned(),
+            thread: key_thread.map(str::to_owned),
+        })
     }
 }

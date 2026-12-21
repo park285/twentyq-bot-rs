@@ -96,6 +96,34 @@ fn scope(value: &Value) -> Result<Scope, crate::scope::Error> {
 }
 
 #[test]
+fn message_scope_rejects_non_addressable_identifiers_before_queueing() {
+    let start = message("one", "/스자 시작 생물");
+    for field in ["room", "threadId", "chatLogId"] {
+        let mut bad = start.clone();
+        bad[field] = json!("1\t2");
+        assert!(
+            matches!(scope(&bad), Err(crate::scope::Error::Identifier)),
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn scope_limits_count_unicode_scalars_in_each_component() {
+    let mut start = message("one", "/스자 시작 생물");
+    let full = "𐐀".repeat(256);
+    start["room"] = json!(full);
+    start["threadId"] = json!(full);
+    let key = scope(&start).unwrap().id();
+    assert_eq!(Scope::session_room(&key), Some(full.as_str()));
+    for bad in ["x".repeat(257), "a\u{7f}b".into(), "a\u{0}b".into()] {
+        assert!(Scope::new(&bad, None).is_err());
+        assert!(Scope::new("42", Some(&bad)).is_err());
+        assert!(Scope::session_room(&format!("roomthread:v2:2:42:{bad}")).is_none());
+    }
+}
+
+#[test]
 fn threadless_start_uses_log_but_ordinary_messages_keep_the_root() {
     let restored = Scope::from_pending("roomthread:v2:4:room:100", "room", None).unwrap();
     assert_eq!(restored.thread(), Some("100"));

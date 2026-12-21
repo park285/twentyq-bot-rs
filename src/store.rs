@@ -93,6 +93,10 @@ const MIGRATIONS: &[Migration] = &[
         "0014_scope_identity.sql",
         include_str!("store/migrations/0014_scope_identity.sql"),
     ),
+    Migration::from_static(
+        "0015_runtime_ownership.sql",
+        include_str!("store/migrations/0015_runtime_ownership.sql"),
+    ),
 ];
 
 const EMPTY: &str = include_str!("store/queries/empty.sql");
@@ -594,14 +598,15 @@ fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema,
     if waiting != (version >= 12)
         || binary != (version >= 13)
         || (binary && !upgrade::ready(tx)?)
-        || (version == 14 && !upgrade::keys_checked(tx)?)
+        || (version >= 14 && !upgrade::keys_checked(tx)?)
+        || tx.table_exists(None, "game_runtime_scope_owners")? != (version >= 15)
         || !matches!(
             (version, indexed, replay, failures, legacy_if),
             (7, false, false, false, false)
                 | (8, true, false, false, false)
                 | (9, true, true, false, false)
                 | (10, true, true, true, false)
-                | (11..=14, true, true, true, true)
+                | (11..=15, true, true, true, true)
         )
     {
         return Err(Error::InvalidData);

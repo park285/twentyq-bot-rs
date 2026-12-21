@@ -45,6 +45,105 @@ fn scope_keys_are_unambiguous_for_unicode_delimiters_and_reserved_room_names() {
     }
 }
 
+async fn confirm_seeded_thread(store: &Store) {
+    store.db.migrate(MIGRATIONS).await.unwrap();
+    store
+        .write(Priority::High, |tx, _| {
+            tx.execute(
+                "INSERT INTO game_runtime_scope_owners VALUES(?1,'room','100')",
+                [OLD],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+async fn prior_cutover(path: &Path, version: usize) -> Store {
+    let store = previous(path).await;
+    if version > 12 {
+        store.db.migrate(&MIGRATIONS[..version]).await.unwrap();
+        store
+            .test_execute("UPDATE twentyq_state_origin SET binary_storage=1")
+            .await;
+    }
+    if version == 14 {
+        store
+            .test_execute("UPDATE twentyq_state_origin SET scope_keys_checked=1")
+            .await;
+    }
+    store
+}
+
+async fn erased_game(path: &Path, version: usize, stored: &'static str, surviving: Option<bool>) {
+    let store = prior_cutover(path, version).await;
+    store.write(Priority::High,move |tx,_| {
+        tx.execute(include_str!("../queries/save_round.sql"),params![stored,"{}",NOW,1])?;
+        tx.execute("INSERT INTO game_runtime_players VALUES('twentyq',?1,'u','kept',?2,1,1)",params![stored,NOW])?;
+        tx.execute(include_str!("../queries/admit.sql"),params![token("erased"),token(stored),"{}",1])?;
+        tx.execute("UPDATE iris_webhook_inbox SET status='completed',terminal_at=2",[])?;
+        tx.execute("INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,client_request_id,payload_hash,status,available_at,created_at,updated_at,expires_at) VALUES ('twentyq','erased','reply',0,'','twentyq:v1:erased:reply:0',?1,'accepted',1,1,2,?2)",params![digest(b"erased"),NOW])?;
+        if let Some(literal) = surviving {
+            let mut raw = message("later","/스자 현황");
+            if literal { raw["room"] = OLD.into(); } else { raw["threadId"] = "100".into(); }
+            tx.execute(include_str!("../queries/admit.sql"),params![token("later"),token(stored),raw.to_string(),3])?;
+        }
+        Ok(())
+    }).await.unwrap();
+    store.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn surviving_traffic_does_not_prove_the_owner_of_a_game_or_its_players() {
+    let sources = [
+        (12, OLD),
+        (13, CURRENT),
+        (14, CURRENT),
+        (14, "roomthread:v2:25:roomthread:v1:cm9vbQ:MTAw:"),
+    ];
+    let cases = sources
+        .into_iter()
+        .flat_map(|source| [None, Some(true), Some(false)].map(|evidence| (source, evidence)));
+    for ((version, stored), surviving) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db/game.db");
+        erased_game(&path, version, stored, surviving).await;
+        assert!(matches!(Store::open(&path).await, Err(Error::Identity)));
+        assert!(matches!(
+            Store::inspect(&path).await,
+            Err(Error::InvalidData)
+        ));
+        let db = Connection::open(&path).unwrap();
+        let held:bool=db.query_one("SELECT (SELECT NOT scope_keys_checked FROM twentyq_state_origin) AND (SELECT chat_id=?1 FROM game_runtime_sessions) AND (SELECT chat_id=?1 FROM game_runtime_players) AND NOT EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE ordering_key<>?2) AND (SELECT payload IS NULL AND room_id='' FROM iris_reply_outbox)",params![stored,token(stored)],|r|r.get(0)).unwrap();
+        assert!(held);
+        db.execute(
+            "INSERT INTO game_runtime_scope_owners VALUES(?1,'other','100')",
+            [stored],
+        )
+        .unwrap();
+        drop(db);
+        assert!(matches!(Store::open(&path).await, Err(Error::Identity)));
+        let db = Connection::open(&path).unwrap();
+        let literal = surviving == Some(false);
+        let room = if literal { OLD } else { "room" };
+        let thread = (!literal).then_some("100");
+        db.execute(
+            "UPDATE game_runtime_scope_owners SET room_id=?1,thread_id=?2",
+            params![room, thread],
+        )
+        .unwrap();
+        drop(db);
+        let key = Scope::new(room, thread).unwrap().id();
+        Store::open(&path).await.unwrap().close().await.unwrap();
+        let reopened = Store::open(&path).await.unwrap();
+        reopened.db.read(move |db| -> Result<(),Error> {
+                assert!(db.query_one("SELECT (SELECT chat_id=?1 AND created_at=1 FROM game_runtime_sessions) AND (SELECT chat_id=?1 AND sender='kept' FROM game_runtime_players) AND (SELECT scope_keys_checked FROM twentyq_state_origin)",[key],|r|r.get::<_,bool>(0))?);
+                Ok(())
+            }).await.unwrap();
+        reopened.close().await.unwrap();
+    }
+}
+
 fn seed_scope(tx: &Transaction<'_>) -> Result<(), Error> {
     let old_key = token(OLD);
     tx.execute(
@@ -91,6 +190,7 @@ async fn upgrade_rekeys_inbox_and_pending_leases_without_touching_identity_or_hi
     old.write(Priority::High, |tx, _| seed_scope(tx))
         .await
         .unwrap();
+    confirm_seeded_thread(&old).await;
     old.close().await.unwrap();
     for _ in 0..2 {
         let store = Store::open(&path).await.unwrap();
@@ -136,6 +236,7 @@ async fn seed_invalid_image(path: &Path) {
     })
     .await
     .unwrap();
+    confirm_seeded_thread(&old).await;
     old.close().await.unwrap();
 }
 
@@ -272,6 +373,22 @@ async fn colliding_room_and_thread_keep_independent_queues_and_the_owners_lease(
 }
 
 #[tokio::test]
+async fn stored_control_characters_cannot_alias_a_valid_session_during_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db/game.db");
+    let bad = "roomthread:v2:2:42:1\t2";
+    erased_game(&path, 14, bad, None).await;
+    assert!(matches!(Store::open(&path).await, Err(Error::Identity)));
+    let db = Connection::open(&path).unwrap();
+    assert_eq!(
+        db.query_one("SELECT chat_id FROM game_runtime_sessions", [], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        bad
+    );
+}
+
+#[tokio::test]
 async fn ambiguous_game_ownership_rolls_back_without_selecting_the_first_room() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("db/game.db");
@@ -312,6 +429,7 @@ async fn overlapping_old_and_new_primary_keys_move_together_without_losing_rows(
         tx.query_one(include_str!("../queries/pending_insert.sql"),params![CURRENT,"user",raw.to_string(),2,NOW],|_|Ok(()))?;
         Ok(())
     }).await.unwrap();
+    confirm_seeded_thread(&old).await;
     old.close().await.unwrap();
     let store = Store::open(&path).await.unwrap();
     store.db.read(|db| -> Result<(), Error> {
@@ -336,6 +454,7 @@ async fn new_games_skip_old_receipts_and_retention_does_not_extend_the_cutover()
     old.write(Priority::High, |tx, _| seed_scope(tx))
         .await
         .unwrap();
+    confirm_seeded_thread(&old).await;
     old.close().await.unwrap();
     let store = Store::open(&path).await.unwrap();
     store

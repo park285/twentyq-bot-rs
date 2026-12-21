@@ -1,4 +1,4 @@
-SELECT chat_id FROM game_runtime_sessions WHERE chat_id GLOB 'roomthread:*'
+SELECT chat_id FROM game_runtime_sessions
 UNION
 SELECT chat_id FROM game_runtime_categories WHERE chat_id GLOB 'roomthread:*'
 UNION

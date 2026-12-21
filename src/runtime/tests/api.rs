@@ -218,6 +218,68 @@ async fn public_reads_are_scoped_to_the_principal_and_never_register_spectators(
 }
 
 #[tokio::test]
+async fn full_length_rooms_and_threads_survive_listing_public_lookup_and_reset() {
+    let (_dir, service) = setup().await;
+    service.store.test_execute("WITH parts(raw) AS (SELECT replace(hex(zeroblob(128)), '0', '𐐀')),
+        keys(id) AS (SELECT 'roomthread:v2:1024:' || raw || ':' || raw FROM parts
+          UNION ALL SELECT 'roomthread:v2:239:roomthread:' || replace(hex(zeroblob(38)), '0', '방') || ':')
+        INSERT INTO game_runtime_sessions SELECT game, id, secret, expires_at, created_at, updated_at FROM game_runtime_sessions CROSS JOIN keys WHERE chat_id='room'").await;
+    let field = "𐐀".repeat(256);
+    let keys = [
+        format!("roomthread:v2:1024:{field}:{field}"),
+        format!("roomthread:v2:239:roomthread:{}:", "방".repeat(76)),
+    ];
+    let list = admin(&service, "/admin/sessions").await;
+    let sessions = list["sessions"].as_array().unwrap();
+    assert!(sessions.iter().any(|row| row["chatId"] == "room"));
+    for key in keys {
+        assert!(sessions.iter().any(|row| row["chatId"] == key));
+        request(&service, "GET", "/api/twentyq/riddles", API)
+            .send("", &[("x-session-id", &key)], 200)
+            .await;
+        let escaped =
+            percent_encoding::utf8_percent_encode(&key, percent_encoding::NON_ALPHANUMERIC);
+        let path = format!("/admin/sessions/{escaped}");
+        assert_eq!(admin(&service, &path).await["chatId"], key);
+        assert_eq!(
+            request(&service, "DELETE", &path, ADMIN)
+                .send("", &[], 200)
+                .await["deleted"],
+            true
+        );
+        request(&service, "GET", &path, ADMIN)
+            .send("", &[], 404)
+            .await;
+    }
+    assert_eq!(
+        admin(&service, "/admin/sessions/room").await["target"],
+        "고양이"
+    );
+}
+
+#[tokio::test]
+async fn unaddressable_scopes_do_not_reach_admin_reset() {
+    let (_dir, service) = setup().await;
+    let too_long = format!("roomthread:v2:2:42:{}", "x".repeat(257));
+    request(
+        &service,
+        "DELETE",
+        &format!("/admin/sessions/{too_long}"),
+        ADMIN,
+    )
+    .send("", &[], 400)
+    .await;
+    request(
+        &service,
+        "DELETE",
+        "/admin/sessions/roomthread:v2:2:42:1%092",
+        ADMIN,
+    )
+    .send("", &[], 404)
+    .await;
+}
+
+#[tokio::test]
 async fn public_status_keeps_utf8_and_delimiters_in_the_exact_session_key() {
     let (_dir, service) = setup().await;
     let route = "/api/twentyq/riddles";

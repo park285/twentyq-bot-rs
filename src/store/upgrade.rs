@@ -31,13 +31,9 @@ pub(super) fn apply(tx: &Transaction<'_>) -> Result<(), Error> {
     tx.execute_batch(include_str!("queries/create_scope_map.sql"))?;
     map_messages(tx, binary)?;
     map_pending(tx, binary)?;
+    map_runtime(tx, binary)?;
     if !binary {
         map_replies(tx)?;
-        map_runtime(tx)?;
-        let rewrite = include_str!("queries/rewrite_scopes.sql");
-        tx.execute_batch(rewrite)?;
-        tx.execute_batch(include_str!("queries/advance_scopes.sql"))?;
-        tx.execute_batch(rewrite)?;
         tx.execute_batch(include_str!("queries/rewrite_players.sql"))?;
         super::reply_media::migrate(tx)?;
     }
@@ -87,7 +83,6 @@ fn remember(tx: &Transaction<'_>, old: &str, new: &str, source: &Source<'_>) -> 
     if old.starts_with("roomthread:") {
         tx.prepare_cached(include_str!("queries/remember_scope.sql"))?
             .execute(params![
-                old,
                 new,
                 token(old),
                 token(new),
@@ -99,26 +94,50 @@ fn remember(tx: &Transaction<'_>, old: &str, new: &str, source: &Source<'_>) -> 
     Ok(())
 }
 
-fn map_runtime(tx: &Transaction<'_>) -> Result<(), Error> {
+fn runtime_id(tx: &Transaction<'_>, stored: &str, binary: bool) -> Result<String, Error> {
+    let previous;
+    let old = if binary {
+        let current = Scope::from_pending(stored, "", None).ok_or(Error::Identity)?;
+        previous = old_id(&current);
+        previous.as_str()
+    } else {
+        stored
+    };
+    if !old.starts_with(OLD_PREFIX) {
+        return Ok(Scope::new(old, None).map_err(|_| Error::Identity)?.id());
+    }
+    let mut owners = tx.prepare_cached(include_str!("queries/scope_targets.sql"))?;
+    let mut rows = owners.query([stored])?;
+    let row = rows.next()?.ok_or(Error::Identity)?;
+    let room = text(row, 0)?;
+    let thread: Option<String> = row.get(1)?;
+    let owner = Scope::new(room, thread.as_deref()).map_err(|_| Error::Identity)?;
+    if owner.room() != room || owner.thread() != thread.as_deref() || old_id(&owner) != old {
+        return Err(Error::Identity);
+    }
+    Ok(owner.id())
+}
+
+fn map_runtime(tx: &Transaction<'_>, binary: bool) -> Result<(), Error> {
     let mut statement = tx.prepare(include_str!("queries/legacy_scopes.sql"))?;
     let mut rows = statement.query([])?;
-    let mut targets = tx.prepare(include_str!("queries/scope_targets.sql"))?;
     let mut stage = tx.prepare(include_str!("queries/stage_runtime.sql"))?;
+    let mut changed = false;
     while let Some(row) = rows.next()? {
-        let old = text(row, 0)?;
-        let (first, last): (Option<String>, Option<String>) =
-            targets.query_one([old], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        if first != last {
-            return Err(Error::Identity);
+        let stored = text(row, 0)?;
+        if !stored.starts_with("roomthread:") {
+            Scope::session_room(stored).ok_or(Error::Identity)?;
+            continue;
         }
-        let new = if let Some(id) = first {
-            id
-        } else {
-            let id = converted_id(old)?;
-            remember(tx, old, &id, &Source::default())?;
-            id
-        };
-        stage.execute(params![old, new])?;
+        let new = runtime_id(tx, stored, binary)?;
+        changed |= new != stored;
+        stage.execute(params![stored, new])?;
+    }
+    if changed {
+        let rewrite = include_str!("queries/rewrite_scopes.sql");
+        tx.execute_batch(rewrite)?;
+        tx.execute_batch(include_str!("queries/advance_scopes.sql"))?;
+        tx.execute_batch(rewrite)?;
     }
     Ok(())
 }
@@ -214,6 +233,15 @@ fn map_messages(tx: &Transaction<'_>, binary: bool) -> Result<(), Error> {
             continue;
         };
         let stored = text(row, 0)?;
+        if message.room.chars().any(char::is_control)
+            || message
+                .json
+                .thread_id
+                .as_deref()
+                .is_some_and(|s| s.chars().any(char::is_control))
+        {
+            return Err(Error::Identity);
+        }
         let Some((old, new)) = message_keys(&message, stored, binary) else {
             continue;
         };
@@ -247,7 +275,10 @@ fn message_keys(
             continue;
         }
         let other = if scope.thread().is_some() {
-            Scope::new(&old, None).ok()?.id()
+            let Ok(literal) = Scope::new(&old, None) else {
+                continue;
+            };
+            literal.id()
         } else {
             converted_id(&old).ok()?
         };
