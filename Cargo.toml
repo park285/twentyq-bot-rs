@@ -25,7 +25,7 @@ ipnet = "2.12.3"
 iris-h3 = { package = "iris-shared-h3", version = "0.3.4" }
 google-cloud-auth = { version = "1.20.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", version = "0.3.6" }
+iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "5a5017f687f0eab424f12ead36ddd3a16ff05270" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.1" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"

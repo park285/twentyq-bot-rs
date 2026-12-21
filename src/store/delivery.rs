@@ -79,6 +79,17 @@ pub(super) enum NoticeSchema {
     Conditional,
     SingleQuestion,
     Published,
+    Binary,
+}
+
+impl NoticeSchema {
+    fn image(self, row: &Row<'_>) -> sqlitedb::rusqlite::Result<Option<bytes::Bytes>> {
+        if self != Self::Binary {
+            return Ok(None);
+        }
+        let data: Option<Vec<u8>> = row.get("image_bytes")?;
+        Ok(data.map(bytes::Bytes::from))
+    }
 }
 
 struct Attempt {
@@ -91,6 +102,7 @@ struct Attempt {
     room: String,
     request_id: String,
     payload: String,
+    image: Option<bytes::Bytes>,
     hash: String,
     uncertain: bool,
     superseded: bool,
@@ -124,11 +136,12 @@ impl Attempt {
             phase.as_str(),
             "waiting" | "queued_waiting" | "chain_waiting"
         );
-        let admission = if schema == NoticeSchema::Published && waiting {
-            outbox::Waiting::load(tx, id)?
-        } else {
-            None
-        };
+        let admission =
+            if matches!(schema, NoticeSchema::Published | NoticeSchema::Binary) && waiting {
+                outbox::Waiting::load(tx, id)?
+            } else {
+                None
+            };
         let mut attempt = Self {
             id,
             admission,
@@ -141,6 +154,7 @@ impl Attempt {
             request_id: history.request_id,
             payload,
             hash: history.hash,
+            image: schema.image(row)?,
             generation,
             number: history.attempts.checked_add(1).ok_or(
                 sqlitedb::rusqlite::Error::IntegralValueOutOfRange(9, i64::from(u32::MAX)),
@@ -187,20 +201,21 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
         .query_row([now], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
-                Attempt::load(row, now..until, tx, NoticeSchema::Published),
+                (!row.get::<_, bool>("legacy_image")?)
+                    .then(|| Attempt::load(row, now..until, tx, NoticeSchema::Binary)),
             ))
         })
         .optional()?
     else {
         return Ok(None);
     };
-    let reason = match attempt.map_err(Error::stored) {
-        Ok(attempt) if attempt.generation.is_some() => {
+    let reason = match attempt.transpose().map_err(Error::stored) {
+        Ok(None) | Err(Error::InvalidData) => "invalid_stored_payload",
+        Ok(Some(attempt)) if attempt.generation.is_some() => {
             return begin(tx, attempt).map(Some);
         }
-        Ok(attempt) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
-        Ok(_) => "unmatched_request_id",
-        Err(Error::InvalidData) => "invalid_stored_payload",
+        Ok(Some(attempt)) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
+        Ok(Some(_)) => "unmatched_request_id",
         Err(error) => return Err(error),
     };
     if tx.execute(
@@ -232,10 +247,22 @@ pub(super) fn validate_pending(
     prefix: &str,
     schema: NoticeSchema,
 ) -> Result<(), Error> {
-    let mut query = tx.prepare(include_str!("queries/check_replies.sql"))?;
+    let mut query = tx.prepare(if schema == NoticeSchema::Binary {
+        include_str!("queries/check_replies.sql")
+    } else {
+        include_str!("queries/check_legacy_replies.sql")
+    })?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
-        let attempt = Attempt::load(row, now..now, tx, schema).map_err(Error::stored)?;
+        let mut attempt = Attempt::load(row, now..now, tx, schema).map_err(Error::stored)?;
+        if schema != NoticeSchema::Binary
+            && let Some(old) =
+                super::reply_media::convert(&attempt.payload, &attempt.room, &attempt.hash)?
+        {
+            attempt.image = Some(old.bytes);
+            attempt.payload = old.payload;
+            attempt.hash = old.hash;
+        }
         if attempt.generation.is_none() {
             return Err(Error::InvalidData);
         }

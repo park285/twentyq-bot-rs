@@ -23,10 +23,12 @@ mod outbox;
 mod queue;
 pub(crate) mod replay;
 pub use replay::{ExportError, ReplayExport};
+mod reply_media;
 mod reports;
 mod snapshot;
 mod statistics;
 mod synonyms;
+mod upgrade;
 pub(crate) const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
 pub use inbox::Inbox;
 pub(crate) use message::Incoming;
@@ -82,6 +84,22 @@ const MIGRATIONS: &[Migration] = &[
     Migration::from_static(
         "0012_waiting_admission.sql",
         include_str!("store/migrations/0012_waiting_admission.sql"),
+    ),
+    Migration::from_static(
+        "0013_binary_storage.sql",
+        include_str!("store/migrations/0013_binary_storage.sql"),
+    ),
+    Migration::from_static(
+        "0014_scope_identity.sql",
+        include_str!("store/migrations/0014_scope_identity.sql"),
+    ),
+    Migration::from_static(
+        "0015_runtime_ownership.sql",
+        include_str!("store/migrations/0015_runtime_ownership.sql"),
+    ),
+    Migration::from_static(
+        "0016_legacy_reply_image.sql",
+        include_str!("store/migrations/0016_legacy_reply_image.sql"),
     ),
 ];
 
@@ -351,6 +369,7 @@ impl Store {
         let result = async {
             store.origin().await?;
             store.db.migrate(MIGRATIONS).await?;
+            store.write(Priority::Normal, upgrade::apply).await?;
             store.index_synonyms().await?;
             Ok(())
         }
@@ -577,19 +596,27 @@ fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema,
         |row| row.get(0),
     )?;
     let waiting = tx.table_exists(None, "game_waiting_admission")?;
-    if waiting != (version == 12)
+    let binary = tx.table_exists(None, "game_reply_media")?;
+    if waiting != (version >= 12)
+        || binary != (version >= 13)
+        || (binary && !upgrade::ready(tx)?)
+        || (version >= 14 && !upgrade::keys_checked(tx)?)
+        || tx.table_exists(None, "game_runtime_scope_owners")? != (version >= 15)
         || !matches!(
             (version, indexed, replay, failures, legacy_if),
             (7, false, false, false, false)
                 | (8, true, false, false, false)
                 | (9, true, true, false, false)
                 | (10, true, true, true, false)
-                | (11 | 12, true, true, true, true)
+                | (11..=16, true, true, true, true)
         )
     {
         return Err(Error::InvalidData);
     }
-    let notices = if waiting {
+    let notices = if binary {
+        reply_media::ensure_converted(tx)?;
+        delivery::NoticeSchema::Binary
+    } else if waiting {
         delivery::NoticeSchema::Published
     } else if legacy_if {
         delivery::NoticeSchema::SingleQuestion
@@ -607,7 +634,7 @@ fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
     Ok(rows.len() == 1 && rows[0] == "ok")
 }
 
-fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+fn validate_games(tx: &Transaction<'_>, now: i64, binary: bool) -> Result<(), Error> {
     if tx.query_one(
         include_str!("store/queries/check_attempts.sql"),
         [i64::from(u32::MAX)],
@@ -626,6 +653,13 @@ fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
     while let Some(row) = rows.next()? {
         let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
         let payload = row.get_ref(2)?.as_str().map_err(|_| Error::InvalidData)?;
+        let converted;
+        let scope = if binary {
+            scope
+        } else {
+            converted = upgrade::pending_id(scope, payload)?;
+            &converted
+        };
         queue::Pending::decode(scope, row.get(1).map_err(Error::stored)?, payload)?;
     }
     Ok(())
@@ -648,7 +682,7 @@ fn check_connection(db: &Connection, now: i64, prefix: &str) -> Result<Origin, E
     statistics::validate(&tx)?;
     delivery::validate_pending(&tx, now, prefix, schema.notices)?;
     synonyms::validate(&tx, schema.indexed)?;
-    validate_games(&tx, now)?;
+    validate_games(&tx, now, schema.notices == delivery::NoticeSchema::Binary)?;
     tx.commit()?;
     Ok(origin)
 }

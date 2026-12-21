@@ -2,7 +2,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use super::{Error, Store};
-use sqlitedb::rusqlite::params;
+use sqlitedb::rusqlite::fallible_iterator::FallibleIterator;
+use sqlitedb::rusqlite::{Batch, Transaction, params};
 use sqlitedb::{Priority, WriteOptions};
 use time::{OffsetDateTime, UtcOffset};
 use tokio::time::Instant;
@@ -36,6 +37,15 @@ const STATISTICS: &[&str] = &[
     include_str!("queries/expire/game_completion_stats_events.sql"),
     include_str!("queries/expire/game_completion_analytics_events.sql"),
 ];
+
+pub(super) fn expire_game_scopes(tx: &Transaction<'_>, cutoff: i64) -> Result<(), Error> {
+    let limit = i64::try_from(BATCH).map_err(|_| Error::InvalidData)?;
+    let mut statements = Batch::new(tx, include_str!("queries/expire_legacy_scopes.sql"));
+    while let Some(mut remove) = statements.next()? {
+        while remove.execute([cutoff, limit])? == BATCH {}
+    }
+    Ok(())
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cleanup {
@@ -110,6 +120,11 @@ impl Store {
             report.deleted += count;
             report.backlogged += usize::from(count == BATCH * MAX_PER_TABLE);
         }
+        self.write(Priority::Normal, |tx, _| {
+            tx.execute(include_str!("queries/retire_legacy_receipts.sql"), [])?;
+            Ok(())
+        })
+        .await?;
         Ok(report)
     }
 
@@ -229,7 +244,7 @@ mod tests {
         assert_eq!(store.cleanup().await.unwrap().deleted, 2);
     }
 
-    fn seed_terminals(tx: &sqlitedb::rusqlite::Transaction<'_>) -> Result<(), Error> {
+    fn seed_terminals(tx: &Transaction<'_>) -> Result<(), Error> {
         for (i, status, days, reason) in [
             (1, "completed", 8, None),
             (2, "manual_review", 30, Some("callback_timeout_uncertain")),

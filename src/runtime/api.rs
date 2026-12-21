@@ -138,17 +138,28 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     (!first.is_empty() && values.next().is_none()).then_some(first)
 }
 
-fn identity<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    header(headers, name).filter(|s| {
-        s.len() <= if name == "x-session-id" { 1024 } else { 128 }
-            && s.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
-            && !s.contains("..")
-            && !["javascript:", "data:"].iter().any(|word| {
-                s.get(..word.len())
-                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(word))
-            })
-    })
+fn valid_identifier(s: &str) -> bool {
+    s.bytes()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b':'))
+        && !s.contains("..")
+        && !["javascript:", "data:"].iter().any(|word| {
+            s.get(..word.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(word))
+        })
+}
+
+fn session_header(headers: &HeaderMap) -> Option<(&str, &str)> {
+    let mut values = headers.get_all("x-session-id").iter();
+    let raw = values.next()?.as_bytes();
+    if values.next().is_some() {
+        return None;
+    }
+    let key = std::str::from_utf8(raw).ok()?;
+    let room = crate::scope::Scope::session_room(key)?;
+    (key != room
+        || valid_identifier(key)
+        || !key.is_ascii() && key.chars().all(char::is_alphanumeric))
+    .then_some((key, room))
 }
 
 fn parameter(uri: &Uri, key: &str) -> Option<String> {
@@ -171,13 +182,18 @@ fn page(uri: &Uri) -> Page {
     }
 }
 
+fn session_key(key: &str) -> Result<&str, Fault> {
+    crate::scope::Scope::session_room(key).ok_or_else(Fault::invalid)?;
+    Ok(key)
+}
+
 fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
     let page = page(uri);
     Ok(match path {
         ["stats"] => Read::Summary,
         ["stats", "categories"] => Read::Categories,
         ["sessions"] => Read::Sessions(page),
-        ["sessions", key] => Read::Session((*key).into()),
+        ["sessions", key] => Read::Session(session_key(key)?.into()),
         ["games"] => Read::Games {
             page,
             room: parameter(uri, "chatId").map(|id| crate::scope::Scope::room_id(&id)),
@@ -194,7 +210,7 @@ fn admin_read(path: &[&str], uri: &Uri) -> Result<Read, Fault> {
         },
         ["nicknames"] => Read::Nicknames(page),
         ["users", "stats"] => Read::Users(page),
-        ["users", id, "stats"] => Read::User(id.trim().into()),
+        ["users", id, "stats"] => Read::User((*id).into()),
         ["audits"] => Read::Audits(page),
         ["refunds"] => Read::Refunds(page),
         _ => return Err(Fault::missing()),
@@ -225,11 +241,9 @@ async fn change<B: Body<Data = Bytes> + Send>(
     body: B,
 ) -> Result<Write, Fault> {
     match (method, path) {
-        (&Method::DELETE, ["sessions", name]) if !name.trim().is_empty() => {
-            Ok(Write::Clear(name.trim().into()))
-        }
+        (&Method::DELETE, ["sessions", name]) => Ok(Write::Clear(session_key(name)?.into())),
         (&Method::DELETE, ["synonyms", name]) => Ok(Write::Delete(input::legacy_synonym(name)?)),
-        (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset(id.trim().into())),
+        (&Method::DELETE, ["users", id, "stats"]) => Ok(Write::Reset((*id).into())),
         (&Method::POST, ["sessions", "cleanup"]) => Ok(Write::Expired),
         (&Method::POST, ["synonyms"]) => input::synonyms(body).await,
         (&Method::POST, ["games", session, "audit"]) => input::audit(session, body).await,
@@ -290,9 +304,8 @@ impl Service {
     async fn public_read(&self, path: &[&str], headers: &HeaderMap) -> Result<Reply, Fault> {
         match path {
             ["riddles"] => {
-                let scope = identity(headers, "x-session-id")
+                let (scope, room) = session_header(headers)
                     .ok_or_else(|| Fault::plain(StatusCode::BAD_REQUEST, "invalid_request"))?;
-                let room = crate::scope::Scope::room_id(scope);
                 let round = self
                     .store
                     .round_state(scope.to_owned(), String::new())
@@ -300,14 +313,16 @@ impl Service {
                     .ok_or_else(|| Fault::plain(StatusCode::NOT_FOUND, "session_not_found"))?;
                 let text = self
                     .bot
-                    .messages(&room)
+                    .messages(room)
                     .round(&round)
                     .status_text()
                     .map_err(|_| Fault::internal())?;
                 Ok(json_response(StatusCode::OK, &json!({"status":text})))
             }
             ["stats", "rooms", room, "users", user] => {
-                if identity(headers, "x-user-id") != Some(user) {
+                if header(headers, "x-user-id").filter(|s| s.len() <= 128 && valid_identifier(s))
+                    != Some(user)
+                {
                     return Err(Fault::plain(
                         StatusCode::FORBIDDEN,
                         "forbidden: caller may only read its own stats",
@@ -375,8 +390,9 @@ fn valid_path(method: &Method, path: &[&str]) -> bool {
     if path.iter().any(|s| s.is_empty()) {
         return false;
     }
-    if *method == Method::DELETE && matches!(path, ["admin", "synonyms", _]) {
-        return true;
+    match (method, path) {
+        (&Method::DELETE, ["admin", "synonyms", _])
+        | (&Method::GET | &Method::DELETE, ["admin", "users", _, "stats"]) => true,
+        _ => !path.iter().any(|s| s.chars().any(char::is_control)),
     }
-    !path.iter().any(|s| s.chars().any(char::is_control))
 }

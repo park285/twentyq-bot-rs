@@ -6,6 +6,10 @@ const ADMIN: &str = "synthetic-admin";
 
 async fn setup() -> (TempDir, Arc<Service>) {
     let (dir, store) = store::tests::imported().await;
+    service_for(dir, store).await
+}
+
+async fn service_for(dir: TempDir, store: Arc<Store>) -> (TempDir, Arc<Service>) {
     tls::certificate(dir.path());
     let env = settings(dir.path(), "127.0.0.1:1".parse().unwrap());
     let cfg = Config::load(&env).unwrap();
@@ -65,7 +69,7 @@ impl Call<'_> {
             .uri(path)
             .header("x-api-key", key);
         for (name, value) in headers {
-            builder = builder.header(*name, *value);
+            builder = builder.header(*name, value.as_bytes());
         }
         let request = builder
             .body(Full::new(Bytes::copy_from_slice(data.as_bytes())))
@@ -218,6 +222,108 @@ async fn public_reads_are_scoped_to_the_principal_and_never_register_spectators(
 }
 
 #[tokio::test]
+async fn full_length_rooms_and_threads_survive_listing_public_lookup_and_reset() {
+    let (_dir, service) = setup().await;
+    service.store.test_execute("WITH parts(raw) AS (SELECT replace(hex(zeroblob(128)), '0', '𐐀')),
+        keys(id) AS (SELECT 'roomthread:v2:1024:' || raw || ':' || raw FROM parts
+          UNION ALL SELECT 'roomthread:v2:239:roomthread:' || replace(hex(zeroblob(38)), '0', '방') || ':')
+        INSERT INTO game_runtime_sessions SELECT game, id, secret, expires_at, created_at, updated_at FROM game_runtime_sessions CROSS JOIN keys WHERE chat_id='room'").await;
+    let field = "𐐀".repeat(256);
+    let keys = [
+        format!("roomthread:v2:1024:{field}:{field}"),
+        format!("roomthread:v2:239:roomthread:{}:", "방".repeat(76)),
+    ];
+    let list = admin(&service, "/admin/sessions").await;
+    let sessions = list["sessions"].as_array().unwrap();
+    assert!(sessions.iter().any(|row| row["chatId"] == "room"));
+    for key in keys {
+        assert!(sessions.iter().any(|row| row["chatId"] == key));
+        request(&service, "GET", "/api/twentyq/riddles", API)
+            .send("", &[("x-session-id", &key)], 200)
+            .await;
+        let escaped =
+            percent_encoding::utf8_percent_encode(&key, percent_encoding::NON_ALPHANUMERIC);
+        let path = format!("/admin/sessions/{escaped}");
+        assert_eq!(admin(&service, &path).await["chatId"], key);
+        assert_eq!(
+            request(&service, "DELETE", &path, ADMIN)
+                .send("", &[], 200)
+                .await["deleted"],
+            true
+        );
+        request(&service, "GET", &path, ADMIN)
+            .send("", &[], 404)
+            .await;
+    }
+    assert_eq!(
+        admin(&service, "/admin/sessions/room").await["target"],
+        "고양이"
+    );
+}
+
+#[tokio::test]
+async fn unaddressable_scopes_do_not_reach_admin_reset() {
+    let (_dir, service) = setup().await;
+    let too_long = format!("roomthread:v2:2:42:{}", "x".repeat(257));
+    request(
+        &service,
+        "DELETE",
+        &format!("/admin/sessions/{too_long}"),
+        ADMIN,
+    )
+    .send("", &[], 400)
+    .await;
+    request(
+        &service,
+        "DELETE",
+        "/admin/sessions/roomthread:v2:2:42:1%092",
+        ADMIN,
+    )
+    .send("", &[], 404)
+    .await;
+}
+
+#[tokio::test]
+async fn public_status_keeps_utf8_and_delimiters_in_the_exact_session_key() {
+    let (_dir, service) = setup().await;
+    let route = "/api/twentyq/riddles";
+    service.store.test_execute("WITH keys(id) AS (VALUES ('roomthread:v2:3:a/b:100'), ('roomthread:v2:3:방:100'), ('roomthread:v2:5:a%2Fb:100'), ('roomthread:v2:19:roomthread:v2:1:a:b:'), ('방'))
+        INSERT INTO game_runtime_sessions SELECT game, id, secret, expires_at, created_at, updated_at FROM game_runtime_sessions CROSS JOIN keys WHERE chat_id='room';
+        UPDATE game_runtime_history SET chat_id='roomthread:v2:3:방:100' WHERE chat_id='room';
+        UPDATE game_runtime_hint_counts SET chat_id='roomthread:v2:3:방:100' WHERE chat_id='room'").await;
+    for key in [
+        "roomthread:v2:3:a/b:100",
+        "roomthread:v2:3:방:100",
+        "roomthread:v2:5:a%2Fb:100",
+        "roomthread:v2:19:roomthread:v2:1:a:b:",
+        "방",
+    ] {
+        let result = request(&service, "GET", route, API)
+            .send("", &[("x-session-id", key)], 200)
+            .await;
+        assert_eq!(
+            result["status"].as_str().unwrap().contains("야행성입니다"),
+            key == "roomthread:v2:3:방:100"
+        );
+    }
+    for key in [
+        "roomthread:v1:cm9vbQ:MTAw",
+        "roomthread:v2:1:방:100",
+        "roomthread:v2:03:방:100",
+        "roomthread:v2:3:방:",
+        "roomthread:v2:3:방:1\t2",
+        "roomthread:v2:3:방:100 ",
+    ] {
+        request(&service, "GET", route, API)
+            .send("", &[("x-session-id", key)], 400)
+            .await;
+    }
+    request(&service, "GET", route, API)
+        .send("", &[("x-session-id", "room"), ("x-session-id", "방")], 400)
+        .await;
+}
+
+#[tokio::test]
 async fn personal_statistics_require_a_matching_user_and_do_not_add_players() {
     let (_dir, service) = setup().await;
     let stats = "/api/twentyq/stats/rooms/room/users/u1";
@@ -271,7 +377,10 @@ async fn historical_admin_views_preserve_field_names_filters_and_order() {
         ("/admin/synonyms", "synonyms"),
         ("/admin/nicknames", "nicknames"),
         ("/admin/users/stats", "users"),
-        ("/admin/users/room%3Au1/stats", "categoryStatsJson"),
+        (
+            "/admin/users/player%3Av3%3A4%3Aroom%3Au1/stats",
+            "categoryStatsJson",
+        ),
         ("/admin/audits", "audits"),
         ("/admin/refunds", "refunds"),
     ] {
@@ -429,7 +538,9 @@ async fn audits_and_refunds_require_valid_requests_and_preserve_their_order() {
 #[tokio::test]
 async fn resetting_a_user_keeps_the_room_statistics() {
     let (_dir, service) = setup().await;
-    let user = "/admin/users/room%3Au1/stats";
+    let users = admin(&service, "/admin/users/stats").await;
+    assert_eq!(users["users"][0]["id"], "player:v3:4:room:u1");
+    let user = "/admin/users/player%3Av3%3A4%3Aroom%3Au1/stats";
     request(&service, "DELETE", user, API)
         .send("", &[], 401)
         .await;
@@ -441,6 +552,60 @@ async fn resetting_a_user_keeps_the_room_statistics() {
     );
     assert_eq!(admin(&service, "/admin/users/stats").await["total"], 0);
     assert_eq!(admin(&service, "/admin/stats").await["totalGamesPlayed"], 1);
+}
+
+#[tokio::test]
+async fn migrated_stats_ids_round_trip_without_trimming_or_decoding_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("state/game.db");
+    store::tests::pre_template_store(&db).await;
+    let users = [
+        "u",
+        "u ",
+        "1\t2",
+        "1%092",
+        "방:/?#%한글",
+        "u\0tail",
+        "u\u{3000}",
+    ];
+    {
+        let conn = sqlitedb::rusqlite::Connection::open(&db).unwrap();
+        for (n, user) in users.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO user_stats(id,chat_id,user_id,created_at,updated_at)
+                 VALUES (?1,'42',?2,1,2)",
+                sqlitedb::rusqlite::params![format!("old-{n}"), user],
+            )
+            .unwrap();
+        }
+    }
+    let store = Arc::new(Store::open(&db).await.unwrap());
+    let (_dir, service) = service_for(dir, store).await;
+    let listed = admin(&service, "/admin/users/stats").await;
+    let rows = listed["users"].as_array().unwrap();
+    assert_eq!(rows.len(), users.len());
+    for user in &users[1..] {
+        let row = rows.iter().find(|row| row["userId"] == *user).unwrap();
+        let id = row["id"].as_str().unwrap();
+        let escaped = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+        let path = format!("/admin/users/{escaped}/stats");
+        assert_eq!(admin(&service, &path).await["userId"], *user);
+        request(&service, "DELETE", &path, API)
+            .send("", &[], 401)
+            .await;
+        for count in [1, 0] {
+            let result = request(&service, "DELETE", &path, ADMIN)
+                .send("", &[], 200)
+                .await;
+            assert_eq!(result["deleted"], count);
+        }
+        request(&service, "GET", &path, ADMIN)
+            .send("", &[], 404)
+            .await;
+    }
+    let kept = admin(&service, "/admin/users/stats").await;
+    assert_eq!(kept["total"], 1);
+    assert_eq!(kept["users"][0]["userId"], "u");
 }
 
 #[tokio::test]
@@ -513,14 +678,14 @@ fn local_auth_exceptions_cannot_enable_remote_or_static_profiles() {
 #[tokio::test]
 async fn scoped_api_identifiers_resolve_to_room_wide_statistics() {
     let (_dir, service) = setup().await;
-    let personal = "/api/twentyq/stats/rooms/roomthread%3Av1%3Acm9vbQ%3AMTAw/users/u1";
+    let personal = "/api/twentyq/stats/rooms/roomthread%3Av2%3A4%3Aroom%3A100/users/u1";
     let response = request(&service, "GET", personal, API)
         .send("", &[("x-user-id", "u1")], 200)
         .await;
     assert_eq!(response["totalGamesCompleted"], 1);
     let response = admin(
         &service,
-        "/admin/games?chatId=roomthread%3Av1%3Acm9vbQ%3AMTAw",
+        "/admin/games?chatId=roomthread%3Av2%3A4%3Aroom%3A100",
     )
     .await;
     assert_eq!(response["games"][0]["sessionId"], "game-100");

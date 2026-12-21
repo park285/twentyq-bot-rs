@@ -1,4 +1,3 @@
-use base64ct::Encoding;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -101,11 +100,7 @@ pub(super) fn validate(db: &Connection) -> Result<(), Error> {
 }
 
 pub(super) fn player_id(room: &str, user: &str) -> String {
-    format!(
-        "v2.{}.{}",
-        base64ct::Base64UrlUnpadded::encode_string(room.as_bytes()),
-        base64ct::Base64UrlUnpadded::encode_string(user.as_bytes())
-    )
+    format!("player:v3:{}:{room}:{user}", room.len())
 }
 
 fn hash(data: &impl Serialize) -> Result<String, Error> {
@@ -419,6 +414,60 @@ pub(super) struct Finish<'a> {
     pub now: i64,
 }
 
+fn historical_scope(
+    tx: &Transaction<'_>,
+    turn: &Turn,
+    category: &str,
+    started: i64,
+) -> Result<Option<String>, Error> {
+    if (turn.scope.thread().is_none() && !turn.scope.room().starts_with("roomthread:"))
+        || !tx.query_one(
+            include_str!("queries/legacy_receipts.sql"),
+            [started],
+            |row| row.get::<_, bool>(0),
+        )?
+    {
+        return Ok(None);
+    }
+    let old = super::upgrade::old_id(&turn.scope);
+    let key = session_id(&old, category, &turn.message_id)?;
+    let prior = tx.query_one(
+        include_str!("queries/legacy_completion.sql"),
+        [key],
+        |row| row.get::<_, bool>(0),
+    )?;
+    Ok(prior.then_some(old))
+}
+
+fn verify_historical(
+    tx: &Transaction<'_>,
+    game: &Game<'_>,
+    session: &Completion<'_>,
+    logs: &Logs<'_>,
+) -> Result<(), Error> {
+    let recorded = tx
+        .query_row(STORED_ANALYTICS, [session.session_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
+        .optional()?;
+    if recorded != Some((hash(session)?, hash(logs)?)) {
+        return Err(Error::CompletionConflict);
+    }
+    for player in &logs.logs {
+        let received = tx
+            .query_row(
+                STORED_RECEIPT,
+                params![session.session_id, player.user_id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        if received != Some(player.receipt(game.total)?) {
+            return Err(Error::CompletionConflict);
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), Error> {
     let Finish {
         turn,
@@ -435,7 +484,9 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
         now,
     };
     let category = game.category.key().to_ascii_uppercase();
-    let session_id = session_id(&scope, &category, &turn.message_id)?;
+    let historical = historical_scope(tx, turn, &category, round.created_at)?;
+    let receipt_scope = historical.as_deref().unwrap_or(&scope);
+    let session_id = session_id(receipt_scope, &category, &turn.message_id)?;
     let completed = OffsetDateTime::from_unix_timestamp_nanos(i128::from(now) * 1_000_000)
         .map_err(|_| Error::Time)?
         .format(&Rfc3339)
@@ -443,7 +494,7 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
     let players = snapshot::players(tx, &scope, now)?;
     let session = Completion {
         session_id: &session_id,
-        chat_id: &scope,
+        chat_id: receipt_scope,
         category: &category,
         target: if correct { round.topic.name.trim() } else { "" },
         result: if correct { "CORRECT" } else { "SURRENDER" },
@@ -454,6 +505,9 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
     };
     let counts = Counts::load(tx, round, &scope, now)?;
     let logs = counts.logs(&session, &players, &turn.user_id);
+    if historical.is_some() {
+        return verify_historical(tx, &game, &session, &logs);
+    }
     for player in &logs.logs {
         player.record(tx, &game)?;
     }

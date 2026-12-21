@@ -4,6 +4,7 @@ mod plans;
 mod queue;
 mod replay;
 mod synonyms;
+mod upgrade;
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -95,15 +96,43 @@ fn scope(value: &Value) -> Result<Scope, crate::scope::Error> {
 }
 
 #[test]
+fn message_scope_rejects_non_addressable_identifiers_before_queueing() {
+    let start = message("one", "/스자 시작 생물");
+    for field in ["room", "threadId", "chatLogId"] {
+        let mut bad = start.clone();
+        bad[field] = json!("1\t2");
+        assert!(
+            matches!(scope(&bad), Err(crate::scope::Error::Identifier)),
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn scope_limits_count_unicode_scalars_in_each_component() {
+    let mut start = message("one", "/스자 시작 생물");
+    let full = "𐐀".repeat(256);
+    start["room"] = json!(full);
+    start["threadId"] = json!(full);
+    let key = scope(&start).unwrap().id();
+    assert_eq!(Scope::session_room(&key), Some(full.as_str()));
+    for bad in ["x".repeat(257), "a\u{7f}b".into(), "a\u{0}b".into()] {
+        assert!(Scope::new(&bad, None).is_err());
+        assert!(Scope::new("42", Some(&bad)).is_err());
+        assert!(Scope::session_room(&format!("roomthread:v2:2:42:{bad}")).is_none());
+    }
+}
+
+#[test]
 fn threadless_start_uses_log_but_ordinary_messages_keep_the_root() {
-    let restored = Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", None).unwrap();
+    let restored = Scope::from_pending("roomthread:v2:4:room:100", "room", None).unwrap();
     assert_eq!(restored.thread(), Some("100"));
-    let empty_thread = Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", Some("")).unwrap();
+    let empty_thread = Scope::from_pending("roomthread:v2:4:room:100", "room", Some("")).unwrap();
     assert_eq!(empty_thread.thread(), Some("100"));
-    assert!(Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", Some("200")).is_none());
+    assert!(Scope::from_pending("roomthread:v2:4:room:100", "room", Some("200")).is_none());
     let start = message("one", "/스자 시작 생물");
     let thread = scope(&start).unwrap();
-    assert_eq!(thread.id(), "roomthread:v1:cm9vbQ:MTAw");
+    assert_eq!(thread.id(), "roomthread:v2:4:room:100");
     assert_eq!(thread.room(), "room");
     let mut question = message("two", "/스자 동물인가요");
     assert_eq!(scope(&question).unwrap().id(), "room");
@@ -377,7 +406,7 @@ async fn nonce_deadline_fails_before_admission_without_a_late_insert() {
 pub async fn imported() -> (TempDir, Arc<Store>) {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     let path = dir.path().join("state/game.db");
-    let initial = Store::create(&path).await.unwrap();
+    let initial = upgrade::previous(&path).await;
     initial
         .test_execute(include_str!("../../tests/fixtures/legacy_state.sql"))
         .await;

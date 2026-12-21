@@ -119,7 +119,7 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
     local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
     store.test_execute("WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 12)
         INSERT INTO game_runtime_wrong_guesses
-        SELECT 'twentyq','roomthread:v1:cm9vbQ:MTAw','u1',format('후보%02d',i),1800000020000,1800000000000 FROM ids").await;
+        SELECT 'twentyq','roomthread:v2:4:room:100','u1',format('후보%02d',i),1800000020000,1800000000000 FROM ids").await;
     let round = store
         .round(SCOPE.into(), "u1".into())
         .await

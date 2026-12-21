@@ -2,11 +2,12 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANT Mutation
-VARIABLES phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict
+VARIABLES phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict, reviewedAt
 delivery == <<phase, cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay>>
-vars == <<delivery, history, nextSent, conflict>>
+vars == <<delivery, history, nextSent, conflict, reviewedAt>>
 
 Init ==
+    /\ reviewedAt = {}
     /\ history = [source |-> "fresh", eligible |-> FALSE] /\ nextSent = FALSE /\ conflict = FALSE
     /\ notice \in {"reply", "short", "long"} /\ replay = [kind |-> "none", duplicate |-> FALSE, before |-> 0, after |-> 0]
     /\ phase = "due" /\ cursor = 0 /\ generation = 0 /\ attempts = 0
@@ -125,9 +126,17 @@ ConflictingFallback ==
     /\ conflict' = TRUE
     /\ UNCHANGED <<cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent>>
 
+ReviewInlineImage ==
+    /\ phase = "due" /\ notice = "reply" /\ cursor = 0
+    /\ phase' = "review" /\ reviewedAt' = {attempts}
+    /\ attempts' = IF Mutation = "ChargeInlineImage" THEN attempts + 1 ELSE attempts
+    /\ UNCHANGED <<cursor, generation, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict>>
+
 DeliveryStep == Claim \/ LoseAck \/ FailedBeforeHandoff \/ FailedAtLimit \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
-Next == Restore \/ FollowingReply \/ ConflictingFallback
+StandardStep == Restore \/ FollowingReply \/ ConflictingFallback
         \/ ((Readmit \/ (DeliveryStep /\ UNCHANGED <<notice, replay>>)) /\ UNCHANGED <<history, nextSent, conflict>>)
+Next == ReviewInlineImage \/ (StandardStep /\ UNCHANGED reviewedAt)
+ReviewPreservesAttempts == reviewedAt # {} => phase = "review" /\ reviewedAt = {attempts}
 VerifiedHistory ==
     /\ history.eligible = (history.source \in {"retryable","uncertain"})
     /\ (history.source # "fresh" /\ ~history.eligible => phase = "review")

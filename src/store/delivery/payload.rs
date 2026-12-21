@@ -1,4 +1,3 @@
-use base64ct::{Base64, Encoding};
 use bytes::Bytes;
 use iris_client::{ReplyMeta, ReplyPayload};
 
@@ -83,17 +82,17 @@ impl Attempt {
     }
 
     pub(super) fn prepare(&self, prefix: &str) -> Result<Prepared, Error> {
-        let (payload, hash) = Payload::verified(&self.payload, &self.room, &self.hash)?;
+        let (payload, hash) =
+            Payload::verified(&self.payload, &self.room, &self.hash, self.image.as_deref())?;
         self.verify_waiting(prefix, &payload, &hash)?;
-        let (content, more) = match (payload.kind.as_str(), payload.image) {
+        let (content, more) = match (payload.kind.as_str(), &self.image) {
             ("final" | "waiting", None) if payload.fallback.is_none() => {
                 self.prepare_text(&payload.text)?
             }
-            ("image", Some(encoded))
-                if self.cursor == 0 && payload.text.is_empty() && !encoded.is_empty() =>
+            ("image", Some(data))
+                if self.cursor == 0 && payload.text.is_empty() && !data.is_empty() =>
             {
-                let bytes = Base64::decode_vec(&encoded).map_err(|_| Error::InvalidData)?;
-                (Content::Image(bytes.into()), false)
+                (Content::Image(data.clone()), false)
             }
             _ => return Err(Error::InvalidData),
         };
@@ -127,7 +126,7 @@ impl Attempt {
             || body.kind != "final"
             || body.text != value.text
             || body.text.trim().is_empty()
-            || body.image.is_some()
+            || body.image_sha256.is_some()
             || body.fallback.is_some()
         {
             return Err(Error::InvalidData);
@@ -137,6 +136,7 @@ impl Attempt {
             ordinal: self.ordinal,
             request_id: value.client_request_id,
             payload: serialized,
+            image: None,
             hash: value.payload_hash,
             waiting: None,
         })

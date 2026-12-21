@@ -15,7 +15,7 @@ use crate::decisions::tests::{guess, local_client, property, scope, serve};
 use crate::store::{Error, Lifetime, QueueLimits, Store};
 use crate::vertex::Vertex;
 
-const SCOPE: &str = "roomthread:v1:cm9vbQ:MTAw";
+const SCOPE: &str = "roomthread:v2:4:room:100";
 const NOW: i64 = 1_800_000_000_000;
 
 fn budget() -> Budget {

@@ -1,10 +1,16 @@
 # Iris 응답과 분할 전송
 
-동기화 커밋: ec4e1fce3dd2396c71bd386246f5b31fe762e064
+동기화 커밋: d8dd7df9d2a7cb685b1130ecd60da740fc2979d9
+
+15번 이관은 12·13·14번 DB에서 원문과 선점 토큰으로 메시지별 대상을 정하되, 그 근거로 게임 소유자를 선택하지 않습니다. 두 방이 같은 키를 쓸 수 있으면 별도로 확인한 방·스레드가 이전 키와 일치해야 합니다. `src/store/tests/upgrade.rs`는 한쪽 요청만 남거나 모두 정리된 경우, 잘못된 소유자, 겹치는 키와 임대, 롤백 및 재개를 검사합니다. 이관은 작업자 시작 전의 초기 상태 준비 단계입니다. 모델의 전이와 한도는 바뀌지 않습니다.
+
+이미지 답장은 본문 해시와 원본 BLOB을 한 트랜잭션에 등록합니다. 선점 시 원본을 읽고 전송 전에 내용 해시를 확인합니다. 본문을 비우는 정산만 BLOB을 함께 제거하며, 불확실한 결과에는 원본을 남깁니다. 이전 이미지와 대체 문구의 복원과 손상 시 전송 거절은 `src/store/delivery/tests.rs`에서 검사합니다. 모델의 전이와 상태 한도는 동일합니다.
 
 `iris-shared-sqlitedb` 0.3.2는 읽기 풀의 유휴 연결 정리를 변경했습니다. 쓰기 트랜잭션을 시작하는 시점, 기한 만료와 커밋 결과 불명 처리는 동일합니다. `iris-client-rs` 0.3.5에서 전송 직전 기한이 만료되면 `is_not_sent()`가 참이므로 `classify_error`는 같은 ID로 재시도하는 `ResultKind::Retry`를 선택합니다. 이 경로는 ID를 재발급하거나 대체 문구를 발송하지 않습니다. 하위 전송으로 넘긴 뒤의 시간 초과는 미발신의 근거가 되지 않습니다.
 
-두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 35,645개와 반례 21개를 대조합니다.
+두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 35,761개와 반례 22개를 대조합니다.
+
+`ReviewInlineImage`는 발송 후보를 고른 트랜잭션 안에서 구 이미지 필드를 발견해 `reply_begin.sql`을 실행하지 않고 `reply_review.sql`로 격리하는 경우입니다. `reviewedAt`에는 격리 직전의 시도 횟수를 기록합니다. `src/store/delivery/tests.rs`에서 실제 최초 시각·임대·원문 보존과 미발송을 검사합니다. 16번 이관의 잔여 본문 색인, 구 해시·원본 검증과 부분 변환 롤백은 모델 밖이며 `src/store/tests/upgrade.rs`와 `src/store/tests/plans.rs`에서 확인합니다.
 
 - `StableRetryId`와 `NoUnprovenReissue`는 결과를 모르는 요청을 같은 ID로 재시도하도록 제한한다. `NewIdOnTimeout`과 `ChangeIdOnRecovery`가 이 조건을 위반한다. `FailedBeforeHandoff`는 Iris가 전송 전 실패를 명시한 경우다.
 - `NoFallbackOnUnknown`은 결과를 모르는 이미지 전송 뒤 HTTP 거절을 받아도 대체 텍스트를 보내지 않음을 확인한다. `FallbackOnUnknown`이 중복 답장을 만든다.
@@ -35,6 +41,7 @@
 | 불변식 | 검출하는 변경 |
 |---|---|
 | `VerifiedHistory` | `SkipEvidence`는 증거가 부족한 재발급을 허용합니다. `RejectEvidence`는 유효한 복구도 전부 막습니다. |
+| `ReviewPreservesAttempts` | `ChargeInlineImage`는 구 이미지 본문을 격리하면서 발송 시도 횟수를 늘립니다. |
 | `NoticeIdentity` | `ReuseReviewedNotice`는 검토 중인 안내를 정상 재등록으로 처리합니다. |
 | `ChunkBudget` | `CarryChunkAttempts`는 앞 조각의 시도 횟수를 다음 조각에 넘깁니다. |
 | `NoOvertaking` | `OvertakeFirst`는 첫 답장이 발송 대기 중이거나 미확정인데 후속 답장을 보냅니다. |
