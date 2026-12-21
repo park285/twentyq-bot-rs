@@ -1,4 +1,3 @@
-use base64ct::{Base64, Encoding};
 use serde::{Deserialize, Serialize};
 use sqlitedb::rusqlite::{self, Row, Transaction, params};
 use workercontract::AdmissionResult;
@@ -22,18 +21,25 @@ pub(super) struct Payload {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thread_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub image: Option<String>,
+    pub image_sha256: Option<String>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<Fallback>,
 }
 
 impl Payload {
-    pub(super) fn verified(raw: &str, room: &str, hash: &str) -> Result<(Self, String), Error> {
+    pub(super) fn verified(
+        raw: &str,
+        room: &str,
+        hash: &str,
+        image: Option<&[u8]>,
+    ) -> Result<(Self, String), Error> {
         let value: serde_json::Value = jsonv::from_str(raw).map_err(|_| Error::InvalidData)?;
         let payload: Self =
             serde_json::from_value(value.clone()).map_err(|_| Error::InvalidData)?;
         let serialized = serde_json::to_string(&payload).map_err(|_| Error::InvalidData)?;
-        if payload.chat_id != room
+        if (payload.kind == "image") != image.is_some()
+            || payload.image_sha256 != image.map(digest)
+            || payload.chat_id != room
             || payload.chat_id.trim().is_empty()
             || payload
                 .thread_id
@@ -69,6 +75,7 @@ pub(super) struct Staged {
     pub ordinal: u32,
     pub request_id: String,
     pub payload: String,
+    pub image: Option<&'static [u8]>,
     pub hash: String,
     pub waiting: Option<(&'static str, Waiting)>,
 }
@@ -103,7 +110,8 @@ impl Waiting {
         payload: &Payload,
         [stored, canonical]: [&str; 2],
     ) -> Result<(), Error> {
-        if payload.kind != "waiting" || payload.image.is_some() || payload.fallback.is_some() {
+        if payload.kind != "waiting" || payload.image_sha256.is_some() || payload.fallback.is_some()
+        {
             return Err(Error::InvalidData);
         }
         if self.binding != Self::binding(base, payload, stored, self.chunks)?
@@ -221,12 +229,17 @@ impl History {
         plausible.then_some(n)
     }
 
-    fn check_live(&self, room: &str, body: Option<&str>) -> Result<Option<Payload>, Error> {
+    fn check_live(
+        &self,
+        room: &str,
+        body: Option<&str>,
+        image: Option<&[u8]>,
+    ) -> Result<Option<Payload>, Error> {
         if self.state == "manual_review" {
             return Err(Error::Identity);
         }
         if self.active() {
-            return Payload::verified(body.ok_or(Error::Identity)?, room, &self.hash)
+            return Payload::verified(body.ok_or(Error::Identity)?, room, &self.hash, image)
                 .map(|(payload, _)| Some(payload))
                 .map_err(|_| Error::Identity);
         }
@@ -245,6 +258,7 @@ struct Existing {
     history: History,
     room: String,
     body: Option<String>,
+    image: Option<Vec<u8>>,
     cursor: u32,
     admission: Option<Waiting>,
 }
@@ -264,13 +278,16 @@ impl Existing {
             history: History::read(row)?,
             room: row.get("room_id")?,
             body: row.get("payload")?,
+            image: row.get("image_bytes")?,
             cursor: row.get("chunks_sent")?,
             admission,
         })
     }
 
     fn check(&self, id: &str, staged: &Staged, same: bool) -> Result<Option<Waiting>, Error> {
-        let live = self.history.check_live(&self.room, self.body.as_deref())?;
+        let live =
+            self.history
+                .check_live(&self.room, self.body.as_deref(), self.image.as_deref())?;
         if let Some((_, waiting)) = &staged.waiting {
             let CheckedWaiting {
                 incoming,
@@ -281,7 +298,7 @@ impl Existing {
                 && (payload.chat_id != incoming.chat_id
                     || payload.thread_id != incoming.thread_id
                     || payload.kind != "waiting"
-                    || payload.image.is_some()
+                    || payload.image_sha256.is_some()
                     || payload.fallback.is_some()
                     || Waiting::count(&payload.text)? != chunks)
             {
@@ -307,7 +324,7 @@ impl Existing {
             chat_id: payload.chat_id.clone(),
             thread_id: payload.thread_id.clone(),
             kind: "waiting".into(),
-            image: None,
+            image_sha256: None,
             fallback: None,
             text: crate::message_templates::Messages::embedded(&payload.chat_id).fixed(key),
         };
@@ -370,7 +387,9 @@ impl Staged {
             .query_row(key, Existing::read)
             .map_err(Error::stored)?;
         let same = self.hash == original.history.hash
-            || super::fingerprint::matches_hash(&self.payload, &original.history.hash);
+            || super::fingerprint::matches_hash(&self.payload, &original.history.hash)
+            || (original.body.is_none()
+                && super::reply_media::matches_receipt(self, &original.history.hash)?);
         if let Some(recovered) = original.check(id, self, same)? {
             recovered.record(tx, original.id)?;
         }
@@ -387,7 +406,7 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
         kind: kind.to_owned(),
         text: text.to_owned(),
         thread_id: turn.scope.thread().map(str::to_owned),
-        image: None,
+        image_sha256: None,
         fallback: None,
     };
     Ok(match response {
@@ -398,7 +417,7 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
             let fallback = text_payload("final", text);
             let hash = digest(&serde_json::to_vec(&fallback).map_err(|_| Error::InvalidData)?);
             Payload {
-                image: Some(Base64::encode_string(image)),
+                image_sha256: Some(digest(image)),
                 fallback: Some(Fallback {
                     text: text.clone(),
                     phase: "fallback".into(),
@@ -448,6 +467,11 @@ pub(super) fn prepare(turn: &Turn, replies: &[Reply]) -> Result<Vec<Staged>, Err
             ordinal,
             request_id,
             payload,
+            image: if let Reply::Help { image, .. } = reply {
+                Some(*image)
+            } else {
+                None
+            },
             hash,
             waiting,
         });
@@ -521,6 +545,9 @@ pub(super) fn insert(
     ])?;
     if inserted == 0 {
         return reply.duplicate(tx, id);
+    }
+    if let Some(data) = reply.image {
+        super::reply_media::record(tx, tx.last_insert_rowid(), data, None)?;
     }
     if let Some((_, waiting)) = &reply.waiting {
         waiting.record(tx, tx.last_insert_rowid())?;

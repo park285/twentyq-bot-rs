@@ -145,7 +145,7 @@ async fn automatic_rollback_preserves_the_first_sqlite_failure() {
     std::assert_matches!(result, Err(Error::Sql(error)) if error.sqlite_error().unwrap().extended_code.get() == sqlitedb::rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER);
     assert!(
         store
-            .round("roomthread:v1:cm9vbQ:MTAw".into(), "user".into())
+            .round("roomthread:v2:4:room:100".into(), "user".into())
             .await
             .unwrap()
             .is_none()
@@ -367,7 +367,7 @@ fn duplicate_completion(
 }
 
 #[tokio::test]
-async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
+async fn replay_keeps_one_receipt_and_preserves_unrelated_json() {
     let (_temp, store, game) = winning().await;
     let scope = game.turn.scope.id();
     let game =
@@ -389,11 +389,8 @@ async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
     );
     assert_win(&store, scope).await;
     store.db.read(|db|-> Result<(),Error>{
-        let matches:bool = db.query_one("SELECT EXISTS (
-            SELECT 1 FROM game_completion_analytics_events JOIN game_completion_stats_events USING(session_id)
-            WHERE session_id=?1 AND payload_hash=?2 AND session_payload_hash=?3 AND logs_payload_hash=?4
-        )",[SESSION_ID,RECEIPT,SESSION_HASH,LOGS_HASH],|r|r.get(0))?;
-        assert!(matches);
+        let receipts:i64 = db.query_one("SELECT count(*) FROM game_completion_analytics_events JOIN game_completion_stats_events USING(session_id) WHERE session_id<>?1",[SESSION_ID],|r|r.get(0))?;
+        assert_eq!(receipts, 1);
         let preserved: bool = db.query_one("SELECT category_stats_json ->> '$.ORGANISM.gamesCompleted'=1
             AND category_stats_json -> '$.ORGANISM.unknown'='true'
             AND category_stats_json -> '$.FOOD.precise'='90071992547409931234.788'
@@ -401,6 +398,56 @@ async fn replay_matches_go_receipts_and_preserves_unrelated_json() {
         assert!(preserved);
         Ok(())
     }).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_existing_go_completion_is_verified_without_scoring_again() {
+    let (_temp, store, game) = winning().await;
+    store
+        .write(Priority::Normal, move |tx, _| {
+            tx.execute("UPDATE twentyq_state_origin SET legacy_receipts=1", [])?;
+            tx.execute(
+                "INSERT INTO game_completion_stats_events VALUES (?1,'user',?2,?3)",
+                sqlitedb::rusqlite::params![SESSION_ID, RECEIPT, NOW],
+            )?;
+            tx.execute(
+                "INSERT INTO game_completion_analytics_events VALUES (?1,?2,?3,?4)",
+                sqlitedb::rusqlite::params![SESSION_ID, SESSION_HASH, LOGS_HASH, NOW],
+            )?;
+            tx.execute("UPDATE user_stats SET total_games_completed=1", [])?;
+            let finish = statistics::Finish {
+                turn: &game.turn,
+                round: game.session.round().unwrap(),
+                correct: true,
+                capture: true,
+                now: NOW,
+            };
+            statistics::complete(tx, finish)?;
+            assert_eq!(
+                tx.query_one("SELECT total_games_completed FROM user_stats", [], |r| r
+                    .get::<_, i64>(0))?,
+                1
+            );
+            assert_eq!(
+                tx.query_one(
+                    "SELECT count(*) FROM game_completion_stats_events",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )?,
+                1
+            );
+            assert_eq!(
+                tx.query_one(
+                    "SELECT count(*) FROM game_completion_analytics_events",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )?,
+                1
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -413,6 +460,7 @@ async fn conflicting_score_or_analytics_rolls_back_the_game_and_quarantines_only
         let (_temp, store, game) = winning().await;
         store
             .write(Priority::Normal, move |tx, _| {
+                tx.execute("UPDATE twentyq_state_origin SET legacy_receipts=1", [])?;
                 let mut stmt = tx.prepare(prior)?;
                 let values: &[&dyn sqlitedb::rusqlite::ToSql] =
                     &[&SESSION_ID, &NOW, &LOGS_HASH, &SESSION_HASH];
@@ -540,7 +588,7 @@ async fn seed_fenced_conflict(store: &Store) {
             )?;
             tx.execute_batch(
                 "CREATE TEMP TRIGGER clash_bad BEFORE INSERT ON game_runtime_players
-                 WHEN NEW.chat_id = 'roomthread:v1:cm9vbQ:MTAw'
+                 WHEN NEW.chat_id = 'roomthread:v2:4:room:100'
                  BEGIN
                      INSERT INTO user_stats(id,chat_id,user_id,total_games_started,total_games_completed,total_surrenders,total_questions_asked,total_hints_used,total_wrong_guesses,category_stats_json,created_at,updated_at)
                      VALUES ('dup','room','other',1,0,0,0,0,0,'{}',1,1);
@@ -583,14 +631,14 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
     assert_eq!(right.unwrap(), CommitOutcome::Applied);
     assert!(
         store
-            .round("roomthread:v1:cm9vbQ:MjAw".into(), "user".into())
+            .round("roomthread:v2:4:room:200".into(), "user".into())
             .await
             .unwrap()
             .is_some()
     );
     assert!(
         store
-            .round("roomthread:v1:cm9vbQ:MTAw".into(), "user".into())
+            .round("roomthread:v2:4:room:100".into(), "user".into())
             .await
             .unwrap()
             .is_none()

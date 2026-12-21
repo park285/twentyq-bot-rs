@@ -1,0 +1,6 @@
+CREATE TEMP TABLE scope_upgrade (
+    old_id TEXT PRIMARY KEY,
+    new_id TEXT NOT NULL UNIQUE,
+    old_key TEXT NOT NULL UNIQUE,
+    new_key TEXT NOT NULL UNIQUE
+) STRICT, WITHOUT ROWID;

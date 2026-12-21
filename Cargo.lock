@@ -950,11 +950,9 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.3.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "779e9f6e93a5ec67ff55a6a6addf63746d376d1bb2ca2ac6a8d7e4a80f9310d9"
+source = "git+https://github.com/park285/iris-client-rs.git?rev=5f487a88aaff75a788225274b5ee288ffc7c0248#5f487a88aaff75a788225274b5ee288ffc7c0248"
 dependencies = [
  "aws-lc-rs",
- "base64ct",
  "bytes",
  "http",
  "http-body",

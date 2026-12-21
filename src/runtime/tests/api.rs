@@ -271,7 +271,10 @@ async fn historical_admin_views_preserve_field_names_filters_and_order() {
         ("/admin/synonyms", "synonyms"),
         ("/admin/nicknames", "nicknames"),
         ("/admin/users/stats", "users"),
-        ("/admin/users/room%3Au1/stats", "categoryStatsJson"),
+        (
+            "/admin/users/player%3Av3%3A4%3Aroom%3Au1/stats",
+            "categoryStatsJson",
+        ),
         ("/admin/audits", "audits"),
         ("/admin/refunds", "refunds"),
     ] {
@@ -429,7 +432,9 @@ async fn audits_and_refunds_require_valid_requests_and_preserve_their_order() {
 #[tokio::test]
 async fn resetting_a_user_keeps_the_room_statistics() {
     let (_dir, service) = setup().await;
-    let user = "/admin/users/room%3Au1/stats";
+    let users = admin(&service, "/admin/users/stats").await;
+    assert_eq!(users["users"][0]["id"], "player:v3:4:room:u1");
+    let user = "/admin/users/player%3Av3%3A4%3Aroom%3Au1/stats";
     request(&service, "DELETE", user, API)
         .send("", &[], 401)
         .await;
@@ -513,14 +518,14 @@ fn local_auth_exceptions_cannot_enable_remote_or_static_profiles() {
 #[tokio::test]
 async fn scoped_api_identifiers_resolve_to_room_wide_statistics() {
     let (_dir, service) = setup().await;
-    let personal = "/api/twentyq/stats/rooms/roomthread%3Av1%3Acm9vbQ%3AMTAw/users/u1";
+    let personal = "/api/twentyq/stats/rooms/roomthread%3Av2%3A4%3Aroom%3A100/users/u1";
     let response = request(&service, "GET", personal, API)
         .send("", &[("x-user-id", "u1")], 200)
         .await;
     assert_eq!(response["totalGamesCompleted"], 1);
     let response = admin(
         &service,
-        "/admin/games?chatId=roomthread%3Av1%3Acm9vbQ%3AMTAw",
+        "/admin/games?chatId=roomthread%3Av2%3A4%3Aroom%3A100",
     )
     .await;
     assert_eq!(response["games"][0]["sessionId"], "game-100");

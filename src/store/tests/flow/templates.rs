@@ -322,7 +322,7 @@ async fn restored_conditional_notices_use_the_admission_time_command_rules() {
         thread_id: Some("100".into()),
         kind: "waiting".into(),
         text: message_templates::sample().fixed("processing.waiting"),
-        image: None,
+        image_sha256: None,
         fallback: None,
     })
     .unwrap();

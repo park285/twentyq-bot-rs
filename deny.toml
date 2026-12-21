@@ -77,4 +77,4 @@ bypass = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+allow-git = ["https://github.com/park285/iris-client-rs.git"]

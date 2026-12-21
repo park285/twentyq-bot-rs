@@ -25,7 +25,7 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
     let (temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let turn = Turn {
-        scope: Scope::from_pending("roomthread:v1:cm9vbQ:MTAw", "room", Some("100")).unwrap(),
+        scope: Scope::from_pending("roomthread:v2:4:room:100", "room", Some("100")).unwrap(),
         message_id: "msg".into(),
         user_id: "user".into(),
         sender: None,
@@ -407,6 +407,83 @@ async fn accepted_chunks_resume_with_the_same_thread_and_their_own_ids() {
         .await
         .unwrap();
     assert_eq!(last, Delivery::Accepted);
+}
+
+#[tokio::test]
+async fn old_help_image_survives_reopen_and_reissue_instead_of_using_the_current_asset() {
+    use crate::store::{MIGRATIONS, Store, fingerprint};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("store/db.sqlite");
+    let old = Store::connect(&path).await.unwrap();
+    old.db.migrate(&MIGRATIONS[..12]).await.unwrap();
+    old.test_execute("INSERT INTO twentyq_state_origin VALUES (1,'fresh',NULL,1)")
+        .await;
+    let fallback = r#"{"chatId":"room","type":"final","text":"이전 <도움말>","threadId":"100"}"#;
+    let hash = fingerprint::escaped_hash(fallback);
+    let body = format!(
+        r#"{{"chatId":"room","type":"image","text":"","threadId":"100","image":"/wAB","fallbackText":"이전 <도움말>","fallbackPhase":"fallback","fallbackClientRequestId":"twentyq:v1:msg:fallback:0","fallbackPayload":{fallback},"fallbackPayloadHash":"{hash}"}}"#
+    );
+    let recorded = fingerprint::escaped_hash(&body);
+    old.write(Priority::High, move |tx, _| {
+        tx.execute(include_str!("../queries/admit_reply.sql"), params!["msg", "reply", 0, "room", format!("{BASE}:r1"), body, recorded, NOW, NOW+86_400_000, NOW])?;
+        tx.execute("UPDATE iris_reply_outbox SET status='retryable_pre_dispatch', first_attempt_at=created_at, attempts=1", [])?;
+        Ok(())
+    }).await.unwrap();
+    old.close().await.unwrap();
+    Store::inspect(&path).await.unwrap();
+    Store::open(&path).await.unwrap().close().await.unwrap();
+    let store = Arc::new(Store::open(&path).await.unwrap());
+    store.clock.millis.store(NOW + 1, Ordering::Relaxed);
+    store.check().await.unwrap();
+    let publisher = Publisher::new(store, policy()).unwrap();
+    let outcome = publisher
+        .deliver_using(async |request| {
+            assert_eq!(
+                request.meta.client_request_id.as_deref(),
+                Some("twentyq:v1:msg:reply:0:r1")
+            );
+            assert_eq!(
+                request.wire(),
+                ReplyPayload::image(bytes::Bytes::from_static(&[255, 0, 1]), None)
+            );
+            Ok(receipt("image"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(outcome, Delivery::Accepted);
+    assert_eq!(blob_count(&publisher).await, 0);
+}
+
+async fn blob_count(publisher: &Publisher) -> i64 {
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<_, Error> {
+            Ok(db.query_one("SELECT count(*) FROM game_reply_media", [], |r| r.get(0))?)
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn corrupted_blob_is_not_dispatched_and_manual_review_keeps_the_evidence() {
+    let (_dir, publisher) = setup_reply(vec![help()]).await;
+    publisher
+        .store
+        .test_execute("UPDATE game_reply_media SET data=x'ff0102'")
+        .await;
+    assert!(matches!(
+        publisher.store.check().await,
+        Err(Error::InvalidData)
+    ));
+    assert_eq!(
+        publisher
+            .deliver_using(async |_| panic!("corrupt media"))
+            .await
+            .unwrap(),
+        Delivery::ManualReview
+    );
+    assert_eq!(blob_count(&publisher).await, 1);
 }
 
 #[tokio::test]

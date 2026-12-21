@@ -1,8 +1,9 @@
-use base64ct::{Base64UrlUnpadded, Encoding};
 use iris_client::webhook::Message;
 use sha2::{Digest, Sha256};
 
 use crate::command::Command;
+
+const PREFIX: &str = "roomthread:v2:";
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Scope {
@@ -53,14 +54,15 @@ impl Scope {
     }
 
     pub fn id(&self) -> String {
-        match &self.thread {
-            Some(thread) => format!(
-                "roomthread:v1:{}:{}",
-                Base64UrlUnpadded::encode_string(self.room.as_bytes()),
-                Base64UrlUnpadded::encode_string(thread.as_bytes())
-            ),
-            None => self.room.clone(),
+        if self.thread.is_none() && !self.room.starts_with("roomthread:") {
+            return self.room.clone();
         }
+        format!(
+            "{PREFIX}{}:{}:{}",
+            self.room.len(),
+            self.room,
+            self.thread.as_deref().unwrap_or_default()
+        )
     }
 }
 
@@ -77,40 +79,56 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
+struct Parts<'a> {
+    room: &'a str,
+    thread: Option<&'a str>,
+}
+
 impl Scope {
+    fn parts(id: &str) -> Option<Parts<'_>> {
+        let Some(suffix) = id.strip_prefix(PREFIX) else {
+            return (!id.starts_with("roomthread:")).then_some(Parts {
+                room: id,
+                thread: None,
+            });
+        };
+        let (length, rest) = suffix.split_once(':')?;
+        if length.starts_with('0') || !length.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let (room, tail) = rest.split_at_checked(length.parse().ok()?)?;
+        let thread = tail.strip_prefix(':')?;
+        if room.is_empty()
+            || room.trim() != room
+            || thread.trim() != thread
+            || (thread.is_empty() && !room.starts_with("roomthread:"))
+        {
+            return None;
+        }
+        Some(Parts {
+            room,
+            thread: (!thread.is_empty()).then_some(thread),
+        })
+    }
+
     pub(crate) fn room_id(value: &str) -> String {
         let id = value.trim();
-        id.strip_prefix("roomthread:v1:")
-            .and_then(|suffix| suffix.split_once(':'))
-            .and_then(|(encoded, _)| Base64UrlUnpadded::decode_vec(encoded).ok())
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .and_then(|room| nonempty(&room).map(str::to_owned))
-            .unwrap_or_else(|| id.to_owned())
+        Self::parts(id).map_or(id, |key| key.room).to_owned()
     }
 
     pub(crate) fn from_pending(id: &str, room: &str, thread: Option<&str>) -> Option<Self> {
-        let room = if let Some(room) = nonempty(room) {
-            room.to_owned()
-        } else if let Some((encoded, _)) = id
-            .strip_prefix("roomthread:v1:")
-            .and_then(|s| s.split_once(':'))
+        let Parts {
+            room: key_room,
+            thread: key_thread,
+        } = Self::parts(id)?;
+        if key_room.trim() != key_room
+            || nonempty(room).is_some_and(|room| room != key_room)
+            || thread
+                .and_then(nonempty)
+                .is_some_and(|thread| Some(thread) != key_thread)
         {
-            String::from_utf8(Base64UrlUnpadded::decode_vec(encoded).ok()?).ok()?
-        } else {
-            nonempty(id)?.to_owned()
-        };
-        let decoded;
-        let thread = if thread.and_then(nonempty).is_none()
-            && let Some((_, encoded)) = id
-                .strip_prefix("roomthread:v1:")
-                .and_then(|s| s.split_once(':'))
-        {
-            decoded = String::from_utf8(Base64UrlUnpadded::decode_vec(encoded).ok()?).ok()?;
-            Some(decoded.as_str())
-        } else {
-            thread
-        };
-        let scope = Self::new(&room, thread).ok()?;
-        (scope.id() == id).then_some(scope)
+            return None;
+        }
+        Self::new(key_room, key_thread).ok()
     }
 }
