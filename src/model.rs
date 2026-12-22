@@ -35,6 +35,7 @@ impl Timeout {
 pub struct PropertyPrompt {
     pub common: &'static str,
     place: std::sync::OnceLock<String>,
+    relation: std::sync::OnceLock<String>,
 }
 
 impl PropertyPrompt {
@@ -42,16 +43,19 @@ impl PropertyPrompt {
         Self {
             common,
             place: std::sync::OnceLock::new(),
+            relation: std::sync::OnceLock::new(),
         }
     }
 
     pub fn for_category(&'static self, category: Category) -> &'static str {
-        if category == Category::Place {
-            self.place
-                .get_or_init(|| [self.common, include_str!("game/place_rules.txt")].concat())
-        } else {
-            self.common
-        }
+        let (prompt, rules) = match category {
+            Category::Place => (&self.place, include_str!("game/place_rules.txt")),
+            Category::Concept | Category::IdiomProverb => {
+                (&self.relation, include_str!("game/relation_rules.txt"))
+            }
+            _ => return self.common,
+        };
+        prompt.get_or_init(|| [self.common, rules].concat())
     }
 }
 

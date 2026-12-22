@@ -68,6 +68,7 @@ impl From<reqwest::Error> for Error {
 struct Prompts {
     invariants: Vec<String>,
     next_question: TaskPrompt,
+    final_hint_rule: String,
     select_topic: TaskPrompt,
 }
 
@@ -83,7 +84,7 @@ static PROMPTS: LazyLock<Prompts> = LazyLock::new(|| {
         .expect("embedded generation prompts must contain the question and topic roles")
 });
 
-fn instructions(role: &TaskPrompt) -> String {
+fn instructions(role: &TaskPrompt, extra_rule: Option<&str>) -> String {
     PROMPTS
         .invariants
         .iter()
@@ -91,6 +92,7 @@ fn instructions(role: &TaskPrompt) -> String {
         .chain(std::iter::once(&role.developer_role))
         .chain(&role.developer_rules)
         .map(String::as_str)
+        .chain(extra_rule)
         .chain([
             "Use stable facts only. Write in Korean. Search and external tools are unavailable.",
         ])
@@ -383,7 +385,9 @@ impl Vertex {
             "category": round.topic.category, "subcategory": round.topic.subcategory(),
             "history": history, "wrong_guesses": round.wrong.recent
         });
-        let system = instructions(&PROMPTS.next_question);
+        let final_rule = (history.len() == crate::game::round::MAX_QUESTIONS)
+            .then_some(PROMPTS.final_hint_rule.as_str());
+        let system = instructions(&PROMPTS.next_question, final_rule);
         let thinking = if narrowed {
             self.thinking.max(ThinkingLevel::Medium)
         } else {
@@ -412,7 +416,7 @@ impl Vertex {
             .into_iter()
             .filter(|c| *c == Category::Movie && !request.allows(*c))
             .collect::<Vec<_>>();
-        let system = instructions(&PROMPTS.select_topic);
+        let system = instructions(&PROMPTS.select_topic, None);
         let schema = topic_schema(request);
         let deadline = tokio::time::Instant::now() + self.timeout;
         for _ in 0..4 {
@@ -523,11 +527,13 @@ fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Res
     }
     .ok_or(Error::InvalidOutput)?;
     let asked = equality_key(text);
+    let topic = &round.topic;
     if text.chars().nth(MAX_HINT_CHARS).is_some()
         || crate::guard::blocks(text)
         || !text.chars().any(|ch| ('가'..='힣').contains(&ch))
         || text.contains("://")
         || quotes_or_lists(text)
+        || topic.repeats_category(&asked)
         || history
             .iter()
             .any(|item| equality_key(item.question) == asked)
@@ -535,16 +541,8 @@ fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Res
         return Err(Error::InvalidOutput);
     }
     let key = crate::guard::compact(text);
-    let topic = &round.topic;
-    let restricted = topic
-        .details
-        .get("aliases")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .chain(std::iter::once(topic.name.as_str()))
-        .chain(round.wrong.recent.iter().map(String::as_str));
+    let restricted =
+        topics::answer_names(topic).chain(round.wrong.recent.iter().map(String::as_str));
     if restricted
         .map(crate::guard::compact)
         .any(|s| hint_mentions(text, &key, &s))
@@ -602,7 +600,7 @@ fn is_single_char_false_positive(
         })
 }
 
-const SINGLE_CHAR_SUFFIXES: &[&str] = &[
+const NOUN_SUFFIXES: &[&str] = &[
     "",
     "은",
     "는",
@@ -633,6 +631,8 @@ const SINGLE_CHAR_SUFFIXES: &[&str] = &[
     "예요",
     "이에요",
     "인가",
+    "인가요",
+    "입니까",
     "인지",
     "이고",
     "고",
@@ -667,12 +667,44 @@ const SINGLE_CHAR_SUFFIXES: &[&str] = &[
     "과",
 ];
 
+fn mentions_name_part(question: &str, topic: &Topic) -> bool {
+    question
+        .split(|c: char| !('가'..='힣').contains(&c))
+        .any(|word| {
+            word.char_indices().skip(1).any(|(i, c)| {
+                let (stem, suffix) = word.split_at(i + c.len_utf8());
+                NOUN_SUFFIXES.contains(&suffix)
+                    && topics::answer_names(topic).any(|name| name.contains(stem))
+            })
+        })
+}
+
+impl Topic {
+    pub(crate) fn is_direct_hint(&self, question: &str) -> bool {
+        let markers: &[&str] = match self.category {
+            Category::Concept => &["가리키", "의미하", "뜻하", "뜻인", "일컫", "지칭"],
+            Category::IdiomProverb => &[
+                "등장",
+                "나오",
+                "나와",
+                "장면",
+                "소재",
+                "단어",
+                "글자",
+                "들어가",
+            ],
+            _ => &[],
+        };
+        crate::guard::contains_any(question, markers) || mentions_name_part(question, self)
+    }
+}
+
 fn single_char_match(words: &[&str], index: usize, answer: &str) -> bool {
     let compact = crate::guard::compact(words[index]);
     let Some(suffix) = compact.strip_prefix(answer) else {
         return false;
     };
-    SINGLE_CHAR_SUFFIXES.contains(&suffix)
+    NOUN_SUFFIXES.contains(&suffix)
         && !is_single_char_false_positive(
             answer,
             suffix,
@@ -687,7 +719,7 @@ fn quotes_or_lists(text: &str) -> bool {
             && text
                 .split(|c: char| !c.is_alphanumeric())
                 .filter_map(|word| word.strip_prefix('등'))
-                .any(|suffix| SINGLE_CHAR_SUFFIXES.contains(&suffix)))
+                .any(|suffix| NOUN_SUFFIXES.contains(&suffix)))
 }
 
 fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {

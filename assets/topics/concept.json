@@ -8863,6 +8863,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "공기가 기둥처럼 빙빙 돌며 위로 솟는 기상 현상입니다. 갑자기 세게 부는 바람이 모두 여기에 해당하지는 않습니다.",
         "subcategory": "자연·과학·추상"
       }
     },
@@ -10577,6 +10578,7 @@
         "source": "twentyq_generic_quality_v2",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "현재를 기준으로 아직 오지 않은 시간입니다. 앞으로의 일을 미리 짐작하는 행위와 구별합니다.",
         "subcategory": "자연·과학·추상"
       }
     },
@@ -11708,6 +11710,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "분수의 분자와 분모를 1보다 큰 공약수로 나누어 값은 그대로 두고 분수를 간단히 하는 연산입니다.",
         "subcategory": "자연·과학·추상"
       }
     },

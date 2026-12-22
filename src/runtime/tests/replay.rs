@@ -391,6 +391,24 @@ async fn replay_registers_players_with_only_a_start_or_hint_in_any_order() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn replay_handles_a_last_hint_that_overlaps_the_topic_name() {
+    let game = Game {
+        category: Category::Concept,
+        topic_sha256: Some(crate::scope::digest("표면장력".as_bytes())),
+        result: ResultKind::Correct,
+        players: vec![Player {
+            questions: 40,
+            wrong: 0,
+            won: true,
+        }],
+        hints: 1,
+        transcript_v1: None,
+    };
+    game.validate().unwrap();
+    run_game(0, &game, None).await;
+}
+
 #[test]
 fn replay_rejects_unplayable_totals_before_opening_a_game() {
     let row = r#"{"category":"object","result":"SURRENDER","players":[{"questions":19,"wrong":0,"won":false},{"questions":21,"wrong":0,"won":false}],"hints":0}"#;
