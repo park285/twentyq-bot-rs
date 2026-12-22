@@ -66,16 +66,6 @@ fn claim_head(
 }
 
 impl Store {
-    pub async fn claim_inbox(&self, duration: Duration) -> Result<Option<Claim>, Error> {
-        self.write(Priority::Normal, move |tx, clock| {
-            inbox_heads(tx, clock.now()?, 1)?
-                .first()
-                .map(|&id| claim_head(tx, clock, duration, id))
-                .transpose()
-        })
-        .await
-    }
-
     pub(crate) async fn claim_heads(
         &self,
         duration: Duration,

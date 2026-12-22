@@ -255,18 +255,14 @@ fn hint_output_collects_unique_passing_candidates_in_rank_order() {
         question: "털이 있나요?",
         answer: Scale::Yes,
     }];
-    let mut game = round(topic());
-    game.hints.push(crate::game::round::Hint {
-        text: "실내에 있나요? → 예 · 알을 낳나요? → 아니오".into(),
-        after: 0,
-    });
+    let game = round(topic());
     for value in [
         json!({"questions":["물에 사나요?"],"target":"고양이"}),
         json!({"question":"물에 사나요?"}),
         json!({"questions":"물에 사나요?"}),
         json!({"questions":[]}),
         json!({"questions":["물에 사나요?","밤에 활동하나요?","날 수 있나요?","수영하나요?","초식인가요?"]}),
-        json!({"questions":["고양이인가요?","정답 고양이","실내에 있나요?"]}),
+        json!({"questions":["고양이인가요?","정답 고양이"]}),
     ] {
         assert!(candidates_from(value, &game, &history, 4).is_err());
     }

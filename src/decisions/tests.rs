@@ -326,19 +326,25 @@ pub async fn local_client_with(limits: Thresholds) -> (Decisions, TcpListener) {
     (client, listener)
 }
 
+pub async fn local_client_with_production_deadline() -> (Decisions, TcpListener) {
+    let (mut client, listener) = local_client().await;
+    client.decision_timeout = crate::model::DECISION_TIMEOUT;
+    (client, listener)
+}
+
 #[tokio::test]
 async fn rest_contract_batches_distinct_judges_without_shipping_history() {
     let (client, listener) = local_client().await;
     let topic = topic();
     let body = guess("ACCEPT", "ACCEPT", "REJECT").to_string();
     let (result, request) = tokio::join!(
-        client.verify(&topic, "집고양이"),
+        client.screen_guess(&topic, "집고양이"),
         serve(listener, 200, &body)
     );
-    let Assessment::Judged(verdict) = result.unwrap().result else {
+    let Outcome::Final(Resolved::Judged(guess)) = result.unwrap().outcome else {
         panic!()
     };
-    assert_eq!(verdict.verdict(), Verdict::Accept);
+    assert_eq!(guess.verdict(), Verdict::Accept);
     assert_eq!(request["model"], "gemini-decision-2");
     assert_eq!(request["questions"].as_object().unwrap().len(), 4);
     assert!(
@@ -359,11 +365,14 @@ async fn verify_returns_definite_reject_consistent_with_judged_metrics() {
     let (client, listener) = local_client().await;
     let topic = topic();
     let body = guess("REJECT", "REJECT", "other").to_string();
-    let (result, _) = tokio::join!(client.verify(&topic, "자동차"), serve(listener, 200, &body));
-    let Assessment::Judged(verdict) = result.unwrap().result else {
+    let (result, _) = tokio::join!(
+        client.screen_guess(&topic, "자동차"),
+        serve(listener, 200, &body)
+    );
+    let Outcome::Final(Resolved::Judged(guess)) = result.unwrap().outcome else {
         panic!()
     };
-    assert_eq!(verdict.verdict(), Verdict::Reject);
+    assert_eq!(guess.verdict(), Verdict::Reject);
     let mut metrics = String::new();
     client.write_metrics(&mut metrics).unwrap();
     assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"judged\"} 1"));
@@ -384,10 +393,10 @@ async fn provider_failures_are_not_game_outcomes() {
         let (client, listener) = local_client().await;
         let topic = topic();
         let (result, _) = tokio::join!(
-            client.answer(&topic, "동물인가요", &[]),
+            client.screen_property(&topic, "동물인가요", &[]),
             serve(listener, status, &body)
         );
-        let error = result.unwrap_err();
+        let Err(error) = result else { panic!() };
         assert!(!error.to_string().contains("private"));
         match status {
             400 if body.contains("safety") => assert!(matches!(error, Error::Blocked)),
@@ -1402,7 +1411,10 @@ async fn assert_stalled_decision_timeout(partial_body: bool) {
     };
     let topic = topic();
     let (result, _stream) = tokio::time::timeout(Duration::from_secs(2), async {
-        tokio::join!(client.answer(&topic, "동물인가요?", &[]), stalled_response)
+        tokio::join!(
+            client.screen_property(&topic, "동물인가요?", &[]),
+            stalled_response
+        )
     })
     .await
     .expect("the shorter decision deadline must cover the entire response");

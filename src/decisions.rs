@@ -8,7 +8,7 @@ use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 
 use crate::game::judgment::{Consensus, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved};
-pub use crate::game::judgment::{GuessVerdict, Panel, Vote};
+pub use crate::game::judgment::{Panel, Vote};
 use crate::game::{Exchange, Scale, Topic, Verdict};
 use questions::Batch;
 
@@ -199,7 +199,6 @@ pub(crate) enum HintOutcome {
 }
 
 pub(crate) struct Screening<T, E> {
-    pub evaluation: Evaluation<T>,
     pub outcome: Outcome<T, E>,
     response: response::Validated,
     thresholds: Thresholds,
@@ -276,41 +275,6 @@ impl Decisions {
         })
     }
 
-    pub async fn answer(
-        &self,
-        topic: &Topic,
-        question: &str,
-        history: &[Exchange<'_>],
-    ) -> Result<Evaluation<Scale>, Error> {
-        Ok(self
-            .screen_property(topic, question, history)
-            .await?
-            .evaluation)
-    }
-
-    pub async fn verify(
-        &self,
-        topic: &Topic,
-        guess: &str,
-    ) -> Result<Evaluation<GuessVerdict>, Error> {
-        let evaluation = self.screen_guess(topic, guess).await?.evaluation;
-        Ok(Evaluation {
-            result: match evaluation.result {
-                Assessment::Judged(PrimaryGuess::Panel(panel)) => {
-                    Assessment::Judged(GuessVerdict::Panel(panel))
-                }
-                Assessment::Judged(PrimaryGuess::Definite { verdict, .. }) => {
-                    Assessment::Judged(GuessVerdict::Definite(verdict))
-                }
-                Assessment::Abstained => Assessment::Abstained,
-                Assessment::Invalid => Assessment::Invalid,
-                Assessment::PolicyViolation => Assessment::PolicyViolation,
-                Assessment::ResearchRequired => Assessment::ResearchRequired,
-            },
-            usage: evaluation.usage,
-        })
-    }
-
     pub(crate) async fn screen_property(
         &self,
         topic: &Topic,
@@ -382,14 +346,13 @@ impl Decisions {
             Ok(evaluation)
         });
         self.totals.observe(&evaluation);
-        let evaluation = evaluation?;
+        evaluation?;
         let (decision, response) = routed.ok_or(Error::InvalidResponse)?;
         let outcome = match decision {
             response::Route::Final(resolved) => Outcome::Final(resolved),
             response::Route::Review(evidence) => Outcome::Review(evidence, batch.input),
         };
         Ok(Screening {
-            evaluation,
             outcome,
             response,
             thresholds,

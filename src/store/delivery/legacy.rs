@@ -107,7 +107,7 @@ impl Notice {
         };
         let key = match turn.command(prefix) {
             Some(Command::Start(_)) => "start.waiting",
-            Some(Command::Hint(_)) => "hint.waiting",
+            Some(Command::Hint) => "hint.waiting",
             Some(Command::Ask(_))
                 if turn.lane == Lane::Direct && turn.initial_followups().is_empty() =>
             {

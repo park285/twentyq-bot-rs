@@ -38,6 +38,68 @@ async fn renewal_contention_is_counted_without_reissuing_a_paid_question() {
     );
 }
 
+#[tokio::test]
+async fn contention_on_the_processing_notice_does_not_discard_the_running_paid_question() {
+    let (temp, store) = setup().await;
+    let (decisions, listener) =
+        crate::decisions::tests::local_client_with_production_deadline().await;
+    let game = bot_with(&store, &[], decisions);
+    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    admit(&store, "ask", "/스자 동물인가요", "a").await;
+    let limits = Budget {
+        lease: Duration::from_secs(60),
+        attempt: Duration::from_secs(30),
+        ..budget()
+    };
+    let model = async {
+        wait_for_paid_question(&store).await;
+        block_processing_notice(&store, &temp.path().join("state/game.db")).await;
+        serve(listener, 200, &property("yes", 0.95).to_string()).await;
+    };
+    let (progress, ()) = Box::pin(tokio::time::timeout(Duration::from_secs(20), async {
+        tokio::join!(game.inbox_once(limits), model)
+    }))
+    .await
+    .unwrap();
+    assert_eq!(progress.unwrap(), Progress::Completed);
+    assert_eq!(store.activity.contention.load(Ordering::Relaxed), 1);
+    assert_answered_without_notice(&store).await;
+}
+
+async fn block_processing_notice(store: &Store, path: &std::path::Path) {
+    let blocker = sqlitedb::rusqlite::Connection::open(path).unwrap();
+    blocker.execute_batch("BEGIN IMMEDIATE").unwrap();
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(5)).await;
+    tokio::time::resume();
+    let _ = tokio::time::timeout(Duration::from_secs(7), wait_for_contention(store)).await;
+    blocker.execute_batch("ROLLBACK").unwrap();
+}
+
+async fn assert_answered_without_notice(store: &Store) {
+    let answered = store
+        .db
+        .read(|db| -> Result<bool, Error> {
+            Ok(db.query_one(
+                "SELECT EXISTS(SELECT 1 FROM iris_webhook_inbox WHERE message_id=?1 AND status='completed')
+                AND EXISTS(SELECT 1 FROM iris_reply_outbox WHERE phase='reply' AND message_id='ask')
+                AND NOT EXISTS(SELECT 1 FROM iris_reply_outbox WHERE phase='waiting' AND message_id='ask')
+                AND (SELECT count(*) FROM game_runtime_history)=1",
+                [crate::scope::token("ask")],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert!(answered);
+}
+
+async fn wait_for_contention(store: &Store) {
+    while store.activity.contention.load(Ordering::Relaxed) == 0 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
 async fn wait_for_paid_question(store: &Store) {
     while !store
         .db
@@ -62,12 +124,8 @@ async fn hold_through_renewal(store: &Store) {
         Ok(())
     });
     let observe = async {
-        let observed = tokio::time::timeout(Duration::from_secs(2), async {
-            while store.activity.contention.load(Ordering::Relaxed) == 0 {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await;
+        let observed =
+            tokio::time::timeout(Duration::from_secs(2), wait_for_contention(store)).await;
         release.send(()).unwrap();
         observed
     };

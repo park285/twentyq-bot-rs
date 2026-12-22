@@ -442,10 +442,6 @@ impl Store {
         .await
     }
 
-    pub async fn renew(&self, claim: &Claim, duration: Duration) -> Result<(), Error> {
-        self.renew_until(claim, duration, None).await
-    }
-
     pub(crate) async fn renew_until(
         &self,
         claim: &Claim,

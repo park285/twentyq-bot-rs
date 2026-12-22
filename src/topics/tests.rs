@@ -3,6 +3,10 @@ use crate::command::{Command, Question};
 use crate::game::round::{Next, Round, WrongGuesses};
 
 impl Catalog {
+    fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
+        self.select_group(request, None, excluded)
+    }
+
     pub(crate) fn pin_replay_topic(
         &mut self,
         category: Category,

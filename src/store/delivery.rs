@@ -64,7 +64,6 @@ impl DeliveryPolicy {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Delivery {
-    Idle,
     Advanced,
     Accepted,
     Retry,
@@ -293,11 +292,11 @@ impl Publisher {
         self
     }
 
-    async fn claim(&self, sweep: Option<Sweep>) -> Result<Option<Selected>, Error> {
+    async fn claim(&self, sweep: Sweep) -> Result<Option<Selected>, Error> {
         let lease = self.policy.lease;
         self.store
             .write(Priority::Normal, move |tx, clock| {
-                if sweep.is_some_and(|limit| !limit.permits_claim()) {
+                if !sweep.permits_claim() {
                     return Ok(None);
                 }
                 claim_next(tx, clock.now()?, lease)
@@ -322,54 +321,26 @@ impl Publisher {
         if !limit.permits_claim() {
             return Ok(false);
         }
-        let mut item = self.claim(Some(limit.clone())).await?;
+        let mut item = self.claim(limit.clone()).await?;
         while let Some(attempt) = item {
             limit.remaining -= 1;
-            let (_, next) = self
-                .deliver_claimed(attempt, send, Some(limit.clone()))
-                .await?;
+            let (_, next) = self.deliver_claimed(attempt, send, limit.clone()).await?;
             item = next?;
         }
         Ok(limit.permits_claim())
-    }
-
-    pub async fn deliver_once(&self, client: &Client) -> Result<Delivery, Error> {
-        self.deliver_using(async |message| {
-            client
-                .send_reply(&message.room, message.wire(), &message.meta)
-                .await
-        })
-        .await
-    }
-
-    async fn deliver_using(
-        &self,
-        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
-    ) -> Result<Delivery, Error> {
-        let Some(attempt) = self.claim(None).await? else {
-            return Ok(Delivery::Idle);
-        };
-        let (outcome, _) = self.deliver_claimed(attempt, send, None).await?;
-        Ok(outcome)
     }
 
     async fn deliver_claimed(
         &self,
         selected: Selected,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
-        next: Option<Sweep>,
+        next: Sweep,
     ) -> Result<Step, Error> {
         let meter = &self.store.activity.outbox;
         let _active = meter.tracker.begin_attempt(std::time::Instant::now());
         let result = match selected {
             Selected::Ready(attempt) => self.dispatch(*attempt, send, next).await,
-            Selected::Reviewed => {
-                let claimed = match next {
-                    Some(limit) => self.claim(Some(limit)).await,
-                    None => Ok(None),
-                };
-                Ok((Delivery::ManualReview, claimed))
-            }
+            Selected::Reviewed => Ok((Delivery::ManualReview, self.claim(next).await)),
         };
         meter.totals.record_attempt(match result {
             Ok((Delivery::Accepted | Delivery::Advanced, _)) => AttemptOutcome::Success,
@@ -386,7 +357,7 @@ impl Publisher {
         &self,
         attempt: Attempt,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
-        next: Option<Sweep>,
+        next: Sweep,
     ) -> Result<Step, Error> {
         let Ok(Prepared {
             request,
@@ -418,7 +389,7 @@ impl Publisher {
         &self,
         attempt: Attempt,
         (outcome, fallback): (ResultKind, Option<outbox::Staged>),
-        next: Option<Sweep>,
+        next: Sweep,
     ) -> Result<Step, Error> {
         let policy = self.policy;
         let options = super::settlement(policy.finish_timeout)?;
@@ -430,7 +401,7 @@ impl Publisher {
                 let added = attempt.add_fallback(tx, &mut result, fallback)?;
                 attempt.advance(tx, result.outcome, now)?;
                 attempt.save(tx, &result, clock.now()?)?;
-                let claimed = if next.is_some_and(|limit| limit.permits_claim()) {
+                let claimed = if next.permits_claim() {
                     clock
                         .now()
                         .and_then(|now| claim_next(tx, now, policy.lease))

@@ -471,16 +471,6 @@ fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
     score >= 8 || (history.len() >= 7 && score >= 5)
 }
 
-fn prior_hint_keys(round: &Round) -> Vec<String> {
-    round
-        .hints
-        .iter()
-        .flat_map(|hint| hint.text.split(" · "))
-        .filter_map(|item| item.split_once(" → ").map(|(q, _)| equality_key(q)))
-        .filter(|key| !key.is_empty())
-        .collect::<Vec<_>>()
-}
-
 fn candidates_from(
     value: Value,
     round: &Round,
@@ -497,7 +487,7 @@ fn candidates_from(
     if questions.len() > UNNARROWED_HINTS {
         return Err(Error::InvalidOutput);
     }
-    let mut seen = prior_hint_keys(round);
+    let mut seen = Vec::new();
     let mut selected = Vec::with_capacity(questions.len().min(limit));
     for raw in &questions {
         let Ok(candidate) = question_from(raw, round, history) else {

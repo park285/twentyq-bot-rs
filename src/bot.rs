@@ -208,7 +208,8 @@ impl Bot {
         &self.prefix
     }
 
-    pub async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
+    #[cfg(test)]
+    pub(crate) async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
         budget.validate()?;
         let claim = self.store.claim_inbox(budget.lease).await?;
         self.run(claim, budget).await
@@ -440,7 +441,7 @@ impl Bot {
         let id = turn.scope.id();
         let user = turn.user_id.clone();
         let loaded = match command {
-            Command::Hint(_) | Command::Ask(_) => self.store.round(id, user).await,
+            Command::Hint | Command::Ask(_) => self.store.round(id, user).await,
             _ => self.store.round_state(id, user).await,
         };
         match loaded {
@@ -499,7 +500,7 @@ impl Bot {
         };
         match command {
             Command::Start(_) if round.is_none() => waiting("start.waiting").await?,
-            Command::Hint(_) if round.is_some_and(|game| game.hints.is_empty()) => {
+            Command::Hint if round.is_some_and(|game| game.hints.is_empty()) => {
                 waiting("hint.waiting").await?;
             }
             Command::Ask(_)
@@ -524,13 +525,16 @@ impl Bot {
         if let Ok(done) = tokio::time::timeout(Duration::from_secs(5), &mut work).await {
             return done;
         }
-        self.store
-            .waiting(
-                action.claim,
-                action.turn,
-                action.messages.waiting("processing.waiting"),
-            )
-            .await?;
+        let notice = self.store.waiting(
+            action.claim,
+            action.turn,
+            action.messages.waiting("processing.waiting"),
+        );
+        if let Err(error) = notice.await
+            && !self.store.record_contention(&error)
+        {
+            return Err(error.into());
+        }
         work.await
     }
 
@@ -550,7 +554,7 @@ impl Bot {
             Command::Help => Plan::new(Change::None, vec![help(&self.prefix)]),
             Command::Start(categories) => self.start(action, round, categories).await?,
             Command::Status => Plan::new(Change::None, messages.round(active()?).status(None)?),
-            Command::Hint(_) => self.hint(messages, claim, active()?).await?,
+            Command::Hint => self.hint(messages, claim, active()?).await?,
             Command::Ask(question) => self.answer(action, active()?, *question).await?,
             Command::Agree => self.vote(messages, active()?, active()?.approve(&turn.user_id))?,
             Command::Surrender => self.vote(
