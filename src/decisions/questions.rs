@@ -170,8 +170,8 @@ impl Batch {
         }
         let recent = recent_history(history);
         let place_kind = topic.place_kind();
-        let instructions = PROPERTY.for_category(topic.category);
         let question = nonempty(question)?;
+        let instructions = primary_instructions(&PROPERTY, topic.category, question);
         let encode = |skip: usize| {
             let input = Input {
                 context: Context::new(topic),
@@ -214,7 +214,7 @@ impl Batch {
             .zip(&HINT_SLOTS)
             .map(|(text, slot)| Ok((slot.field, nonempty(text)?)))
             .collect::<Result<BTreeMap<_, _>, Error>>()?;
-        let questions = hint_choices(candidates.len(), topic.category);
+        let questions = hint_choices(candidates, topic.category);
         let recent = recent_history(history);
         let place_kind = topic.place_kind();
         let encode = |skip: usize| {
@@ -344,14 +344,57 @@ fn property_choices(instructions: &'static str) -> Questions {
     .into()
 }
 
-fn hint_choices(count: usize, category: Category) -> Questions {
+fn primary_instructions(
+    prompt: &'static PropertyPrompt,
+    category: Category,
+    question: &str,
+) -> &'static str {
+    if matches!(category, Category::Concept | Category::IdiomProverb)
+        && !crate::guard::contains_any(
+            question,
+            &[
+                "관련",
+                "연관",
+                "관계",
+                "상관",
+                "연결",
+                "표기",
+                "철자",
+                "글자",
+                "초성",
+                "한글",
+                "한자",
+                "발음",
+                "음절",
+                "명칭",
+                "이름",
+                "띄어",
+                "맞춤법",
+                "자음",
+                "모음",
+                "받침",
+                "소재",
+                "장면",
+                "등장",
+                "나오",
+                "나와",
+                "비유",
+                "유래",
+                "어원",
+            ],
+        )
+    {
+        return prompt.common;
+    }
+    prompt.for_category(category)
+}
+
+fn hint_choices(candidates: &[String], category: Category) -> Questions {
     let mut questions = Questions::new();
-    for slot in &HINT_SLOTS[..count] {
+    for (slot, candidate) in HINT_SLOTS.iter().zip(candidates) {
         questions.insert(slot.scope, Choice::scope(slot.scope_instructions));
-        questions.insert(
-            slot.answer,
-            answer_choice(slot.answer_prompt.for_category(category)),
-        );
+        let instructions = primary_instructions(&slot.answer_prompt, category, candidate);
+        questions.insert(slot.answer, answer_choice(instructions));
     }
     questions
 }

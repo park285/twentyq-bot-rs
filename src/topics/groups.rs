@@ -32,10 +32,29 @@ impl Topic {
             .copied()
             .find(|&s| s == label)
     }
+
+    pub(crate) fn repeats_category(&self, asked: &str) -> bool {
+        let parent = self.category.topic_label();
+        let asked = group_chars(asked);
+        if asked.clone().eq(parent.chars()) {
+            return true;
+        }
+        self.subcategory().is_some_and(|label| {
+            let group = group_chars(label);
+            asked.clone().eq(group.clone())
+                || asked.clone().eq(parent.chars().chain(group.clone()))
+                || asked.eq(group.chain(parent.chars()))
+        })
+    }
+}
+
+fn group_chars(text: &str) -> impl Iterator<Item = char> + Clone {
+    text.chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '·' | '/' | '→' | '>'))
 }
 
 fn key(text: &str) -> String {
-    literal_key(text).replace(['·', '/', '→', '>'], "")
+    group_chars(&literal_key(text)).collect()
 }
 
 fn group_name(input: &str) -> Option<(Category, &'static str)> {

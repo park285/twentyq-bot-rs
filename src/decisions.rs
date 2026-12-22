@@ -463,6 +463,16 @@ async fn read_body(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
 
 type HintResolution = (Assessment<Scale>, HintOutcome);
 
+fn prioritize_last_hint(topic: &Topic, judged: &mut [(String, Scale)]) {
+    let indirect = judged
+        .iter()
+        .enumerate()
+        .filter(|(_, (question, _))| !topic.is_direct_hint(question));
+    if let Some((index, _)) = indirect.min_by_key(|(_, (_, answer))| *answer != Scale::Yes) {
+        judged[..=index].rotate_right(1);
+    }
+}
+
 fn resolve_hint_routes(
     topic: &Topic,
     candidates: &[String],
@@ -492,6 +502,9 @@ fn resolve_hint_routes(
             }
             response::Route::Final(Resolved::ResearchRequired | Resolved::Invalid) => (),
         }
+    }
+    if history.len() == crate::game::round::MAX_QUESTIONS && judged.len() > 1 {
+        prioritize_last_hint(topic, &mut judged);
     }
     if let Some((_, first_scale)) = judged.first() {
         return Ok((
