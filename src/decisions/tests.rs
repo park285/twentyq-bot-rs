@@ -1579,6 +1579,49 @@ fn observatory_reference_labels_flag_the_recorded_location_mistakes() {
     assert_eq!(contextual, isolated);
 }
 
+#[test]
+fn spelling_and_scene_rules_follow_each_question_even_in_mixed_batches() {
+    let prior = [Exchange {
+        question: "한자와 관련이 있나요?",
+        answer: Scale::No,
+    }];
+    let candidates = [
+        "이름에 대비라는 말이 들어가나요?",
+        "실수를 경계하는 말인가요?",
+        "동물이 등장하나요?",
+        "띄어쓰기가 있나요?",
+    ]
+    .map(str::to_owned);
+    for (category, name) in [
+        (Category::IdiomProverb, "소 잃고 외양간 고친다"),
+        (Category::Concept, "무중력"),
+        (Category::Food, "김치볶음밥"),
+    ] {
+        let topic = Topic {
+            category,
+            name: name.into(),
+            details: serde_json::Map::new(),
+        };
+        let batch =
+            serde_json::to_value(Batch::hint(&topic, &candidates, &prior).unwrap()).unwrap();
+        for (i, question) in candidates.iter().enumerate() {
+            let single =
+                serde_json::to_value(Batch::property(&topic, question, &prior).unwrap()).unwrap();
+            let slot = format!("q{}_answer", i + 1);
+            for answer in [&single["questions"]["answer"], &batch["questions"][slot]] {
+                assert_eq!(
+                    answer["instructions"]
+                        .as_str()
+                        .unwrap()
+                        .contains(include_str!("../game/relation_rules.txt")),
+                    category != Category::Food && i != 1,
+                    "{name}: {question}"
+                );
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn hint_batch_fast_paths_single_item_and_routes_mixed_candidates() {
     let single = Batch::hint(&topic(), &["동물인가요?".to_owned()], &[]).unwrap();
@@ -1671,6 +1714,159 @@ async fn hint_review_fallback_skips_blocked_candidates_and_reconstructs_single_i
     let mut metrics = String::new();
     client_declined.write_metrics(&mut metrics).unwrap();
     assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"blocked\"} 1\n"));
+}
+
+#[tokio::test]
+async fn last_question_hint_prefers_the_first_definite_yes_only_among_confirmed_candidates() {
+    let history = [Exchange {
+        question: "날개가 있나요?",
+        answer: Scale::No,
+    }; crate::game::round::MAX_QUESTIONS];
+    let cat = topic();
+    let candidates = ["물에 사나요?", "밤에 활동하나요?", "포유류인가요?"].map(String::from);
+    for (count, second, third, expected) in [
+        (39, "yes", "yes", "물에 사나요? → 아니오"),
+        (40, "yes", "yes", "밤에 활동하나요? → 예"),
+        (40, "usually_yes", "yes", "포유류인가요? → 예"),
+        (40, "usually_yes", "no", "물에 사나요? → 아니오"),
+    ] {
+        let (client, listener) = local_client().await;
+        let body = hint_batch(&[
+            ("play", "no", 0.95),
+            ("play", second, 0.95),
+            ("play", third, 0.95),
+        ])
+        .to_string();
+        let (outcome, _) = tokio::join!(
+            client.screen_hint(&cat, &candidates, &history[..count]),
+            serve(listener, 200, &body)
+        );
+        let Ok(HintOutcome::Judged(judged)) = outcome else {
+            panic!("expected a confirmed hint")
+        };
+        assert_eq!(crate::bot::render_hint_choices(&judged, true), expected);
+    }
+}
+
+#[test]
+fn last_hint_avoids_giving_away_definitions_name_parts_and_proverb_scenes() {
+    let history = [Exchange {
+        question: "눈으로 볼 수 있나요?",
+        answer: Scale::No,
+    }; crate::game::round::MAX_QUESTIONS];
+    for (category, name, direct, broader, answer) in [
+        (
+            Category::Concept,
+            "미래",
+            "앞으로 다가올 시간을 가리키나요?",
+            "한 사람이 정할 수 있나요?",
+            Scale::No,
+        ),
+        (
+            Category::Concept,
+            "회오리바람",
+            "바람이나 공기의 흐름과 관련이 있나요?",
+            "건물에 피해를 줄 수 있나요?",
+            Scale::Yes,
+        ),
+        (
+            Category::IdiomProverb,
+            "못 먹는 감 찔러나 본다",
+            "과일이 등장하나요?",
+            "협력을 권할 때 쓰나요?",
+            Scale::No,
+        ),
+    ] {
+        let topic = Topic {
+            category,
+            name: name.into(),
+            details: serde_json::Map::new(),
+        };
+        let candidates = [direct.to_owned(), broader.to_owned()];
+        let routes = [Scale::Yes, answer].map(|s| response::Route::Final(Resolved::Judged(s)));
+        for (count, expected) in [(39, direct), (40, broader)] {
+            let (_, outcome) =
+                resolve_hint_routes(&topic, &candidates, &history[..count], &routes).unwrap();
+            let HintOutcome::Judged(judged) = outcome else {
+                panic!("expected a confirmed hint")
+            };
+            let expected_answer = if count == 39 { Scale::Yes } else { answer };
+            assert_eq!(
+                crate::bot::render_hint_choices(&judged, true),
+                format!("{expected} → {}", expected_answer.text())
+            );
+        }
+    }
+}
+
+#[test]
+fn last_hint_does_not_promote_a_name_fragment_over_an_indirect_no() {
+    let history = [Exchange {
+        question: "크기가 정해져 있나요?",
+        answer: Scale::No,
+    }; crate::game::round::MAX_QUESTIONS];
+    for (category, name, direct) in [
+        (Category::Food, "김치볶음밥", "김치가 들어가나요?"),
+        (Category::Place, "나이아가라폭포", "폭포인가요?"),
+        (Category::Movie, "부산행", "부산으로 가나요?"),
+        (Category::Object, "전자레인지", "전자 기기인가요?"),
+        (Category::Organism, "북극곰", "북극에서 사나요?"),
+        (Category::Concept, "표면장력", "표면이 단단한 편인가요?"),
+        (
+            Category::IdiomProverb,
+            "소 잃고 외양간 고친다",
+            "외양간을 고치는 이야기인가요?",
+        ),
+    ] {
+        let topic = Topic {
+            category,
+            name: name.into(),
+            details: serde_json::Map::new(),
+        };
+        let candidates = ["주로 실내에서 볼 수 있나요?".to_owned(), direct.to_owned()];
+        let routes = [Scale::No, Scale::Yes].map(|s| response::Route::Final(Resolved::Judged(s)));
+        let (_, outcome) = resolve_hint_routes(&topic, &candidates, &history, &routes).unwrap();
+        let HintOutcome::Judged(judged) = outcome else {
+            panic!("expected a confirmed hint")
+        };
+        assert_eq!(
+            crate::bot::render_hint_choices(&judged, true),
+            "주로 실내에서 볼 수 있나요? → 아니오",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn last_hint_preserves_rank_when_all_confirmed_questions_are_direct() {
+    let topic = Topic {
+        category: Category::Concept,
+        name: "미래".into(),
+        details: serde_json::Map::new(),
+    };
+    let history = [Exchange {
+        question: "지나간 일인가요?",
+        answer: Scale::No,
+    }; crate::game::round::MAX_QUESTIONS];
+    let candidates = [
+        "현재를 뜻하나요?",
+        "다가올 시간을 가리키나요?",
+        "반복되나요?",
+    ]
+    .map(String::from);
+    let routes = [
+        response::Route::Final(Resolved::Judged(Scale::No)),
+        response::Route::Final(Resolved::Judged(Scale::Yes)),
+        response::Route::Review(PropertyEvidence { candidate: None }),
+    ];
+    let (_, outcome) = resolve_hint_routes(&topic, &candidates, &history, &routes).unwrap();
+    let HintOutcome::Judged(judged) = outcome else {
+        panic!("a held alternative must not trigger a review")
+    };
+    assert_eq!(
+        crate::bot::render_hint_choices(&judged, true),
+        "현재를 뜻하나요? → 아니오"
+    );
 }
 
 #[test]

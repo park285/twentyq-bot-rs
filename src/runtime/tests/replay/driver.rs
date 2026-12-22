@@ -234,11 +234,13 @@ impl<'a> Driver<'a> {
     async fn transcript(&mut self, game: &Game, target: &str, hint: Option<usize>) {
         let script = game.transcript_v1.as_ref().unwrap();
         let mut history = Vec::new();
+        let mut shown_hint = None;
         for (i, step) in script.questions.iter().enumerate() {
             if script.hint_after == Some(i) {
-                self.hint(hint.unwrap()).await;
+                shown_hint = Some(self.hint(hint.unwrap()).await);
             }
-            self.recorded_question(script, target, &history).await;
+            let text = self.recorded_question(script, target, &history).await;
+            verify_recorded_status(script, i, &text, shown_hint.as_deref());
             history.push(prior(&step.question, step.answer.text()));
         }
         if script.hint_after == Some(history.len()) {
@@ -246,7 +248,12 @@ impl<'a> Driver<'a> {
         }
     }
 
-    async fn recorded_question(&mut self, script: &Transcript, target: &str, history: &[Value]) {
+    async fn recorded_question(
+        &mut self,
+        script: &Transcript,
+        target: &str,
+        history: &[Value],
+    ) -> String {
         let i = history.len();
         let step = &script.questions[i];
         let id = self
@@ -263,8 +270,7 @@ impl<'a> Driver<'a> {
         if step.trace.review_model.is_some() {
             self.review(&input, step.answer.text()).await;
         }
-        let text = self.receive(&id).await;
-        verify_recorded_status(script, i, &text);
+        self.receive(&id).await
     }
 
     async fn turns(&mut self, game: &Game, target: &str, hint: Option<usize>) {
@@ -300,30 +306,27 @@ impl<'a> Driver<'a> {
         }
     }
 
-    async fn hint(&mut self, actor: usize) {
+    async fn hint(&mut self, actor: usize) -> String {
         let id = self.send(actor, "힌트").await;
-        let _ = serve_hint_question(&self.models).await;
-        let choices = [
-            ("play", "yes", 1.0),
-            ("play", "no", 1.0),
-            ("play", "no", 1.0),
-            ("play", "no", 1.0),
-        ];
-        let mut actual = 0;
+        serve_hint_question(&self.models).await;
+        let exhausted = self.calls.properties == crate::game::round::MAX_QUESTIONS;
         let (headers, request) =
             crate::test_http::serve_json_with(&self.models, 200, "application/json", |request| {
-                actual = request["questions"].as_object().unwrap().len() / 2;
-                decisions::tests::hint_batch(&choices[..actual]).to_string()
+                let count = request["questions"].as_object().unwrap().len() / 2;
+                let other = if exhausted { "other" } else { "no" };
+                let mut choices = [("play", other, 1.0); 4];
+                choices[0].1 = "yes";
+                decisions::tests::hint_batch(&choices[..count]).to_string()
             })
             .await;
         assert!(headers.starts_with("post /v1beta/decisions "));
         let judged: Value = serde_json::from_str(request["input"].as_str().unwrap()).unwrap();
-        let first = if actual == 1 {
-            judged["question"].as_str().unwrap()
-        } else {
-            judged["candidates"]["q1"].as_str().unwrap()
-        };
-        check_wait_and_reply(&mut self.replies, "100", &id, &format!("{first} → 예")).await;
+        let first = judged
+            .get("question")
+            .unwrap_or_else(|| &judged["candidates"]["q1"]);
+        let hint = format!("{} → 예", first.as_str().unwrap());
+        check_wait_and_reply(&mut self.replies, "100", &id, &hint).await;
+        hint
     }
 
     pub(super) async fn run(
@@ -354,15 +357,29 @@ fn continuation<'a>(piece: &'a Value, id: &str, chunk: usize) -> &'a str {
     text
 }
 
-fn verify_recorded_status(script: &Transcript, i: usize, text: &str) {
+fn verify_recorded_status(script: &Transcript, i: usize, text: &str, shown_hint: Option<&str>) {
     let step = &script.questions[i];
     let repeated = script
         .hint_after
         .is_some_and(|after| i >= after && (i + 1 - after).is_multiple_of(5));
-    assert_eq!(
-        text.matches(&format!("💡#1 {HINT_QUESTION} → 예")).count(),
-        usize::from(repeated)
-    );
+    assert_eq!(text.matches("💡#1 ").count(), usize::from(repeated));
+    if repeated {
+        assert!(text.contains(&format!("💡#1 {}", shown_hint.unwrap())));
+    }
+    let mut lines = text.lines();
+    for (index, prior) in script.questions[..i].iter().enumerate() {
+        let entry = format!(
+            "Q{} {} → {}",
+            index + 1,
+            prior.question,
+            prior.answer.text()
+        );
+        assert!(
+            lines.any(|line| line == entry),
+            "missing or out-of-order history at question {}",
+            index + 1
+        );
+    }
     let expected = format!("▶ Q{} {} → {}", i + 1, step.question, step.answer.text());
     assert!(
         text.ends_with(&expected),

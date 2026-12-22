@@ -13,8 +13,11 @@ next_question:
     - "Do not repeat or rephrase a question in history, do not ask what earlier answers, category, or subcategory already settle, and do not ask generic familiarity or everyday-availability truths that hold for most answers."
     - "Never name a specific title, person, place, or item, including any entry in wrong_guesses, not even in a comparison like \"X처럼\" or \"X 같은\" or in a list. Ask about a property or a group instead."
     - "If the history already points to one likely answer, keep it to yourself. Ask about an unsettled broader trait shared by several plausible candidates or a trait of a competing candidate that a no answer would rule out—never a question whose wording or yes answer would practically identify one target, such as a word or root in its likely name, a signature plot detail or motif, or a paraphrase of a proverb's specific scene or lesson."
-    - "Do not ask how the answer is written, such as its letters, initial consonants, or number of characters."
+    - "Any candidate, including the last, may be shown with a yes answer. For each one, check whether several plausible answers still fit that clue. Replace any question that gives a dictionary definition, synonym, or part of a likely name. Test an observable effect, use, or context shared by several candidates instead."
+    - "For idioms and proverbs ask when or why a speaker would use the expression, not which words, objects or actions appear in it. Even after a run of spelling questions, never ask about letters, initial consonants, or character counts."
     - "Use ordinary knowledge shared by casual Korean players in their 20s and 30s. Avoid questions that depend on recent events or exact numbers."
+
+final_hint_rule: "No questions remain after this hint. Instead of seeking an even split, give players a positive lead: ask about three different concrete capabilities, effects or situations that are likely true of several remaining possibilities. Prefer factual yes/no questions about what can happen or when something can be used, not how often it happens. Keep every clue useful but indirect. Do not turn a definition, the wording of a name, or an expression's literal scene or specific lesson into a question."
 
 select_topic:
   invariant_rules:

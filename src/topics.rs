@@ -52,7 +52,7 @@ fn aliases(topic: &Topic) -> impl Iterator<Item = &str> {
         .filter_map(serde_json::Value::as_str)
 }
 
-fn answer_names(topic: &Topic) -> impl Iterator<Item = &str> {
+pub(crate) fn answer_names(topic: &Topic) -> impl Iterator<Item = &str> {
     std::iter::once(topic.name.as_str()).chain(aliases(topic))
 }
 

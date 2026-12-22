@@ -198,6 +198,58 @@ fn hint_questions_reject_guesses_repeats_and_target_mentions() {
 }
 
 #[test]
+fn hints_skip_disclosed_categories_without_hiding_more_specific_properties() {
+    let mut game = round(Topic {
+        category: Category::Movie,
+        name: "기생충".into(),
+        details: std::iter::once(("subcategory".into(), json!("한국 영화"))).collect(),
+    });
+    let proposals = json!({"questions":["영화인가요?", "한국영화예요?", "가족 영화인가요?"]});
+    assert_eq!(
+        candidates_from(proposals, &game, &[], 3).unwrap(),
+        ["가족 영화인가요?"]
+    );
+    game.topic.details.clear();
+    assert!(question_from("한국 영화인가요?", &game, &[]).is_ok());
+}
+
+#[test]
+fn hints_skip_every_public_group_spelling_but_allow_undisclosed_groups() {
+    for category in Category::ALL {
+        for &label in category.subcategories() {
+            let mut game = round(Topic {
+                category,
+                name: "테스트 대상".into(),
+                details: std::iter::once(("subcategory".into(), json!(label))).collect(),
+            });
+            for sep in ["", " ", "·", "/", "→", ">"] {
+                let group = label.replace(['·', ' '], sep);
+                let question = format!("{group}인가요?");
+                let title = format!("{} → {question}", category.topic_label());
+                assert!(question_from(&question, &game, &[]).is_err(), "{question}");
+                assert!(question_from(&title, &game, &[]).is_err(), "{title}");
+            }
+            game.topic.details.clear();
+            assert!(question_from(&format!("{label}인가요?"), &game, &[]).is_ok());
+        }
+    }
+}
+
+#[test]
+fn a_partial_alias_changes_hint_priority_without_removing_the_candidate() {
+    let game = round(Topic {
+        category: Category::Food,
+        name: "팝콘".into(),
+        details: std::iter::once(("aliases".into(), json!(["옥수수튀밥"]))).collect(),
+    });
+    let proposal = "옥수수로 만드나요?";
+    assert_eq!(question_from(proposal, &game, &[]).unwrap(), proposal);
+    assert!(game.topic.is_direct_hint(proposal));
+    assert!(!game.topic.is_direct_hint("밥과 함께 먹나요?"));
+    assert!(!game.topic.is_direct_hint("옥수수빵과 맛이 비슷한가요?"));
+}
+
+#[test]
 fn hint_output_collects_unique_passing_candidates_in_rank_order() {
     let history = [Exchange {
         question: "털이 있나요?",
@@ -253,6 +305,8 @@ fn single_char_hint_filter_catches_particles_and_skips_counters() {
         ("개", "개에게 먹이를 줍니다."),
         ("개", "개이고 친근합니다."),
         ("곰", "겨울잠을 자는 곰이죠."),
+        ("곰", "겨울잠을 자는 곰인가요?"),
+        ("곰", "겨울잠을 자는 곰입니까?"),
         ("집", "집에 있습니다."),
         ("산", "산에서 자랍니다."),
         ("말", "말로 이동합니다."),

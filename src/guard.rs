@@ -9,7 +9,7 @@ pub fn compact(text: &str) -> String {
         .collect()
 }
 
-fn contains_any(key: &str, patterns: &[&str]) -> bool {
+pub fn contains_any(key: &str, patterns: &[&str]) -> bool {
     patterns.iter().any(|p| key.contains(p))
 }
 
