@@ -23,16 +23,13 @@ pub(super) struct Gate {
     trusted: Vec<IpNet>,
     limit: u32,
     capacity: usize,
-    ttl: Duration,
 }
 
 impl Gate {
     pub fn new(env: &Env, key: Option<SecretString>) -> Result<Self, Error> {
         let rate = env.parse_or("RATE_LIMIT_REQUESTS_PER_MINUTE", 120i32)?;
         let capacity = env.parse_or("RATE_LIMIT_CACHE_SIZE", 10_000usize)?;
-        let lifetime = env.parse_or("RATE_LIMIT_CACHE_TTL_SECONDS", 120u64)?;
         if capacity == 0
-            || lifetime < 60
             || (rate <= 0 && !env.bool("RATE_LIMIT_DISABLED_EXPLICITLY")?.unwrap_or(false))
         {
             return Err(Error::Config);
@@ -57,7 +54,6 @@ impl Gate {
             trusted,
             limit: u32::try_from(rate).unwrap_or_default(),
             capacity,
-            ttl: Duration::from_secs(lifetime),
         })
     }
 
@@ -102,9 +98,10 @@ impl Gate {
         let Ok(mut windows) = pool.lock() else {
             return false;
         };
-        let retention = Duration::from_mins(1).min(self.ttl);
         if windows.len() >= self.capacity && !windows.contains_key(&client) {
-            windows.retain(|_, entry| now.saturating_duration_since(entry.start) < retention);
+            windows.retain(|_, entry| {
+                now.saturating_duration_since(entry.start) < Duration::from_mins(1)
+            });
             if windows.len() >= self.capacity {
                 return false;
             }
