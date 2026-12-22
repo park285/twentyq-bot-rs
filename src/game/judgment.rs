@@ -69,21 +69,6 @@ impl Consensus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub enum GuessVerdict {
-    Panel(Panel),
-    Definite(Verdict),
-}
-
-impl GuessVerdict {
-    pub fn verdict(&self) -> Verdict {
-        match self {
-            Self::Panel(panel) => panel.verdict(),
-            Self::Definite(verdict) => *verdict,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum PrimaryGuess {
     Panel(Panel),
     Definite {

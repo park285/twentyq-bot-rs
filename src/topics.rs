@@ -42,7 +42,7 @@ fn read_topics(source: &str) -> Result<impl Iterator<Item = Topic>, jsonv::Inval
     }))
 }
 
-fn aliases(topic: &Topic) -> impl Iterator<Item = &str> {
+pub(crate) fn aliases(topic: &Topic) -> impl Iterator<Item = &str> {
     topic
         .details
         .get("aliases")
@@ -106,10 +106,6 @@ impl Catalog {
         self.names
             .get(&literal_key(name))
             .map(|&index| self.topics[index].name.as_str())
-    }
-
-    pub fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
-        self.select_group(request, None, excluded)
     }
 }
 

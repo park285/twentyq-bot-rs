@@ -1,4 +1,6 @@
 use std::convert::Infallible;
+use std::io::Write;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,11 +10,14 @@ use http_body_util::Full;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
-use tokio::net::TcpListener;
-use tokio::task::JoinSet;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::{JoinError, JoinSet};
 use tokio::time::timeout;
 
 use super::{Error, Service};
+
+const ACCEPT_RETRY_MIN: Duration = Duration::from_millis(5);
+const ACCEPT_RETRY_MAX: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy)]
 pub(super) enum Plane {
@@ -33,6 +38,12 @@ pub(super) fn response(status: StatusCode, text: &'static str) -> Reply {
         );
     }
     reply
+}
+
+fn report_connection(finished: Result<(), JoinError>) {
+    if let Err(error) = finished {
+        let _ = writeln!(std::io::stderr(), "HTTP/1 connection failed: {error}");
+    }
 }
 
 async fn available(
@@ -99,36 +110,66 @@ impl Service {
         listener: TcpListener,
         plane: Plane,
     ) -> Result<(), Error> {
-        let mut serving = JoinSet::new();
+        self.accept_connections(listener, plane, JoinSet::new())
+            .await
+    }
+
+    pub(super) async fn accept_connections(
+        self: Arc<Self>,
+        listener: TcpListener,
+        plane: Plane,
+        mut serving: JoinSet<()>,
+    ) -> Result<(), Error> {
+        let mut retry = ACCEPT_RETRY_MIN;
         loop {
             tokio::select! {
+                biased;
                 ()=self.stop.cancelled()=>break,
-                Some(finished)=serving.join_next(),if !serving.is_empty()=>{finished.map_err(|_|Error::Task)?;}
+                Some(finished)=serving.join_next(),if !serving.is_empty()=>report_connection(finished),
                 incoming = listener.accept(), if serving.len() < 64 => {
-                    let (stream,remote)=incoming.map_err(|_| Error::Listener)?;
+                    let Some((stream,remote))=self.accepted(incoming,&mut retry).await else {continue};
                     serving.spawn(Arc::clone(&self).http_connection(stream,remote.ip(),plane));
                 }
             }
         }
-        self.drain_connections(serving).await
+        self.drain_connections(serving).await;
+        Ok(())
     }
 
-    async fn drain_connections(&self, mut serving: JoinSet<()>) -> Result<(), Error> {
+    async fn accepted(
+        &self,
+        incoming: std::io::Result<(TcpStream, SocketAddr)>,
+        retry: &mut Duration,
+    ) -> Option<(TcpStream, SocketAddr)> {
+        match incoming {
+            Ok(connection) => {
+                *retry = ACCEPT_RETRY_MIN;
+                Some(connection)
+            }
+            Err(error) => {
+                let _ = writeln!(std::io::stderr(), "HTTP/1 accept failed: {error}");
+                self.stop
+                    .run_until_cancelled(tokio::time::sleep(*retry))
+                    .await;
+                *retry = retry.saturating_mul(2).min(ACCEPT_RETRY_MAX);
+                None
+            }
+        }
+    }
+
+    pub(super) async fn drain_connections(&self, mut serving: JoinSet<()>) {
         let drain = async {
             while let Some(done) = serving.join_next().await {
-                done.map_err(|_| Error::Task)?;
+                report_connection(done);
             }
-            Ok::<(), Error>(())
         };
-        match timeout(self.workers.grace, drain).await {
-            Ok(result) => result?,
-            Err(_) => serving.shutdown().await,
+        if timeout(self.workers.grace, drain).await.is_err() {
+            serving.shutdown().await;
         }
-        Ok(())
     }
     async fn http_connection(
         self: Arc<Self>,
-        stream: tokio::net::TcpStream,
+        stream: TcpStream,
         remote: std::net::IpAddr,
         plane: Plane,
     ) {

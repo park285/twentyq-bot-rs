@@ -38,6 +38,11 @@ pub async fn pre_template_store(path: &Path) {
 }
 
 impl Store {
+    pub(crate) async fn claim_inbox(&self, duration: Duration) -> Result<Option<Claim>, Error> {
+        let stop = tokio_util::sync::CancellationToken::new();
+        Ok(self.claim_heads(duration, 1, stop).await?.pop())
+    }
+
     pub(crate) async fn wait_for_replay_delivery(&self) {
         loop {
             let ready = self.db.read(|db| -> Result<bool, Error> {

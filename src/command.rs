@@ -1,5 +1,3 @@
-use std::num::NonZeroU64;
-
 use serde::{Deserialize, Serialize};
 
 use crate::category::Category;
@@ -181,7 +179,7 @@ fn is_meta_question(guess: &str) -> bool {
 pub enum Command<'a> {
     Help,
     Start(Vec<&'a str>),
-    Hint(NonZeroU64),
+    Hint,
     Ask(Question<'a>),
     Surrender,
     Agree,
@@ -219,14 +217,10 @@ impl<'a> Command<'a> {
             ("시작" | "start", args) if single_line(args) => {
                 Self::Start(args.into_iter().flat_map(str::split_whitespace).collect())
             }
-            ("힌트" | "ㅎㅌ" | "hint", None) => Self::Hint(NonZeroU64::MIN),
-            ("힌트" | "ㅎㅌ" | "hint", Some(n)) if n.bytes().all(|c| c.is_ascii_digit()) => {
-                Self::Hint(
-                    n.parse()
-                        .ok()
-                        .filter(|v: &NonZeroU64| v.get() <= i64::MAX.unsigned_abs())
-                        .unwrap_or(NonZeroU64::MIN),
-                )
+            ("힌트" | "ㅎㅌ" | "hint", count)
+                if count.is_none_or(|n| n.bytes().all(|c| c.is_ascii_digit())) =>
+            {
+                Self::Hint
             }
             ("하남자" | "포기" | "surrender", None) => Self::Surrender,
             ("동의" | "agree", None) => Self::Agree,
@@ -268,7 +262,7 @@ impl<'a> Command<'a> {
 
     pub const fn participation(&self) -> Participation {
         match self {
-            Self::Start(_) | Self::Hint(_) | Self::Ask(_) => Participation::Register,
+            Self::Start(_) | Self::Hint | Self::Ask(_) => Participation::Register,
             Self::Surrender
             | Self::Agree
             | Self::Status
@@ -287,7 +281,7 @@ impl<'a> Command<'a> {
     pub const fn requires_session(&self) -> bool {
         matches!(
             self,
-            Self::Hint(_)
+            Self::Hint
                 | Self::Ask(_)
                 | Self::Surrender
                 | Self::Agree

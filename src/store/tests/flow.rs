@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 
 use super::{handler, message, setup, signed};
 use crate::bot::{Bot, Budget, Models, Progress};
+use crate::decisions::Decisions;
 use crate::decisions::tests::{guess, local_client, property, scope, serve};
 use crate::store::{Error, Lifetime, QueueLimits, Store};
 use crate::vertex::Vertex;
@@ -31,6 +32,11 @@ fn budget() -> Budget {
 }
 
 async fn bot(store: &Arc<Store>, extra: &[(&str, &str)]) -> (Bot, TcpListener) {
+    let (decisions, listener) = local_client().await;
+    (bot_with(store, extra, decisions), listener)
+}
+
+fn bot_with(store: &Arc<Store>, extra: &[(&str, &str)], decisions: Decisions) -> Bot {
     let env = Env::from_pairs(
         [
             ("GOOGLE_CLOUD_PROJECT", "unused"),
@@ -40,16 +46,12 @@ async fn bot(store: &Arc<Store>, extra: &[(&str, &str)]) -> (Bot, TcpListener) {
         .chain(extra.iter().copied()),
     );
     let vertex = Vertex::new(&env, anonymous::Builder::new().build()).unwrap();
-    let (decisions, listener) = local_client().await;
     let queue = QueueLimits {
         capacity: 5_u32.try_into().unwrap(),
         ttl: Duration::from_secs(300),
         lifetime: Lifetime::Row,
     };
-    (
-        Bot::new(Arc::clone(store), &env, Models { decisions, vertex }, queue).unwrap(),
-        listener,
-    )
+    Bot::new(Arc::clone(store), &env, Models { decisions, vertex }, queue).unwrap()
 }
 
 async fn admit(store: &Arc<Store>, id: &str, text: &str, user: &str) {

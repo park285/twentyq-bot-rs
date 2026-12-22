@@ -528,6 +528,79 @@ fn check_metrics(data: &str) {
 }
 
 #[tokio::test]
+async fn accept_failures_leave_a_side_listener_running_until_shutdown() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (_store, service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listener = listener.into_std().unwrap();
+    let socket = std::os::fd::OwnedFd::from(listener.try_clone().unwrap());
+    std::net::TcpStream::from(socket)
+        .shutdown(std::net::Shutdown::Both)
+        .unwrap();
+    assert!(
+        listener
+            .accept()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::InvalidInput)
+    );
+    let listener = TcpListener::from_std(listener).unwrap();
+    let mut serving = tokio::spawn(Arc::clone(&service).listen(listener, ingress::Plane::Health));
+    if let Ok(stopped) = timeout(Duration::from_millis(50), &mut serving).await {
+        panic!("accept failure ended the listener: {:?}", stopped.unwrap());
+    }
+    service.stop.cancel();
+    timeout(Duration::from_secs(3), serving)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_panicked_connection_leaves_the_listener_answering_requests() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (_store, service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let mut connections = JoinSet::new();
+    let failed = connections.spawn(async { panic!("synthetic connection panic") });
+    while !failed.is_finished() {
+        tokio::task::yield_now().await;
+    }
+    let serving = tokio::spawn(Arc::clone(&service).accept_connections(
+        listener,
+        ingress::Plane::Health,
+        connections,
+    ));
+    timeout(Duration::from_secs(3), verify_probes(addr))
+        .await
+        .unwrap();
+    service.stop.cancel();
+    timeout(Duration::from_secs(3), serving)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_panicked_connection_does_not_abort_the_remaining_drain() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let (_store, service, _) = local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
+    let mut connections = JoinSet::new();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    connections.spawn(async { panic!("synthetic connection panic") });
+    connections.spawn(async move {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        tx.send(()).unwrap();
+    });
+    service.drain_connections(connections).await;
+    rx.await.unwrap();
+}
+
+#[tokio::test]
 async fn waiting_for_one_room_does_not_block_a_newly_due_room() {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     tls::certificate(dir.path());

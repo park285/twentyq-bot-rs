@@ -156,7 +156,10 @@ async fn continuation_holds_fifo_and_resets_only_the_next_question_budget() {
     at(&store, 15_000);
     let reclaimed = store.claim_pending("room", LEASE).await.unwrap().unwrap();
     assert_eq!(reclaimed.attempts(), 2);
-    assert!(matches!(store.renew(&old, LEASE).await, Err(Error::Fenced)));
+    assert!(matches!(
+        store.renew_until(&old, LEASE, None).await,
+        Err(Error::Fenced)
+    ));
     assert!(matches!(
         settle(&store, old, Settlement::Complete).await,
         Err(Error::Fenced)

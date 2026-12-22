@@ -129,13 +129,7 @@ pub(super) fn players(
 fn attach_aliases(db: &Connection, topic: &mut Topic) -> Result<(), Error> {
     let target_key = crate::game::literal_key(&topic.name);
     let mut query = db.prepare_cached(LOAD_ALIASES)?;
-    let mut seen = topic
-        .details
-        .get("aliases")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(serde_json::Value::as_str)
+    let mut seen = crate::topics::aliases(topic)
         .map(crate::game::literal_key)
         .collect::<HashSet<_>>();
     let mut rows = query.query([&target_key])?;

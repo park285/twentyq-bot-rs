@@ -85,13 +85,10 @@ fn hints_preserve_command_grammar() {
         "/스자 ㅎㅌ",
         "/스자 hint 0",
         "/스자 힌트 99999999999999999999",
+        "/스자힌트 3",
     ] {
-        assert_eq!(parse(msg), Command::Hint(NonZeroU64::MIN));
+        assert_eq!(parse(msg), Command::Hint);
     }
-    assert_eq!(
-        parse("/스자힌트 3"),
-        Command::Hint(NonZeroU64::new(3).unwrap())
-    );
     assert_eq!(
         parse("/스자 힌트 ３"),
         Command::Ask(Question::Property("힌트 ３"))

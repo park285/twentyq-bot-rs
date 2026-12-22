@@ -92,16 +92,7 @@ pub enum Next {
 impl Round {
     fn matching_body<'a>(&self, guess: &'a str) -> Option<&'a str> {
         let input = super::LiteralGuess::new(guess);
-        let aliases = self
-            .topic
-            .details
-            .get("aliases")
-            .and_then(serde_json::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str);
-        std::iter::once(self.topic.name.as_str())
-            .chain(aliases)
+        crate::topics::answer_names(&self.topic)
             .filter_map(|target| input.matching_body(target))
             .max_by_key(|body| body.len())
     }

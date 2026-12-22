@@ -43,10 +43,14 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
 }
 
 async fn claim_ready(publisher: &Publisher) -> Attempt {
-    let Some(Selected::Ready(attempt)) = publisher.claim(None).await.unwrap() else {
+    let Some(Selected::Ready(attempt)) = publisher.claim(sweep(1)).await.unwrap() else {
         panic!()
     };
     *attempt
+}
+
+async fn assert_nothing_due(publisher: &Publisher) {
+    assert!(publisher.claim(sweep(1)).await.unwrap().is_none());
 }
 
 fn advance(publisher: &Publisher, millis: i64) {
@@ -506,10 +510,7 @@ async fn unknown_image_followed_by_http_rejection_never_stages_fallback() {
             inspect(&publisher).await,
             ("outcome_unknown".into(), BASE.into(), true, 0, 0)
         );
-        assert_eq!(
-            publisher.deliver_using(async |_| panic!()).await.unwrap(),
-            Delivery::Idle
-        );
+        assert_nothing_due(&publisher).await;
         advance(&publisher, 30_000 << i);
     }
     advance(&publisher, 518_400_000);
@@ -536,9 +537,12 @@ async fn known_rejection_enqueues_a_fallback_and_success_does_not() {
         let (_, _, payload, _, fallbacks) = inspect(&publisher).await;
         assert!(!payload);
         assert_eq!(fallbacks, expected);
+        if accepted {
+            assert_nothing_due(&publisher).await;
+            continue;
+        }
         let next = publisher
             .deliver_using(async |message| {
-                assert!(!accepted);
                 assert_eq!(
                     message.meta.client_request_id.as_deref(),
                     Some("twentyq:v1:msg:fallback:0")
@@ -548,14 +552,7 @@ async fn known_rejection_enqueues_a_fallback_and_success_does_not() {
             })
             .await
             .unwrap();
-        assert_eq!(
-            next,
-            if accepted {
-                Delivery::Idle
-            } else {
-                Delivery::Accepted
-            }
-        );
+        assert_eq!(next, Delivery::Accepted);
     }
 }
 
@@ -745,10 +742,7 @@ async fn minimum_backoff_includes_iris_retry_after_and_budget_exhaustion_is_term
         Delivery::Retry
     );
     advance(&publisher, 74_999);
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
     advance(&publisher, 1);
     assert_eq!(
         publisher.deliver_using(rejected).await.unwrap(),
@@ -774,10 +768,7 @@ async fn imported_game_only_resends_the_uncertain_chunk_with_the_original_identi
         .unwrap();
     assert_eq!(outcome, Delivery::Accepted);
     assert_eq!(inspect(&publisher).await.3, 2);
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
 }
 
 #[tokio::test]
@@ -794,10 +785,7 @@ async fn retry_after_on_unknown_delivery_preserves_both_delay_and_request_identi
         .unwrap();
     assert_eq!(first, Delivery::Unknown);
     advance(&publisher, 119_999);
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
     advance(&publisher, 1);
     let second = publisher
         .deliver_using(async |_| {
@@ -810,10 +798,7 @@ async fn retry_after_on_unknown_delivery_preserves_both_delay_and_request_identi
         .unwrap();
     assert_eq!(second, Delivery::Unknown);
     advance(&publisher, 119_999);
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
     advance(&publisher, 1);
     let last = publisher
         .deliver_using(async |msg| {
@@ -840,7 +825,7 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
         .await
         .unwrap();
     assert!(matches!(
-        publisher.claim(None).await.unwrap(),
+        publisher.claim(sweep(1)).await.unwrap(),
         Some(Selected::Reviewed)
     ));
     publisher
@@ -858,8 +843,7 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
         .await
         .unwrap();
     advance(&publisher, 60_000);
-    let result = publisher.deliver_using(async |_| panic!()).await.unwrap();
-    assert_eq!(result, Delivery::Idle);
+    assert_nothing_due(&publisher).await;
 }
 
 #[tokio::test]
@@ -915,10 +899,7 @@ async fn uncertain_image_conflict_preserves_payload_without_a_new_dispatch() {
         inspect(&publisher).await,
         ("manual_review".into(), BASE.into(), true, 0, 0)
     );
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
 }
 
 #[tokio::test]
@@ -939,10 +920,7 @@ async fn exhausted_pre_handoff_generations_are_terminal() {
         assert_eq!(outcome, expected);
     }
     advance(&publisher, 240_000);
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(&publisher).await;
     assert_eq!(inspect(&publisher).await.4, 0);
 }
 
@@ -1015,10 +993,7 @@ async fn settle_superseding_answer(publisher: &Publisher) {
         publisher.deliver_using(async |_| panic!()).await.unwrap(),
         Delivery::Dead
     );
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::Idle
-    );
+    assert_nothing_due(publisher).await;
 }
 
 fn sweep(remaining: u32) -> Sweep {
@@ -1130,18 +1105,15 @@ async fn exhausted_retry_without_a_delay_settles_and_only_images_get_fallbacks()
             .unwrap();
         assert_eq!(outcome, Delivery::Dead);
         assert_eq!(inspect(&publisher).await.4, fallbacks);
-        let next = publisher
-            .deliver_using(async |_| Ok(receipt("text")))
-            .await
-            .unwrap();
-        assert_eq!(
-            next,
-            if fallbacks == 1 {
-                Delivery::Accepted
-            } else {
-                Delivery::Idle
-            }
-        );
+        if fallbacks == 1 {
+            let next = publisher
+                .deliver_using(async |_| Ok(receipt("text")))
+                .await
+                .unwrap();
+            assert_eq!(next, Delivery::Accepted);
+        } else {
+            assert_nothing_due(&publisher).await;
+        }
     }
 }
 
@@ -1179,6 +1151,17 @@ async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
 }
 
 impl Publisher {
+    async fn deliver_using(
+        &self,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, sdk::Error>,
+    ) -> Result<Delivery, Error> {
+        let mut limit = sweep(1);
+        let selected = self.claim(limit.clone()).await?.expect("a due reply");
+        limit.remaining = 0;
+        let (outcome, _) = self.deliver_claimed(selected, send, limit).await?;
+        Ok(outcome)
+    }
+
     pub(crate) async fn review_waiting(store: &Arc<Store>) {
         let publisher = Self::new(Arc::clone(store), policy())
             .unwrap()
@@ -1288,25 +1271,27 @@ async fn a_valid_id_without_room_for_a_suffix_cannot_start_a_new_generation() {
             .unwrap();
         assert_eq!(result, Delivery::Dead);
         assert_eq!(inspect(&publisher).await.1, base);
-        assert_eq!(
-            publisher.deliver_using(async |_| panic!()).await.unwrap(),
-            Delivery::Idle
-        );
+        assert_nothing_due(&publisher).await;
     }
 }
 
 #[tokio::test]
 async fn invalid_reissue_history_or_out_of_range_delivery_fields_never_reach_dispatch() {
-    for update in [
+    let unmatched = [
         "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1' WHERE ordinal=0",
         "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r2',attempts=1,first_attempt_at=created_at WHERE ordinal=0",
         "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1',attempts=1,first_attempt_at=created_at,status='outcome_unknown' WHERE ordinal=0",
         "UPDATE iris_reply_outbox SET client_request_id=client_request_id||':r1',attempts=1,first_attempt_at=created_at WHERE ordinal=0",
         "UPDATE iris_reply_outbox SET first_attempt_at=9223372036854775807 WHERE ordinal=0",
+    ]
+    .map(|update| (update, "unmatched_request_id"));
+    let unreadable = [
         "UPDATE iris_reply_outbox SET attempts=9223372036854775807 WHERE ordinal=0",
         "UPDATE iris_reply_outbox SET ordinal=4294967296 WHERE ordinal=0",
         "INSERT INTO game_reply_chunk_cursor SELECT id,4294967296,created_at FROM iris_reply_outbox WHERE ordinal=0",
-    ] {
+    ]
+    .map(|update| (update, "invalid_stored_payload"));
+    for (update, reason) in unmatched.into_iter().chain(unreadable) {
         let (_temp, publisher) =
             setup_reply(vec![Reply::Text("문제".into()), Reply::Text("정상".into())]).await;
         publisher.store.test_execute(update).await;
@@ -1328,11 +1313,24 @@ async fn invalid_reissue_history_or_out_of_range_delivery_fields_never_reach_dis
             ),
             "{update}"
         );
-        assert_eq!(
-            publisher.deliver_using(async |_| panic!()).await.unwrap(),
-            Delivery::Idle
-        );
+        assert_nothing_due(&publisher).await;
+        assert_eq!(review_reason(&publisher).await, reason, "{update}");
     }
+}
+
+async fn review_reason(publisher: &Publisher) -> String {
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<_, Error> {
+            Ok(db.query_one(
+                "SELECT terminal_reason FROM iris_reply_outbox WHERE status='manual_review'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -1354,10 +1352,7 @@ async fn conditional_replies_cannot_overtake_the_initial_answer_during_backoff()
         );
         publisher.store.sample(Duration::from_secs(2)).await;
         assert_eq!(publisher.store.activity.outbox.depth(), Some(0));
-        assert_eq!(
-            publisher.deliver_using(async |_| panic!()).await.unwrap(),
-            Delivery::Idle
-        );
+        assert_nothing_due(&publisher).await;
         advance(&publisher, 30_000);
         accept_phase(&publisher, initial).await;
         accept_phase(&publisher, "chain_reply").await;

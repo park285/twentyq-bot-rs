@@ -26,12 +26,6 @@ impl Attempt {
         now: i64,
         policy: DeliveryPolicy,
     ) -> Result<Option<ResultKind>, Error> {
-        if self.generation.is_none() {
-            return Ok(Some(ResultKind::Review("unmatched_request_id")));
-        }
-        if self.uncertain && self.first.is_none() {
-            return Ok(Some(ResultKind::Review("missing_attempt_time")));
-        }
         if self.superseded {
             return Ok(Some(ResultKind::Stop));
         }
@@ -220,7 +214,6 @@ impl Settlement {
     }
     pub const fn status(&self) -> &'static str {
         match self.outcome {
-            Delivery::Idle => unreachable!(),
             Delivery::Accepted => "accepted",
             Delivery::Advanced => "pending",
             Delivery::Retry => "retryable_pre_dispatch",
