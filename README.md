@@ -156,9 +156,9 @@ Q2 아시아에 있는 장소임? → 아니오
 
 | 명령 | 확인하는 내용 |
 |---|---|
-| `make lint` | 셸 문법, ShellCheck, actionlint, ast-grep과 SQL·TLA+ 주석 규칙 |
+| `make lint` | ShellCheck(구문 오류 포함), actionlint, ast-grep과 SQL·TLA+ 주석 규칙 |
 | `make formal` | [입장](verification/tla/PendingAdmission/COVERAGE.md), [순서](verification/tla/PendingHead/COVERAGE.md), [판정 복구](verification/tla/DecisionRecovery/COVERAGE.md), [전송](verification/tla/ReplyDelivery/COVERAGE.md) 모델과 반례, 소스 대응 |
-| `make rust` | rustfmt, 기본·전체 기능별 Clippy 경고 차단, 모든 타깃과 문서 테스트, 실행 파일 빌드 |
+| `make rust` | rustfmt, 기본·전체 기능별 Clippy 경고 차단, 모든 타깃 테스트, 실행 파일 빌드 |
 | `make release` | 최적화 빌드와 릴리스 바이너리의 워커 설정 검사 |
 | `make audit` | 의존성 공지, 라이선스, 출처, 중복 버전, 빌드 스크립트 검사 |
 

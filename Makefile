@@ -4,10 +4,9 @@ SHELL := /bin/bash
 
 .PHONY: verify lint formal rust release audit test build replay
 
-verify: lint formal rust release audit
+verify: lint audit formal rust release
 
 lint:
-	git ls-files --cached --others --exclude-standard -z -- '*.sh' | xargs -0 -r -n 1 bash -n
 	git ls-files --cached --others --exclude-standard -z -- '*.sh' | xargs -0 -r env -u SHELLCHECK_OPTS shellcheck --norc -x --severity=warning --format=gcc
 	bash scripts/ci/actionlint.sh
 	bash scripts/ci/verify-tools.sh scan
