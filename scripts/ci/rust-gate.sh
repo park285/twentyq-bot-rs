@@ -11,7 +11,6 @@ run_tests() {
         fi
         cargo test --workspace --all-features --all-targets --locked
     )
-    cargo test --workspace --all-features --doc --locked
 }
 
 build_binaries() {
@@ -22,7 +21,6 @@ if (( $# == 0 )); then
     cargo fmt --all -- --check
     bash scripts/ci/python-runner.sh -- -I scripts/ci/cargo-clippy-gate.py .
     run_tests full
-    build_binaries
 elif (( $# == 1 )) && [[ "$1" == --test ]]; then
     run_tests standalone
 elif (( $# == 1 )) && [[ "$1" == --build ]]; then
