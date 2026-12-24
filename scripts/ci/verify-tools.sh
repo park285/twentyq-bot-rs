@@ -3,7 +3,7 @@ set -euo pipefail
 
 readonly AST_GREP_VERSION=0.51.4
 readonly TLA2TOOLS_VERSION=1.8.0
-readonly TLA2TOOLS_SHA256=b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
+readonly TLA2TOOLS_SHA256=146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89
 readonly ELAN_VERSION=4.5.0
 readonly TLC_TIMEOUT_SECONDS="${TLC_TIMEOUT_SECONDS:-600}"
 
@@ -86,8 +86,11 @@ ast_grep_bin() {
 }
 
 tla2tools_jar() {
-  local dir="$CACHE_ROOT/tla2tools/$TLA2TOOLS_VERSION" stage
-  if [[ ! -f "$dir/tla2tools.jar" ]]; then
+  local dir="$CACHE_ROOT/tla2tools/$TLA2TOOLS_VERSION/$TLA2TOOLS_SHA256" stage
+  if [[ -f "$dir/tla2tools.jar" ]]; then
+    printf '%s  %s\n' "$TLA2TOOLS_SHA256" "$dir/tla2tools.jar" | sha256sum --check --status ||
+      { printf 'verify-tools: cached tla2tools.jar sha256 mismatch: %s\n' "$dir" >&2; return 1; }
+  else
     stage="$(new_stage "$CACHE_ROOT/tla2tools")" || return 1
     if ! fetch_verified "https://github.com/tlaplus/tlaplus/releases/download/v$TLA2TOOLS_VERSION/tla2tools.jar" "$stage/tla2tools.jar" "$TLA2TOOLS_SHA256" ||
       ! mkdir -p -- "$dir" ||
