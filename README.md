@@ -20,7 +20,9 @@ cargo run --locked --bin twentyq-state -- templates init "$PWD/state/templates.d
 cargo run --locked --bin twentyq-state -- templates status "$PWD/state/templates.db"
 ```
 
-서버는 게임 DB와 같은 전용 디렉터리에서 별도 파일 `templates.db`를 엽니다. 새 설치 때 한 번만 `templates init`으로 내장 `assets/game-messages.yml`(`twentyq/ko/v2`)을 게시하고, 기존 `twentyq/ko/v1` 파일은 `templates migrate`로 전역·방별 편집 내용을 승계해 전환하십시오. 파일이 없거나 명세 검증이 실패하면 기동을 거부합니다. [방별 문구 변경과 롤백](docs/sqlite.md#게임-메시지-게시)도 확인하십시오.
+서버는 게임 DB와 같은 전용 디렉터리에서 별도 파일 `templates.db`를 엽니다. 새 설치 때 한 번만 `templates init`으로 내장 `assets/game-messages.yml`(`twentyq/ko/v2`)을 게시하고, 기존 `twentyq/ko/v1` 파일은 `templates migrate`로 전역·방별 편집 내용을 승계해 전환하십시오. 파일이 없거나 명세 검증이 실패하면 기동을 거부합니다.
+
+`templates status`와 `templates operation`도 소유자 잠금을 얻고 DB 스키마를 변경할 수 있습니다. 사전 점검은 보존용 백업과 분리한 사본에서 진행하고 [이관 결과 확인과 롤백](docs/sqlite.md#게임-메시지-게시) 절차를 따르십시오.
 
 `fresh`는 새 파일에만 실행합니다. 기존 게임을 이어 갈 때는 `TWENTYQ_SQLITE_PATH`에 원래 SQLite 파일을 지정합니다. [SQLite 백업과 복구](docs/sqlite.md) 절차를 따르십시오. 이전 버전에서 이관한 파일도 그대로 사용합니다.
 
@@ -157,7 +159,7 @@ Q2 아시아에 있는 장소임? → 아니오
 | 명령 | 확인하는 내용 |
 |---|---|
 | `make lint` | ShellCheck(구문 오류 포함), actionlint, ast-grep과 SQL·TLA+ 주석 규칙 |
-| `make formal` | [입장](verification/tla/PendingAdmission/COVERAGE.md), [순서](verification/tla/PendingHead/COVERAGE.md), [판정 복구](verification/tla/DecisionRecovery/COVERAGE.md), [전송](verification/tla/ReplyDelivery/COVERAGE.md) 모델과 반례, 소스 대응 |
+| `make formal` | 모델 디렉터리와 등록 목록 일치, 숨김 `.cfg` 거부, [입장](verification/tla/PendingAdmission/COVERAGE.md)·[순서](verification/tla/PendingHead/COVERAGE.md)·[판정 복구](verification/tla/DecisionRecovery/COVERAGE.md)·[전송](verification/tla/ReplyDelivery/COVERAGE.md)의 설정 봉인과 지정한 반례, 소스 대응 |
 | `make rust` | rustfmt, 기본·전체 기능별 Clippy 경고 차단, 모든 타깃 테스트, 실행 파일 빌드 |
 | `make release` | 최적화 빌드와 릴리스 바이너리의 워커 설정 검사 |
 | `make audit` | 의존성 공지, 라이선스, 출처, 중복 버전, 빌드 스크립트 검사 |
