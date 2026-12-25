@@ -4,6 +4,7 @@ set -euo pipefail
 readonly AST_GREP_VERSION=0.51.4
 readonly TLA2TOOLS_VERSION=1.8.0
 readonly TLA2TOOLS_SHA256=146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89
+readonly TLA2TOOLS_URL="https://github.com/park285/shared-rs/releases/download/tools-tla2tools-${TLA2TOOLS_VERSION}-${TLA2TOOLS_SHA256:0:12}/tla2tools.jar"
 readonly ELAN_VERSION=4.5.0
 readonly TLC_TIMEOUT_SECONDS="${TLC_TIMEOUT_SECONDS:-600}"
 
@@ -92,7 +93,7 @@ tla2tools_jar() {
       { printf 'verify-tools: cached tla2tools.jar sha256 mismatch: %s\n' "$dir" >&2; return 1; }
   else
     stage="$(new_stage "$CACHE_ROOT/tla2tools")" || return 1
-    if ! fetch_verified "https://github.com/tlaplus/tlaplus/releases/download/v$TLA2TOOLS_VERSION/tla2tools.jar" "$stage/tla2tools.jar" "$TLA2TOOLS_SHA256" ||
+    if ! fetch_verified "$TLA2TOOLS_URL" "$stage/tla2tools.jar" "$TLA2TOOLS_SHA256" ||
       ! mkdir -p -- "$dir" ||
       ! mv -f -- "$stage/tla2tools.jar" "$dir/tla2tools.jar"; then
       rm -r -f -- "$stage"
