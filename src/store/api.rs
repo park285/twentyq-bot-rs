@@ -101,20 +101,6 @@ fn list<T>(
         .collect::<Result<_, _>>()?)
 }
 
-impl Page {
-    fn games(self, db: &Connection, room: Option<&str>) -> Result<Vec<rows::Game>, Error> {
-        match room {
-            Some(room) => list(
-                db,
-                sql!("room_games"),
-                params![room, self.limit, self.offset],
-                rows::game,
-            ),
-            None => list(db, sql!("games"), self.args(), rows::game),
-        }
-    }
-}
-
 impl Read {
     fn fetch(self, db: &Connection, now: i64) -> Result<Option<View>, Error> {
         let view = match self {
@@ -139,76 +125,59 @@ impl Read {
                 [now, super::cleanup::year_ago(now)?],
                 rows::summary,
             )?)),
-            Self::Sessions(page) => Some(page.sessions(db, now)?),
-            Self::Games { page, room } => Some(View::Games(page, page.games(db, room.as_deref())?)),
-            Self::Leaderboard(page) => Some(page.leaderboard(db)?),
-            Self::Categories => Some(categories(db)?),
-            Self::Nicknames(page) => Some(page.nicknames(db)?),
-            Self::Users(page) => Some(page.users(db)?),
+            Self::Sessions(page) => Some(View::Sessions(
+                page,
+                list(
+                    db,
+                    sql!("sessions"),
+                    [now, page.limit, page.offset],
+                    rows::session,
+                )?,
+            )),
+            Self::Games { page, room } => {
+                let games = match room {
+                    Some(room) => list(
+                        db,
+                        sql!("room_games"),
+                        params![room, page.limit, page.offset],
+                        rows::game,
+                    )?,
+                    None => list(db, sql!("games"), page.args(), rows::game)?,
+                };
+                Some(View::Games(page, games))
+            }
+            Self::Leaderboard(page) => Some(View::Leaderboard(
+                page,
+                list(db, sql!("leaderboard"), page.args(), rows::standing)?,
+            )),
+            Self::Categories => Some(View::Categories(list(
+                db,
+                sql!("categories"),
+                [],
+                rows::category,
+            )?)),
+            Self::Nicknames(page) => Some(View::Nicknames(
+                page,
+                list(db, sql!("nicknames"), page.args(), rows::nickname)?,
+            )),
+            Self::Users(page) => {
+                let users = list(db, sql!("users"), page.args(), rows::user)?;
+                let total = db.query_one(sql!("user_count"), [], |r| r.get(0))?;
+                Some(View::Users(page, users, total))
+            }
             Self::Synonyms { query, page } => {
                 Some(View::Synonyms(page, page.synonyms(db, &query)?))
             }
-            Self::Audits(page) => Some(page.audits(db)?),
-            Self::Refunds(page) => Some(page.refunds(db)?),
+            Self::Audits(page) => Some(View::Audits(
+                page,
+                list(db, sql!("audits"), page.args(), rows::audit)?,
+            )),
+            Self::Refunds(page) => Some(View::Refunds(
+                page,
+                list(db, sql!("refunds"), page.args(), rows::refund)?,
+            )),
         };
         Ok(view)
-    }
-}
-
-fn categories(db: &Connection) -> Result<View, Error> {
-    Ok(View::Categories(list(
-        db,
-        sql!("categories"),
-        [],
-        rows::category,
-    )?))
-}
-
-impl Page {
-    fn sessions(self, db: &Connection, now: i64) -> Result<View, Error> {
-        Ok(View::Sessions(
-            self,
-            list(
-                db,
-                sql!("sessions"),
-                [now, self.limit, self.offset],
-                rows::session,
-            )?,
-        ))
-    }
-
-    fn users(self, db: &Connection) -> Result<View, Error> {
-        let users = list(db, sql!("users"), self.args(), rows::user)?;
-        let total = db.query_one(sql!("user_count"), [], |r| r.get(0))?;
-        Ok(View::Users(self, users, total))
-    }
-
-    fn audits(self, db: &Connection) -> Result<View, Error> {
-        Ok(View::Audits(
-            self,
-            list(db, sql!("audits"), self.args(), rows::audit)?,
-        ))
-    }
-
-    fn refunds(self, db: &Connection) -> Result<View, Error> {
-        Ok(View::Refunds(
-            self,
-            list(db, sql!("refunds"), self.args(), rows::refund)?,
-        ))
-    }
-
-    fn nicknames(self, db: &Connection) -> Result<View, Error> {
-        Ok(View::Nicknames(
-            self,
-            list(db, sql!("nicknames"), self.args(), rows::nickname)?,
-        ))
-    }
-
-    fn leaderboard(self, db: &Connection) -> Result<View, Error> {
-        Ok(View::Leaderboard(
-            self,
-            list(db, sql!("leaderboard"), self.args(), rows::standing)?,
-        ))
     }
 }
 

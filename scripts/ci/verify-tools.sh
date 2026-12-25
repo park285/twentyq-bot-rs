@@ -16,7 +16,7 @@ usage() {
   cat >&2 <<'EOF'
 Usage: verify-tools.sh <command> [args...]
   ast-grep [args...]        pinned ast-grep CLI
-  scan                      stack ast-grep rules plus the SQL, TLA+, Lean and embedded Python comment ban
+  scan                      stack ast-grep rules, Rust file lengths and lexical comment checks
   tla2tools-path            print the pinned tla2tools.jar path
   tlc SPEC.tla [CONFIG.cfg] run TLC on one model (default config: SPEC with .cfg)
   lake [args...]            run Lake under the pinned elan
@@ -184,13 +184,11 @@ python_bin() {
 }
 
 source_files() {
-  local mode="$1"
-  if [[ "$mode" == tracked ]]; then
-    git -C "$REPO_ROOT" ls-files -z -s
-  else
-    git -C "$REPO_ROOT" ls-files -z -s --cached
-    git -C "$REPO_ROOT" ls-files -z --others --exclude-standard | awk -v RS='\0' -v ORS='\0' '{ print "100644 0 0\t" $0 }'
-  fi | awk -v RS='\0' -v ORS='\0' '$1 != "160000" && $1 != "120000" { sub(/^[^\t]*\t/, ""); print }' | sort -z -u
+  git ls-files -z --stage |
+    awk -v RS='\0' -v ORS='\0' '$1 ~ /^100/ { sub(/^[^\t]*\t/, ""); print }' || return
+  if [[ "$1" == all ]]; then
+    git ls-files -z --others --exclude-standard
+  fi
 }
 
 regular_source_files() {
@@ -207,7 +205,7 @@ regular_source_files() {
 }
 
 run_scan() {
-  local bin config mode list python lexical_args=() status=0
+  local bin config mode list python status=0
   bin="$(ast_grep_bin)" || return 1
   python="$(python_bin)" || return 1
   if [[ -f "$REPO_ROOT/sgconfig.yml" ]]; then
@@ -216,12 +214,11 @@ run_scan() {
   else
     config="$SCRIPT_DIR/ast-grep/sgconfig.yml"
     mode=tracked
-    lexical_args=(--tracked-only)
   fi
   list="$(mktemp)"
-  (cd "$REPO_ROOT" && source_files "$mode" | regular_source_files) > "$list" || { rm -f -- "$list"; return 1; }
+  (cd "$REPO_ROOT" && source_files "$mode" | sort -zu | regular_source_files) > "$list" || { rm -f -- "$list"; return 1; }
   (cd "$REPO_ROOT" && xargs -0 -r "$bin" scan --config "$config" --report-style short -- < "$list") || status=1
-  "$python" "$SCRIPT_DIR/lexical-no-comments.py" --root "$REPO_ROOT" --heredocs-from "$list" --ast-grep "$bin" --config "$config" "${lexical_args[@]}" || status=1
+  "$python" "$SCRIPT_DIR/lexical-no-comments.py" --root "$REPO_ROOT" --files-from "$list" --ast-grep "$bin" --config "$config" || status=1
   rm -f -- "$list"
   return "$status"
 }

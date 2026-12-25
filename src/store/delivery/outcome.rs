@@ -125,7 +125,33 @@ impl Attempt {
             ResultKind::Conflict if self.uncertain => state.review("uncertain_payload_conflict"),
             ResultKind::Conflict => state.outcome = Delivery::Conflict,
             ResultKind::Review(reason) => state.review(reason),
-            other => self.schedule(&other, &mut state, policy)?,
+            ResultKind::Reissue(id) => {
+                state.request_id = id;
+                state.outcome = if self.can_retry(now, policy)? {
+                    Delivery::Retry
+                } else {
+                    Delivery::Dead
+                };
+            }
+            ResultKind::Retry(after) | ResultKind::Unknown(after) => {
+                let retry = !self.uncertain && matches!(result, ResultKind::Retry(_));
+                let delay = policy
+                    .backoff(self.number)
+                    .max(after.unwrap_or_default().min(policy.horizon));
+                let next = deadline(now, delay)?;
+                if self.can_retry(next, policy)? {
+                    state.available = next;
+                    if retry {
+                        state.outcome = Delivery::Retry;
+                    }
+                } else if retry {
+                    state.outcome = Delivery::Dead;
+                    let earliest = retry_at(now, after, policy.horizon)?;
+                    state.fallback = self.fallback_window(now, earliest, policy)?;
+                } else {
+                    state.review("automatic_replay_ended");
+                }
+            }
         }
         Ok(state)
     }
@@ -146,46 +172,9 @@ impl Attempt {
         )
     }
 
-    fn schedule(
-        &self,
-        result: &ResultKind,
-        state: &mut Settlement,
-        policy: DeliveryPolicy,
-    ) -> Result<(), Error> {
-        let now = state.available;
-        let next = match result {
-            ResultKind::Reissue(id) => {
-                state.request_id.clone_from(id);
-                state.outcome = Delivery::Retry;
-                now
-            }
-            ResultKind::Retry(after) | ResultKind::Unknown(after) => {
-                if !self.uncertain && matches!(result, ResultKind::Retry(_)) {
-                    state.outcome = Delivery::Retry;
-                }
-                deadline(
-                    now,
-                    policy
-                        .backoff(self.number)
-                        .max(after.unwrap_or_default().min(policy.horizon)),
-                )?
-            }
-            _ => unreachable!("only retryable outcomes are scheduled"),
-        };
-        if self.number < policy.max_attempts.get()
-            && deadline(next, policy.timeout)? < self.cutoff(policy)?
-        {
-            state.available = next;
-        } else if state.outcome == Delivery::Unknown {
-            state.review("automatic_replay_ended");
-        } else {
-            state.outcome = Delivery::Dead;
-            if let ResultKind::Retry(after) = result {
-                let earliest = retry_at(now, *after, policy.horizon)?;
-                state.fallback = self.fallback_window(now, earliest, policy)?;
-            }
-        }
-        Ok(())
+    fn can_retry(&self, next: i64, policy: DeliveryPolicy) -> Result<bool, Error> {
+        Ok(self.number < policy.max_attempts.get()
+            && deadline(next, policy.timeout)? < self.cutoff(policy)?)
     }
 }
 

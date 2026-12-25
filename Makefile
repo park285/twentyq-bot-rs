@@ -1,13 +1,14 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
+RUST_TEST := cargo test --workspace --all-features --all-targets --locked
 
 .PHONY: verify lint formal rust release audit test build replay
 
 verify: lint audit formal rust release
 
 lint:
-	git ls-files --cached --others --exclude-standard -z -- '*.sh' | xargs -0 -r env -u SHELLCHECK_OPTS shellcheck --norc -x --severity=warning --format=gcc
+	bash scripts/ci/check-shellcheck.sh
 	bash scripts/ci/actionlint.sh
 	bash scripts/ci/verify-tools.sh scan
 
@@ -15,14 +16,17 @@ formal:
 	bash scripts/ci/python-runner.sh -- -I scripts/ci/formal.py
 
 rust:
-	bash scripts/ci/rust-gate.sh
+	cargo fmt --all -- --check
+	cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+	umask 0002; $(RUST_TEST)
 
 release:
 	cargo build --workspace --release --locked --all-features --bins
 	STACK_WORKER_PROFILE_FILE="$(CURDIR)/tests/fixtures/worker-profile.json" cargo run --release --locked --quiet --bin twentyq -- --check-worker-profile
 
 audit:
-	bash scripts/ci/rust-gate.sh --audit
+	cargo deny --locked check -D warnings
+	cargo audit -D warnings
 
 replay:
 	test -s private/game-replay.jsonl
@@ -33,7 +37,7 @@ replay:
 	  | awk '/^games=[1-9][0-9]* / { games=1 } /^topic_checks=[1-9][0-9]* / { checks=1 } { print } END { exit !(games && checks) }'
 
 test:
-	bash scripts/ci/rust-gate.sh --test
+	$(RUST_TEST)
 
 build:
-	bash scripts/ci/rust-gate.sh --build
+	cargo build --workspace --all-features --bins --locked

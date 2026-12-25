@@ -79,24 +79,6 @@ fn with_parent(parent: Category, rest: &str) -> Option<Selection> {
     })
 }
 
-fn qualified_group(words: &[&str], full: &str) -> Option<Selection> {
-    let (first, tail) = words.split_first()?;
-    let (last, head) = words.split_last()?;
-    for (word, rest) in [(first, tail), (last, head)] {
-        if let Ok(parent) = word.parse()
-            && let Some(choice) = with_parent(parent, &key(&rest.concat()))
-        {
-            return Some(choice);
-        }
-    }
-    Category::ALL.into_iter().find_map(|parent| {
-        let label = parent.topic_label();
-        full.strip_prefix(label)
-            .or_else(|| full.strip_suffix(label))
-            .and_then(|rest| with_parent(parent, rest))
-    })
-}
-
 pub fn selection(words: &[&str]) -> Selection {
     if words.is_empty() {
         return (TopicRequest::Default, None);
@@ -111,8 +93,26 @@ pub fn selection(words: &[&str]) -> Selection {
     if let Some((category, label)) = group_name(&full) {
         return (TopicRequest::Specific(category), Some(label));
     }
-    if let Some(choice) = qualified_group(words, &full) {
-        return choice;
+    for (word, rest) in words.split_first().into_iter().chain(words.split_last()) {
+        if !rest.is_empty()
+            && let Ok(parent) = word.parse()
+            && let Some(choice) = with_parent(parent, &key(&rest.concat()))
+        {
+            return choice;
+        }
+    }
+    for parent in Category::ALL {
+        let label = parent.topic_label();
+        if let Some(rest) = full
+            .strip_prefix(label)
+            .or_else(|| full.strip_suffix(label))
+            && let Some(choice) = with_parent(parent, rest)
+        {
+            return choice;
+        }
+    }
+    if !words.contains(&"표현") {
+        return (TopicRequest::select(words), None);
     }
     let parents: Vec<_> = words
         .iter()

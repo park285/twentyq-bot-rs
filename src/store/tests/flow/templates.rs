@@ -433,11 +433,11 @@ async fn serving_pins_the_publication_and_selects_the_room_across_threads() {
     )
     .await;
     let (new, _) = published_game(&store, &path).await;
-    local(&store, &old, ("old", "/스자 if 가, 나"), "a").await;
+    local(&store, &old, "old", "/스자 if 가, 나", "a").await;
     assert!(single_reply(&store, "old").await.contains("한 문항씩"));
-    local(&store, &new, ("new", "/스자 if 가, 나"), "a").await;
+    local(&store, &new, "new", "/스자 if 가, 나", "a").await;
     assert_eq!(single_reply(&store, "new").await, "우리 방 /스자");
-    local(&store, &new, ("first", "/스자 시작 생물"), "a").await;
+    local(&store, &new, "first", "/스자 시작 생물", "a").await;
     assert_eq!(reply(&store, "first", "waiting").await, "방 전용 대기");
     assert_eq!(
         new.messages("other")
@@ -496,7 +496,7 @@ async fn oversized_answer_after_judgment_is_quarantined_without_a_second_model_c
     )
     .await;
     let (game, listener) = published_game(&store, &path).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(&store, &game, "start", "/스자 시작 생물", "a").await;
     admit(&store, "huge", "/스자 이 생물에게 날개가 있나요?", "a").await;
     let response = property("usually_no", 0.96).to_string();
     let (result, _) = tokio::time::timeout(Duration::from_secs(5), async {

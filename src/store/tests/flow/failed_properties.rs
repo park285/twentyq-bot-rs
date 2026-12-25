@@ -19,7 +19,9 @@ async fn ask(
     store: &Arc<Store>,
     game: &Bot,
     primary: &TcpListener,
-    (id, code, body): (&str, u16, &str),
+    id: &str,
+    code: u16,
+    body: &str,
 ) {
     admit(store, id, "/스자 아시아에 있어?", "a").await;
     let (result, _) = tokio::join!(
@@ -48,12 +50,14 @@ async fn time_out_review(game: &Bot, primary: &TcpListener, reviewer: &TcpListen
 async fn failed_properties_preserve_review_evidence_without_advancing_the_game() {
     let (dir, store) = setup().await;
     let (game, primary, reviewer) = review_bot_with_capture(&store, true).await;
-    local(&store, &game, ("start", "/스자 시작 장소"), "a").await;
+    local(&store, &game, "start", "/스자 시작 장소", "a").await;
     ask(
         &store,
         &game,
         &primary,
-        ("prior", 200, &property("no", 0.98).to_string()),
+        "prior",
+        200,
+        &property("no", 0.98).to_string(),
     )
     .await;
     let question = "/스자 한국에도 있어?";
@@ -81,7 +85,8 @@ async fn failed_properties_preserve_review_evidence_without_advancing_the_game()
     local(
         &store,
         &game,
-        ("win", &format!("/스자 정답 {}", round.topic.name)),
+        "win",
+        &format!("/스자 정답 {}", round.topic.name),
         "a",
     )
     .await;
@@ -140,12 +145,14 @@ fn read_failure(dir: &std::path::Path) -> Value {
 async fn failed_properties_export_primary_errors_before_game_completion_without_raw_payloads() {
     let (dir, store) = setup().await;
     let (game, primary, _) = review_bot_with_capture(&store, true).await;
-    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    local(&store, &game, "start", "/스자 시작", "a").await;
     ask(
         &store,
         &game,
         &primary,
-        ("service", 503, "private upstream detail"),
+        "service",
+        503,
+        "private upstream detail",
     )
     .await;
     assert!(
@@ -189,18 +196,16 @@ async fn failed_properties_export_primary_errors_before_game_completion_without_
 async fn failed_properties_do_not_capture_disabled_or_blocked_questions() {
     let (dir, store) = setup().await;
     let (game, primary, _) = review_bot(&store).await;
-    local(&store, &game, ("start", "/스자 시작"), "a").await;
-    ask(&store, &game, &primary, ("off", 503, "")).await;
+    local(&store, &game, "start", "/스자 시작", "a").await;
+    ask(&store, &game, &primary, "off", 503, "").await;
     let (game, primary, _) = review_bot_with_capture(&store, true).await;
     ask(
         &store,
         &game,
         &primary,
-        (
-            "blocked",
-            200,
-            r#"{"prompt_feedback":{"block_reason":"SAFETY"}}"#,
-        ),
+        "blocked",
+        200,
+        r#"{"prompt_feedback":{"block_reason":"SAFETY"}}"#,
     )
     .await;
     verify_unchanged_round(&store).await;
@@ -218,7 +223,7 @@ async fn failed_properties_roll_back_with_the_reply_without_repeating_the_call()
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, primary, _) = review_bot_with_capture(&store, true).await;
-    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    local(&store, &game, "start", "/스자 시작", "a").await;
     store
         .test_execute(
             "CREATE TEMP TRIGGER reject_error_reply BEFORE INSERT ON iris_reply_outbox
@@ -260,12 +265,14 @@ async fn failed_properties_roll_back_with_the_reply_without_repeating_the_call()
 async fn failed_properties_omit_prior_history_when_capture_started_mid_game() {
     let (dir, store) = setup().await;
     let (game, primary, _) = review_bot(&store).await;
-    local(&store, &game, ("start", "/스자 시작"), "a").await;
+    local(&store, &game, "start", "/스자 시작", "a").await;
     ask(
         &store,
         &game,
         &primary,
-        ("before", 200, &property("yes", 0.99).to_string()),
+        "before",
+        200,
+        &property("yes", 0.99).to_string(),
     )
     .await;
     let (game, primary, _) = review_bot_with_capture(&store, true).await;
@@ -293,12 +300,14 @@ async fn capture_deadline_excludes_a_late_settlement_and_does_not_restart() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, primary) = bot(&store, WINDOW).await;
-    local(&store, &game, ("start", "/스자 시작 장소"), "a").await;
+    local(&store, &game, "start", "/스자 시작 장소", "a").await;
     ask(
         &store,
         &game,
         &primary,
-        ("prior", 200, &property("yes", 0.98).to_string()),
+        "prior",
+        200,
+        &property("yes", 0.98).to_string(),
     )
     .await;
     admit(&store, "late", "/스자 한국에도 있어?", "b").await;
@@ -345,7 +354,7 @@ async fn capture_deadline_controls_both_failure_and_completion_at_the_boundary()
         let (_dir, store) = setup().await;
         store.clock.millis.store(NOW, Ordering::Relaxed);
         let (game, primary) = bot(&store, WINDOW).await;
-        local(&store, &game, ("start", "/스자 시작"), "a").await;
+        local(&store, &game, "start", "/스자 시작", "a").await;
         let round = store
             .round(SCOPE.into(), "a".into())
             .await
@@ -361,7 +370,8 @@ async fn capture_deadline_controls_both_failure_and_completion_at_the_boundary()
         local(
             &store,
             &game,
-            ("finish", &format!("/스자 정답 {}", round.topic.name)),
+            "finish",
+            &format!("/스자 정답 {}", round.topic.name),
             "a",
         )
         .await;

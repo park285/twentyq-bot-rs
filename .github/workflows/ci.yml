@@ -57,8 +57,6 @@ jobs:
         env:
           HEAD_SHA: ${{ github.sha }}
         run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
-      - name: Python runtime
-        uses: ./.github/actions/python-runtime
       - name: Rust toolchain
         run: rustup toolchain install
       - name: Rust and SQLite tests

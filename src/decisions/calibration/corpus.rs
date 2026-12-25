@@ -188,7 +188,7 @@ impl Corpus {
         card.record_response(&self.take_response(line)?, thresholds)
     }
 
-    pub fn complete(&self) -> Result<(), Error> {
+    pub const fn complete(&self) -> Result<(), Error> {
         if self.pending.is_empty() {
             Ok(())
         } else {
