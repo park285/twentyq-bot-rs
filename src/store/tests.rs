@@ -1,5 +1,6 @@
 mod commit;
 mod flow;
+mod identity_preflight;
 mod plans;
 mod queue;
 mod replay;
