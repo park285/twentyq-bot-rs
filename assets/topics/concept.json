@@ -2910,6 +2910,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "학생의 학업을 돕기 위해 지급하는 지원금 제도입니다. 화폐나 현금 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -4555,6 +4556,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "학교에 입학하거나 재학하기 위해 내는 학비 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -5756,6 +5758,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "국가나 지방자치단체가 공공 경비를 위해 법에 따라 거두는 조세 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -5903,6 +5906,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "범죄에 대한 형벌로 국가에 일정 금액을 내게 하는 법적 제재입니다. 화폐나 돈 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -6368,6 +6372,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "노후·장애·유족 보장 등을 위해 정기적으로 급여를 지급하는 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -6377,6 +6382,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "법으로 정한 근로자 임금의 최저 기준 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -6404,6 +6410,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "국경을 통과하는 수입 물품 등에 부과하는 조세 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7243,6 +7250,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "법규 위반에 대해 행정상 부과하는 금전 제재입니다. 형벌인 벌금이나 화폐 자체와 구별합니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7289,6 +7297,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "일정 기간 돈을 정기적으로 납입해 만기에 원금과 이자를 받는 예금 상품입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7320,6 +7329,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "보증금을 맡기고 일정 기간 부동산을 빌려 쓴 뒤 반환받는 임대차 제도입니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7329,6 +7339,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "부동산을 빌려 쓰는 대가로 매달 차임을 내는 임대차 제도입니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7338,6 +7349,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "채무나 계약 이행을 담보하기 위해 미리 맡겨 두는 금전 조건·제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7356,6 +7368,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "개인이나 법인이 얻은 소득에 대해 부과하는 조세 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7368,6 +7381,7 @@
         "aliases": [
           "부가세"
         ],
+        "answer_scope": "재화나 용역의 거래 단계에서 생기는 부가가치에 부과하는 조세 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7395,6 +7409,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "사무 처리나 중개·서비스 이용의 대가로 내는 요금 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },
@@ -7413,6 +7428,7 @@
         "source": "twentyq_curated",
         "category": "개념",
         "quality": "generic_common_topic",
+        "answer_scope": "기업이 이익의 일부를 주주나 출자자에게 나누어 주는 분배 제도입니다. 화폐 자체가 아닙니다.",
         "subcategory": "사회·문화"
       }
     },

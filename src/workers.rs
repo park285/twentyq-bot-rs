@@ -334,7 +334,7 @@ mod tests {
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
         workers.validate_llm(Duration::from_secs(60)).unwrap();
-        assert!(workers.validate_llm(Duration::from_secs(64)).is_err());
+        assert!(workers.validate_llm(Duration::from_secs(61)).is_err());
         assert!(workers.validate_llm(Duration::from_secs(59)).is_err());
         assert!(workers.validate_llm(Duration::from_secs(76)).is_err());
     }
