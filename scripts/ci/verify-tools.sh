@@ -308,8 +308,40 @@ check_seal_file() {
   return "$status"
 }
 
+collect_tlc_configs() {
+  local model="$1" name="${1%/}" config entry line
+  local -n plan="$2"
+  local -A unsealed=()
+  name="${name##*/}"
+  [[ -f "$model$name.tla" && -f "$model$name.cfg" ]] ||
+    fail "${model#"$REPO_ROOT"/} needs $name.tla and $name.cfg"
+  [[ -f "${model}seal.sha256" && ! -L "${model}seal.sha256" ]] ||
+    fail "missing TLC seal: ${model#"$REPO_ROOT"/}seal.sha256"
+  shopt -s nullglob dotglob
+  local normal=("$model"*.cfg) mutations=("${model}mutations/"*.cfg)
+  shopt -u nullglob dotglob
+  for config in "${normal[@]}" "${mutations[@]}"; do
+    entry="${config#"$REPO_ROOT"/}"
+    [[ "${config##*/}" != .* ]] || fail "hidden TLC configuration: $entry"
+    [[ -f "$config" && ! -L "$config" ]] || fail "invalid TLC configuration: $entry"
+    unsealed["$entry"]=1
+  done
+  ((${#mutations[@]})) || fail "missing TLC mutations: ${model#"$REPO_ROOT"/}mutations/"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" == *.cfg ]] || continue
+    entry="${line#*  }"
+    [[ "${line%%  *}" =~ ^[0-9a-f]{64}$ && -n "${unsealed[$entry]:-}" ]] ||
+      fail "missing, misplaced or duplicate TLC configuration in ${model#"$REPO_ROOT"/}seal.sha256: $entry"
+    unset 'unsealed[$entry]'
+  done < "${model}seal.sha256"
+  for entry in "${!unsealed[@]}"; do
+    fail "unsealed TLC configuration: $entry"
+  done
+  plan+=("${normal[@]}" "${mutations[@]}")
+}
+
 run_formal() {
-  local update_seal=0 model name config mut project module_names modules=() ran=0 status=0 mut_status seal
+  local update_seal=0 model name config spec configs=() project module_names modules=() ran=0 status=0 mut_status seal
   while (($# > 0)); do
     case "$1" in
       --update-seal) update_seal=1 ;;
@@ -324,28 +356,24 @@ run_formal() {
   done
   for model in "$REPO_ROOT"/verification/tla/*/; do
     [[ -d "$model" ]] || continue
-    name="$(basename -- "$model")"
-    if [[ ! -f "$model$name.tla" || ! -f "$model$name.cfg" ]]; then
-      printf 'verify-tools: %s needs %s.tla and %s.cfg\n' "${model#"$REPO_ROOT"/}" "$name" "$name" >&2
-      status=1
-      continue
-    fi
+    collect_tlc_configs "$model" configs
+  done
+  for config in "${configs[@]}"; do
     ran=1
-    for config in "$model"*.cfg; do
-      printf 'verify-tools: TLC %s%s.tla %s\n' "${model#"$REPO_ROOT"/}" "$name" "${config##*/}"
-      run_tlc "$model$name.tla" "$config" || status=1
-    done
-    if [[ -d "${model}mutations" ]]; then
-      for mut in "${model}mutations/"*.cfg; do
-        [[ -f "$mut" ]] || continue
-        printf 'verify-tools: TLC mutation %s%s.tla mutations/%s (expect exit 12)\n' "${model#"$REPO_ROOT"/}" "$name" "${mut##*/}"
-        mut_status=0
-        run_tlc "$model$name.tla" "$mut" || mut_status=$?
-        if ((mut_status != 12)); then
-          printf 'verify-tools: mutation %s exited %d, want 12\n' "${mut#"$REPO_ROOT"/}" "$mut_status" >&2
-          status=1
-        fi
-      done
+    name="${config#"$REPO_ROOT"/verification/tla/}"
+    name="${name%%/*}"
+    spec="verification/tla/$name/$name.tla"
+    if [[ "$config" == "$REPO_ROOT/verification/tla/$name/mutations/"* ]]; then
+      printf 'verify-tools: TLC mutation %s mutations/%s (expect exit 12)\n' "$spec" "${config##*/}"
+      mut_status=0
+      run_tlc "$REPO_ROOT/$spec" "$config" || mut_status=$?
+      if ((mut_status != 12)); then
+        printf 'verify-tools: mutation %s exited %d, want 12\n' "${config#"$REPO_ROOT"/}" "$mut_status" >&2
+        status=1
+      fi
+    else
+      printf 'verify-tools: TLC %s %s\n' "$spec" "${config##*/}"
+      run_tlc "$REPO_ROOT/$spec" "$config" || status=1
     fi
   done
   for project in "$REPO_ROOT"/verification/lean/*/; do
