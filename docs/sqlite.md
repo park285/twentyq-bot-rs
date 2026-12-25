@@ -75,6 +75,27 @@
 
 게임 상태를 변경할 필요가 없는 도움말·모델·전적 조회는 문답 기록을 역직렬화하지 않습니다. DB 자체의 읽기·쓰기 실패, 전체 트랜잭션 취소, 커밋 여부가 불명확한 오류에는 게임 단위의 성공 처리를 적용하지 않습니다. 불확실한 호출을 조사해야 한다면 전체삭제 전에 기록을 확인하십시오.
 
+## 식별자 충돌 사전 점검
+
+[사전 점검 SQL](../scripts/identity-preflight.sql)은 13번을 적용하기 **전**, 스키마 12의 격리된 게임 DB 사본에서만 실행합니다. `templates.db`나 운영 원본, 보존용 백업에 실행하지 마십시오. 사본의 이력과 무결성을 먼저 점검하고, 이관 예정 시각을 Unix 밀리초 정수 `:cutover_ms`로 바인딩합니다. 다음 예시는 사본을 점검하는 시각을 기준으로 합니다.
+
+```bash
+sqlite3 -init /dev/null -readonly -bail \
+  -cmd ".parameter set :cutover_ms $(date +%s%3N)" \
+  -cmd 'PRAGMA query_only=ON' -cmd 'PRAGMA query_only' \
+  ./isolated/game.db < scripts/identity-preflight.sql
+```
+
+첫 출력은 `1`이어야 합니다. 이후에는 원문이나 식별자 없이 심각도, 사유, 영향받는 키 묶음 수만 나옵니다. SQL 오류와 `stop`은 전환 중단, `review`는 사본에서 대조할 항목입니다. 사유별 집계는 서로 겹칠 수 있습니다.
+
+- `expected_schema_12`, `invalid_cutover_ms`: 대상 DB·이관 이력 또는 시각을 다시 확인합니다.
+- `runtime_owner_required`: 게임 상태 9개 테이블과 `game_rate_limits` 중 한 곳이라도 기한이 남은 `roomthread:v1:` 키입니다. 같은 이름의 일반 방일 수 있습니다. 수신·대기 요청을 근거로 소유자를 추정하지 않습니다.
+- `runtime_target_collision`, `player_target_collision`, `player_staging_overlap`: 서로 다른 키가 같은 최종 키를 만들거나 전적 이관의 임시 키와 겹칩니다. 원본을 보존하고 자동 병합하지 않습니다.
+- `runtime_id_reassigned`, `player_id_reassigned`: 다른 행이 쓰던 ID를 넘겨받습니다. 두 단계로 키를 옮기므로 그 자체가 유일성 위반은 아닙니다. 이전 ID를 재사용하지 말고 이관 후 목록을 다시 조회합니다.
+- `pending_shared_key`, `inbox_shared_key`, `queued_user_overlap`: 처리 대상의 같은 저장 키에서 서로 다른 목적지가 보이거나 대기 중인 같은 사용자의 목적지가 겹칩니다. `dead`와 `manual_review`는 제외합니다. 이 결과로 게임의 소유자를 결정하지 않습니다.
+
+집계가 없어도 이관 성공을 보장하지 않습니다. SQL은 명시된 방·스레드만 비교하며, 생략된 스레드 복원, 이전 키와 토큰 검증, 임대 귀속, 이미지 변환은 서버가 담당합니다. [이관 절차](#조건부-질문과-이전-대기열)에 따라 별도 사본에서 실제 변환과 대조를 마쳐야 합니다.
+
 ## 조건부 질문과 이전 대기열
 
 서버가 기존 DB를 처음 열 때 `0011_retire_if.sql`은 `iris_webhook_inbox`에 `legacy_if` 열을 추가합니다. 이관 시점에 `pending` 또는 `processing`인 요청에만 1을 기록합니다. 이후 접수한 요청에는 기본값 0을 사용합니다. 같은 메시지 ID가 다시 들어와도 처음 저장한 본문과 처리 방식은 유지됩니다. 16번 이관 이후에는 스키마 16을 지원하는 버전으로 기동하십시오.
