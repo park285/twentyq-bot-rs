@@ -11,9 +11,12 @@ VIOLATION = re.compile(r"Error: Invariant (\w+) is violated\.")
 def controls(model: Path) -> dict[Path, str]:
     seal = (model / "seal.sha256").read_text().splitlines()
     sealed = {Path(row[66:]) for row in seal if row.endswith(".cfg")}
-    configs = set(model.glob("*.cfg"))
     mutations = set((model / "mutations").glob("*.cfg"))
-    if not mutations or sealed != configs | mutations:
+    configs = mutations.union(model.glob("*.cfg"))
+    hidden = sorted(str(path) for path in configs if path.name.startswith("."))
+    if hidden:
+        raise SystemExit(f"hidden TLC configurations are not executed: {', '.join(hidden)}")
+    if not mutations or sealed != configs:
         raise SystemExit(f"{model} has missing or unsealed TLC inputs")
     result = {}
     for path in sorted(mutations):
@@ -25,6 +28,13 @@ def controls(model: Path) -> dict[Path, str]:
 
 
 def main() -> None:
+    models = {path.name for path in ROOT.iterdir() if not path.name.startswith(".") and path.is_dir()}
+    registered = set(MODELS)
+    if models != registered:
+        raise SystemExit(
+            f"{ROOT} model mismatch: missing={sorted(registered - models)}, "
+            f"unregistered={sorted(models - registered)}"
+        )
     pending = {}
     command = ["bash", "scripts/ci/verify-tools.sh", "formal"]
     for name in MODELS:
