@@ -40,7 +40,7 @@ async fn every_unexpired_runtime_table_can_require_an_owner_without_a_session() 
             [("stop".into(), "runtime_owner_required".into(), keys)]
         );
     }
-    assert!(report(&path, 102).is_empty());
+    assert_eq!(report(&path, 102), []);
 }
 
 #[tokio::test]
@@ -140,5 +140,5 @@ async fn live_requests_reveal_shared_keys_but_do_not_prove_runtime_ownership() {
     )
     .unwrap();
     drop(db);
-    assert!(report(&path, 100).is_empty());
+    assert_eq!(report(&path, 100), []);
 }
