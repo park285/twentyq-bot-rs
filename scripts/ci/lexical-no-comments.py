@@ -17,7 +17,6 @@ from pathlib import Path
 
 EXEMPT_GLOBS = ("docs/*", "*/vendor/*", "vendor/*")
 FRAGMENT_DIRECTIVE = re.compile(r"/\* fragment:[a-z][a-z0-9_]* \*/")
-REGULAR_FILE_MODES = {"100644", "100755"}
 SQL_BODY_LANGUAGES = frozenset({"sql", "plpgsql"})
 SQL_STRING_PREFIXES = frozenset({"e", "u", "n", "b", "x"})
 PSQL_LINE_COMMANDS = frozenset({"set", "unset", "echo", "if", "elif", "else", "endif", "quit", "q", "i", "ir", "include", "include_relative", "pset", "getenv"})
@@ -1015,17 +1014,14 @@ def python_findings(file: str, first: int, body: list[str]) -> list[tuple[int, s
     return sorted(findings)
 
 
-def heredoc_scan(ast_grep: str, config: str, root: Path, paths: list[str], rule: str) -> list[dict]:
-    matches: list[dict] = []
-    for start in range(0, len(paths), 256):
-        result = subprocess.run(
-            [ast_grep, "scan", "--config", config, *rule.split("\0"), "--json=stream", "--", *paths[start:start + 256]],
-            cwd=root, capture_output=True, text=True,
-        )
-        if result.returncode not in (0, 1) or (result.returncode == 1 and "Scan succeeded" not in result.stderr):
-            raise RuntimeError(f"ast-grep heredoc scan failed: {result.stderr.strip()}")
-        matches.extend(json.loads(line) for line in result.stdout.splitlines() if line.strip())
-    return matches
+def heredoc_scan(ast_grep: str, config: str, root: Path, paths: list[str], *args: str) -> list[dict]:
+    if not paths:
+        return []
+    result = subprocess.run(
+        ["xargs", "-0", "-r", ast_grep, "scan", "--config", config, *args, "--warning", "--json=stream", "--"],
+        cwd=root, input="\0".join(paths), stdout=subprocess.PIPE, encoding="utf-8", check=True,
+    )
+    return [json.loads(line) for line in result.stdout.split("\n") if line]
 
 
 RUN_BLOCK_RULE = """id: run-block
@@ -1177,45 +1173,43 @@ def workflow_run_bodies(ast_grep: str, config: str, root: Path, paths: list[str]
     candidates = [path for path in paths if not any(fnmatch.fnmatch(path, pattern) for pattern in EXEMPT_GLOBS)
                   and re.fullmatch(r"(?:.*/)?(?:\.github/workflows/[^/]+|action)\.ya?ml", path)]
     bodies = []
-    for match in heredoc_scan(ast_grep, config, root, candidates, "--inline-rules\0" + RUN_BLOCK_RULE) if candidates else []:
+    for match in heredoc_scan(ast_grep, config, root, candidates, "--inline-rules", RUN_BLOCK_RULE):
         node = match["metaVariables"]["single"]["BODY"]
         if match["ruleId"] == "run-alias":
             findings.append((match["file"], node["range"]["start"]["line"] + 1, "workflow run 값에 별칭(*)을 쓸 수 없습니다. 본문을 직접 쓰세요."))
             continue
+        start = node["range"]["start"]["line"]
+        origin = Origin(match["file"], start - 1, start + 1)
         if match["ruleId"] in {"run-flow", "run-flow-pair"}:
             value = flow_scalar(node["text"])
             if value is None:
-                findings.append((match["file"], node["range"]["start"]["line"] + 1, "workflow run 값을 YAML 규칙으로 해석할 수 없습니다. 블록(run: |)으로 쓰세요."))
+                findings.append((match["file"], start + 1, "workflow run 값을 YAML 규칙으로 해석할 수 없습니다. 블록(run: |)으로 쓰세요."))
                 continue
             body = github_expressions_masked(value)
-            name = f"run-{len(origins)}.sh"
-            Path(scratch, name).write_text(":\n" + body + "\n", encoding="utf-8")
-            start = node["range"]["start"]["line"]
-            origins[str(Path(scratch, name))] = Origin(match["file"], start - 1, start + 1)
-            bodies.append(str(Path(scratch, name)))
-            continue
-        header, *rest = node["text"].split("\n")
-        lines = [github_expressions_masked(line.removesuffix("\r")) for line in rest]
-        indent = min((len(line) - len(line.lstrip(" ")) for line in lines if line.strip()), default=0)
-        name = f"run-{len(origins)}.sh"
-        start = node["range"]["start"]["line"]
-        if re.search(r"(?:^|\s)>", header):
-            Path(scratch, name).write_text(":\n" + folded_block([line[indent:] for line in lines]) + "\n", encoding="utf-8")
-            origins[str(Path(scratch, name))] = Origin(match["file"], start - 1, start + 1)
         else:
-            Path(scratch, name).write_text(":\n" + "".join(line[indent:] + "\n" for line in lines), encoding="utf-8")
-            origins[str(Path(scratch, name))] = Origin(match["file"], start)
-        bodies.append(str(Path(scratch, name)))
+            header, *rest = node["text"].split("\n")
+            lines = [github_expressions_masked(line.removesuffix("\r")) for line in rest]
+            indent = min((len(line) - len(line.lstrip(" ")) for line in lines if line.strip()), default=0)
+            lines = [line[indent:] for line in lines]
+            if re.search(r"(?:^|\s)>", header):
+                body = folded_block(lines)
+            else:
+                body = "\n".join(lines)
+                origin = Origin(match["file"], start)
+        path = Path(scratch, f"run-{len(origins)}.sh")
+        path.write_text(":\n" + body + "\n", encoding="utf-8")
+        origins[str(path)] = origin
+        bodies.append(str(path))
     return bodies
 
 
 def heredoc_violations(ast_grep: str, config: str, root: Path, paths: list[str]) -> list[tuple[str, int, str]]:
     findings: list[tuple[str, int, str]] = []
-    origins = {path: Origin(path, 0) for path in paths}
+    origins: dict[str, Origin] = {}
     sources: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(prefix="heredoc-bodies.") as scratch:
         runs = workflow_run_bodies(ast_grep, config, root, paths, scratch, origins, findings)
-        for match in heredoc_scan(ast_grep, config, root, runs, "--filter\0^no-comments-bash$") if runs else []:
+        for match in heredoc_scan(ast_grep, config, root, runs, "--filter", "^no-comments-bash$"):
             origin = origins[match["file"]]
             findings.append((origin.file, origin.line(match["range"]["start"]["line"] + 1), "workflow run 셸 주석은 금지됩니다."))
         pending = paths + runs
@@ -1223,13 +1217,16 @@ def heredoc_violations(ast_grep: str, config: str, root: Path, paths: list[str])
             if not pending:
                 break
             bodies: list[str] = []
-            matches = heredoc_scan(ast_grep, config, root, pending, "--inline-rules\0" + HEREDOC_RULE)
+            matches = heredoc_scan(ast_grep, config, root, pending, "--inline-rules", HEREDOC_RULE)
             matches.sort(key=lambda match: (match["file"], match["metaVariables"]["single"]["DELIMITER"]["range"]["byteOffset"]["start"]))
             for match in matches:
-                origin = origins[match["file"]]
-                if match["file"] not in sources:
-                    sources[match["file"]] = (root / match["file"]).read_bytes()
-                source = sources[match["file"]]
+                file = match["file"]
+                if file not in sources:
+                    sources[file] = (root / file).read_bytes()
+                    if file not in origins:
+                        origins[file] = Origin(file, 0)
+                origin = origins[file]
+                source = sources[file]
                 nodes = match["metaVariables"]["single"]
 
                 def offset(node: str, edge: str) -> int:
@@ -1294,7 +1291,7 @@ def heredoc_violations(ast_grep: str, config: str, root: Path, paths: list[str])
                     Path(scratch, name).write_text("".join(line + "\n" for line in body), encoding="utf-8")
                     origins[str(Path(scratch, name))] = Origin(origin.file, origin.delta + first, origin.pinned)
                     bodies.append(str(Path(scratch, name)))
-            for match in heredoc_scan(ast_grep, config, root, bodies, "--filter\0^no-comments-bash$") if bodies else []:
+            for match in heredoc_scan(ast_grep, config, root, bodies, "--filter", "^no-comments-bash$"):
                 origin = origins[match["file"]]
                 findings.append((origin.file, origin.line(match["range"]["start"]["line"] + 1), "셸 heredoc 주석은 금지됩니다."))
             pending = bodies
@@ -1310,59 +1307,50 @@ LANGUAGES: dict[str, tuple[str, Callable[[str], list[Span]]]] = {
 
 
 def language_for(name: str) -> tuple[str, Callable[[str], list[Span]]] | None:
-    for suffix in sorted(LANGUAGES, key=len, reverse=True):
+    for suffix, language in LANGUAGES.items():
         if name.endswith(suffix):
-            return LANGUAGES[suffix]
+            return language
     return None
 
 
-def git_paths(root: Path, tracked_only: bool) -> list[str]:
-    patterns = [f"*{suffix}" for suffix in LANGUAGES]
-    staged = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "-s", "--", *patterns], check=True, capture_output=True
-    ).stdout.decode()
-    names = []
-    for entry in staged.split("\0"):
-        if not entry:
-            continue
-        meta, name = entry.split("\t", 1)
-        if meta.split(" ", 1)[0] in REGULAR_FILE_MODES:
-            names.append(name)
-    if not tracked_only:
-        others = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--others", "--exclude-standard", "--", *patterns],
-            check=True,
-            capture_output=True,
-        ).stdout.decode()
-        names.extend(name for name in others.split("\0") if name and not (root / name).is_symlink())
-    return sorted(set(names))
+def rust_line_limit(path: Path) -> int:
+    test_file = path.name == "tests.rs" or path.name.endswith(("_test.rs", "_tests.rs"))
+    return 2_000 if test_file or "tests" in path.parts or "benches" in path.parts else 1_200
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="SQL(PostgreSQL 어휘 기준)·TLA+·Lean 파일과 셸·Python을 수신 명령으로 하는 Bash heredoc 본문의 주석을 찾아 보고합니다. 자동으로 고치지 않습니다."
+        description="Rust 파일 길이와 SQL·TLA+·Lean 파일, Bash heredoc의 셸·Python 본문에 있는 주석을 검사합니다."
     )
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--tracked-only", action="store_true")
-    parser.add_argument("--heredocs-from", type=Path, help="Bash heredoc을 찾을 파일 목록(NUL 구분, --root 기준 상대 경로)")
-    parser.add_argument("--ast-grep", help="heredoc 검사에 쓸 ast-grep 실행 파일")
-    parser.add_argument("--config", help="heredoc 검사에 쓸 ast-grep sgconfig.yml")
+    parser.add_argument("--files-from", type=Path, required=True, help="검사할 파일 목록(NUL 구분, --root 기준 상대 경로)")
+    parser.add_argument("--ast-grep", required=True, help="heredoc 검사에 쓸 ast-grep 실행 파일")
+    parser.add_argument("--config", required=True, help="heredoc 검사에 쓸 ast-grep sgconfig.yml")
     args = parser.parse_args()
     root = args.root.resolve()
     violations = 0
-    if args.heredocs_from:
-        if not args.ast_grep or not args.config:
-            parser.error("--heredocs-from requires --ast-grep and --config")
-        paths = [name for name in args.heredocs_from.read_bytes().decode("utf-8").split("\0") if name]
-        for name, line, message in heredoc_violations(args.ast_grep, args.config, root, paths):
-            print(f"{name}:{line}: error[no-comments-lexical]: {message}")
-            violations += 1
-    for name in git_paths(root, args.tracked_only):
+    oversized = 0
+    paths = [name for name in args.files_from.read_bytes().decode("utf-8").split("\0") if name]
+    for name, line, message in heredoc_violations(args.ast_grep, args.config, root, paths):
+        print(f"{name}:{line}: error[no-comments-lexical]: {message}")
+        violations += 1
+    for name in paths:
+        language = language_for(name)
+        if language is None and not name.endswith(".rs"):
+            continue
         if any(fnmatch.fnmatch(name, pattern) for pattern in EXEMPT_GLOBS):
             continue
-        path = root / name
-        language = language_for(name)
-        if language is None or not path.is_file() or path.resolve() != path:
+        relative = Path(name)
+        path = root / relative
+        if not path.is_file() or path.resolve() != path:
+            continue
+        if language is None:
+            limit = rust_line_limit(relative)
+            with path.open("rb") as source:
+                lines = sum(1 for _ in source)
+            if lines > limit:
+                print(f"{name}:{limit + 1}: error[rust-file-length]: {lines} lines (limit {limit})")
+                oversized += 1
             continue
         label, find_spans = language
         for span in find_spans(path.read_text(encoding="utf-8")):
@@ -1373,8 +1361,9 @@ def main() -> int:
                 print(f"{name}:{span.line}: error[no-comments-lexical]: {label} 주석은 금지됩니다. 의도는 이름·정의·COVERAGE.md·테스트로 옮기세요.")
     if violations:
         print(f"no-comments-lexical: {violations} finding(s); fix them by hand and rerun", file=sys.stderr)
-        return 1
-    return 0
+    if oversized:
+        print(f"rust-file-length: {oversized} oversized file(s)", file=sys.stderr)
+    return int(bool(violations or oversized))
 
 
 if __name__ == "__main__":

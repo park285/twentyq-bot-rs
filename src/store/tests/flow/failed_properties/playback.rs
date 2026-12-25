@@ -104,9 +104,9 @@ async fn replay(entry: &FailedProperty, history: &[(String, Scale)]) {
         vec![(0.8, 0.8); history.len()],
     );
     let start = format!("/스자 시작 {}", entry.category.key());
-    local(&store, &game, ("start", &start), "a").await;
+    local(&store, &game, "start", &start, "a").await;
     replay_history(&store, &game, &primary, history).await;
-    let request = submit_failure(&store, &game, (&primary, &reviewer), entry).await;
+    let request = submit_failure(&store, &game, &primary, &reviewer, entry).await;
     verify_input(&request, entry, history);
     verify_outcome(&store, &game, entry).await;
     verify_export(&read_failure(dir.path()), entry);
@@ -115,7 +115,8 @@ async fn replay(entry: &FailedProperty, history: &[(String, Scale)]) {
 async fn submit_failure(
     store: &Arc<Store>,
     game: &Bot,
-    (primary, reviewer): (&TcpListener, &TcpListener),
+    primary: &TcpListener,
+    reviewer: &TcpListener,
     entry: &FailedProperty,
 ) -> Value {
     let command = format!("/스자 질문 {}", entry.question);

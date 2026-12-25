@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +16,20 @@ pub struct Ballot {
 
 impl Ballot {
     pub(crate) fn required(&self) -> usize {
-        (self.eligible_players.len() / 2 + 1).min(3)
+        Self::required_for(self.eligible_players.len())
+    }
+
+    fn required_for(count: usize) -> usize {
+        (count / 2 + 1).min(3)
+    }
+
+    fn refreshed(&self, eligible: Vec<&String>) -> Self {
+        Self {
+            initiator: self.initiator.clone(),
+            eligible_players: eligible.into_iter().cloned().collect(),
+            approvals: self.approvals.clone(),
+            created_at: self.created_at,
+        }
     }
 
     fn valid_members(&self) -> bool {
@@ -147,15 +160,15 @@ impl Round {
             .collect()
     }
 
-    fn eligible(&self, ballot: &Ballot) -> Vec<String> {
-        ballot
+    fn eligible<'a>(&'a self, ballot: &'a Ballot) -> Vec<&'a String> {
+        let mut players: Vec<_> = ballot
             .eligible_players
             .iter()
             .chain(self.players.keys())
-            .cloned()
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect()
+            .collect();
+        players.sort_unstable();
+        players.dedup();
+        players
     }
 
     pub(crate) fn propose(&self, user: &str, now: i64) -> VoteResult {
@@ -163,12 +176,11 @@ impl Round {
             return VoteResult::Ineligible;
         }
         if let Some(ballot) = &self.ballot {
-            let mut current = ballot.clone();
-            current.eligible_players = self.eligible(ballot);
-            if current.approvals.len() >= current.required() {
+            let eligible = self.eligible(ballot);
+            if ballot.approvals.len() >= Ballot::required_for(eligible.len()) {
                 return VoteResult::Finish;
             }
-            return VoteResult::Refresh(current);
+            return VoteResult::Refresh(ballot.refreshed(eligible));
         }
         if self.players.len() <= 1 {
             return VoteResult::Finish;
@@ -185,18 +197,17 @@ impl Round {
         let Some(vote) = &self.ballot else {
             return VoteResult::Missing;
         };
-        let eligible_players = self.eligible(vote);
-        if !eligible_players.iter().any(|v| v == user) {
+        if !self.players.contains_key(user) && !vote.eligible_players.iter().any(|v| v == user) {
             return VoteResult::Ineligible;
         }
         if vote.approvals.iter().any(|v| v == user) {
             return VoteResult::AlreadyVoted;
         }
-        let mut next = vote.clone();
-        next.eligible_players = eligible_players;
-        if next.approvals.len() + 1 >= next.required() {
+        let eligible = self.eligible(vote);
+        if vote.approvals.len() + 1 >= Ballot::required_for(eligible.len()) {
             return VoteResult::Finish;
         }
+        let mut next = vote.refreshed(eligible);
         next.approvals.push(user.to_owned());
         VoteResult::Progress(next)
     }

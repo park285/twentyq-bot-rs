@@ -70,14 +70,6 @@ pub fn help(prefix: &str) -> Reply {
 }
 
 impl Messages<'_> {
-    fn api_question(&self, index: usize, item: &QuestionRecord) -> Rendered {
-        let mut number = (index + 1).to_string();
-        if item.chain {
-            number.push_str(&self.fixed("status.chain_suffix"));
-        }
-        self.question(&number, item, "status.question_answer")
-    }
-
     fn question(&self, number: &str, item: &QuestionRecord, template: &str) -> Rendered {
         self.render(
             template,
@@ -232,7 +224,14 @@ impl RoundText<'_> {
         let mut lines = vec![self.status_header("status.header_with_category")?];
         lines.extend(self.wrong_line()?);
         for (index, item) in self.round.questions.iter().enumerate() {
-            lines.push(self.messages.api_question(index, item)?);
+            let mut number = (index + 1).to_string();
+            if item.chain {
+                number.push_str(&self.messages.fixed("status.chain_suffix"));
+            }
+            lines.push(
+                self.messages
+                    .question(&number, item, "status.question_answer")?,
+            );
         }
         lines.extend(self.hint_lines()?);
         Ok(lines.join("\n"))

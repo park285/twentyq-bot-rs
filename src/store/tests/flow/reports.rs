@@ -6,9 +6,9 @@ async fn legacy_total_includes_games_without_categories_after_a_new_completion()
     let (game, _) = bot(&store, &[]).await;
     store.test_execute("INSERT INTO user_stats(id,chat_id,user_id,total_games_started,total_games_completed,created_at,updated_at)
         VALUES('old', 'room', 'u1', 10, 10, 1, 1)").await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
-    local(&store, &game, ("end", "/스자 포기"), "u1").await;
-    local(&store, &game, ("summary", "/스자 전적"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
+    local(&store, &game, "end", "/스자 포기", "u1").await;
+    local(&store, &game, "summary", "/스자 전적", "u1").await;
     let text = reply(&store, "summary", "reply").await;
     assert!(text.contains("총 11판"), "{text}");
     assert!(text.contains("(1판)"), "{text}");
@@ -57,16 +57,10 @@ async fn a_completed_game_is_visible_in_the_same_millisecond() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
-    local(&store, &game, ("end", "/스자 포기"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
+    local(&store, &game, "end", "/스자 포기", "u1").await;
     for (id, period) in [("day", "일간"), ("week", "주간"), ("month", "월간")] {
-        local(
-            &store,
-            &game,
-            (id, &format!("/스자 전적 룸 {period}")),
-            "u1",
-        )
-        .await;
+        local(&store, &game, id, &format!("/스자 전적 룸 {period}"), "u1").await;
         let text = reply(&store, id, "reply").await;
         assert!(text.contains("총 1판 | 참여자 1명"), "{text}");
     }
@@ -77,7 +71,7 @@ async fn completion_does_not_overwrite_a_more_recent_nickname_from_another_threa
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     store
         .test_execute(
             "INSERT INTO user_nickname_map(chat_id,user_id,last_sender,last_seen_at,created_at)
@@ -85,11 +79,11 @@ async fn completion_does_not_overwrite_a_more_recent_nickname_from_another_threa
         )
         .await;
     store.advance_replay_clock();
-    local(&store, &game, ("force", "/스자 관리자 강제종료"), "admin").await;
-    local(&store, &game, ("who", "/스자 전적 새이름"), "admin").await;
+    local(&store, &game, "force", "/스자 관리자 강제종료", "admin").await;
+    local(&store, &game, "who", "/스자 전적 새이름", "admin").await;
     let text = reply(&store, "who", "reply").await;
     assert!(text.contains("새이름님의 전적 - 총 1판"), "{text}");
-    local(&store, &game, ("ranking", "/스자 전적 룸"), "reader").await;
+    local(&store, &game, "ranking", "/스자 전적 룸", "reader").await;
     let text = reply(&store, "ranking", "reply").await;
     assert!(text.contains("새이름: 1판"), "{text}");
 }
@@ -99,14 +93,14 @@ async fn nickname_lookup_skips_players_left_behind_by_an_expired_session() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     store.test_execute("UPDATE game_runtime_sessions SET expires_at=1800000000001;
         INSERT INTO user_nickname_map(chat_id,user_id,last_sender,last_seen_at,created_at)
             VALUES('room','u2','닉네임-u1',1800000000002,1800000000002);
         INSERT INTO user_stats(id,chat_id,user_id,total_games_started,total_games_completed,created_at,updated_at)
             VALUES('new','room','u2',7,7,1,1)").await;
     store.advance_replay_clock();
-    local(&store, &game, ("who", "/스자 전적 닉네임-u1"), "admin").await;
+    local(&store, &game, "who", "/스자 전적 닉네임-u1", "admin").await;
     let text = reply(&store, "who", "reply").await;
     assert!(text.contains("총 7판"), "{text}");
 }
@@ -116,7 +110,7 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     store.test_execute("WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 12)
         INSERT INTO game_runtime_wrong_guesses
         SELECT 'twentyq','roomthread:v2:4:room:100','u1',format('후보%02d',i),1800000020000,1800000000000 FROM ids").await;
@@ -129,7 +123,7 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
         round.wrong.recent,
         (3..=12).map(|i| format!("후보{i:02}")).collect::<Vec<_>>()
     );
-    local(&store, &game, ("status", "/스자 현황"), "u1").await;
+    local(&store, &game, "status", "/스자 현황", "u1").await;
     let text = reply(&store, "status", "reply").await;
     for output in [
         text,
@@ -145,7 +139,7 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
         assert!(output.contains("후보12 외 2개"), "{output}");
         assert!(!output.contains("후보01") && !output.contains("후보02"));
     }
-    local(&store, &game, ("end", "/스자 포기"), "u1").await;
+    local(&store, &game, "end", "/스자 포기", "u1").await;
     store
         .db
         .read(|db| -> Result<(), Error> {
@@ -166,7 +160,7 @@ async fn a_chain_without_a_sender_keeps_the_original_nickname() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     let mut event = message("chain", "/스자 if 살아있나요, 동물인가요");
     event["userId"] = "u1".into();
     event["threadId"] = "100".into();
@@ -193,7 +187,7 @@ async fn nickname_order_tracks_arrival_even_if_a_question_settles_late() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     admit(&store, "win", "/스자 정답 테스트정답", "u1").await;
     store
         .test_execute(
@@ -207,7 +201,7 @@ async fn nickname_order_tracks_arrival_even_if_a_question_settles_late() {
         game.inbox_once(budget()).await.unwrap(),
         Progress::Completed
     );
-    local(&store, &game, ("find", "/스자 전적 다른스레드"), "u2").await;
+    local(&store, &game, "find", "/스자 전적 다른스레드", "u2").await;
     assert!(reply(&store, "find", "reply").await.contains("총 1판"));
 }
 
@@ -216,7 +210,7 @@ async fn a_chain_keeps_the_nickname_timestamp_of_the_original_message() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     admit_legacy(
         &store,
         "chain",
@@ -237,10 +231,10 @@ async fn a_chain_keeps_the_nickname_timestamp_of_the_original_message() {
         game.pending_once(SCOPE, budget()).await.unwrap(),
         Progress::Completed
     );
-    local(&store, &game, ("who", "/스자 전적 새이름"), "u2").await;
+    local(&store, &game, "who", "/스자 전적 새이름", "u2").await;
     let text = reply(&store, "who", "reply").await;
     assert!(text.contains("새이름님의 전적 - 총 1판"), "{text}");
-    local(&store, &game, ("ranking", "/스자 전적 룸"), "reader").await;
+    local(&store, &game, "ranking", "/스자 전적 룸", "reader").await;
     let text = reply(&store, "ranking", "reply").await;
     assert!(text.contains("새이름: 1판"), "{text}");
 }
@@ -260,7 +254,7 @@ async fn room_rank_uses_session_time_and_an_anonymous_label_for_missing_names() 
          (2,'room','after','미래','food',1,0,0,'CORRECT','감',1800000000000,1800000000000,'after')",
         )
         .await;
-    local(&store, &game, ("ranking", "/스자 전적 룸"), "u").await;
+    local(&store, &game, "ranking", "/스자 전적 룸", "u").await;
     let text = reply(&store, "ranking", "reply").await;
     assert!(!text.contains("미래"), "{text}");
     let anonymous = crate::message_templates::sample().fixed("user.anonymous");
@@ -271,8 +265,8 @@ async fn room_rank_uses_session_time_and_an_anonymous_label_for_missing_names() 
 async fn unreadable_nicknames_do_not_stop_the_next_command() {
     let (_dir, store) = setup().await;
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("begin", "/스자 시작 생물"), "a").await;
-    local(&store, &game, ("end", "/스자 포기"), "a").await;
+    local(&store, &game, "begin", "/스자 시작 생물", "a").await;
+    local(&store, &game, "end", "/스자 포기", "a").await;
     store
         .test_execute("UPDATE user_nickname_map SET last_sender=CAST(x'80' AS TEXT)")
         .await;
@@ -281,7 +275,7 @@ async fn unreadable_nicknames_do_not_stop_the_next_command() {
         game.inbox_once(budget()).await.unwrap(),
         Progress::Quarantined
     );
-    local(&store, &game, ("next", "/스자 모델"), "b").await;
+    local(&store, &game, "next", "/스자 모델", "b").await;
 }
 
 #[tokio::test]

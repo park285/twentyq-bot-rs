@@ -368,7 +368,8 @@ impl Publisher {
             return self
                 .settle(
                     attempt,
-                    (ResultKind::Review("invalid_stored_payload"), None),
+                    ResultKind::Review("invalid_stored_payload"),
+                    None,
                     next,
                 )
                 .await;
@@ -382,13 +383,14 @@ impl Publisher {
                 Err(_) => ResultKind::Unknown(None),
             }
         };
-        self.settle(attempt, (outcome, fallback), next).await
+        self.settle(attempt, outcome, fallback, next).await
     }
 
     async fn settle(
         &self,
         attempt: Attempt,
-        (outcome, fallback): (ResultKind, Option<outbox::Staged>),
+        outcome: ResultKind,
+        fallback: Option<outbox::Staged>,
         next: Sweep,
     ) -> Result<Step, Error> {
         let policy = self.policy;

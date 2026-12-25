@@ -33,7 +33,7 @@
 
 `src/bot.rs`의 `ineligible`, `src/store/queue.rs`의 `begin_model` 및 `src/store/commit.rs`의 정산을 대조한다. `pending_continue.sql`에서 다음 질문을 기록할 때만 표식을 초기화한다. 표식 직후 호출 전에 중단돼도 중복 비용 방지를 위해 검토 상태로 둔다.
 
-`src/store/tests/flow.rs`와 `src/runtime/tests/review_e2e.rs`의 중단 복구·정책 제한·2차 LLM 완결·재시작 테스트가 실행 증거다. 통신 횟수는 앱의 전송 시도를 뜻한다. Google 내부 처리, 정확도, 실제 청구 여부, Gemini API와 Vertex AI의 주제 후보 재선정과 대기 안내는 모델 범위 밖이다.
+`src/store/tests/flow.rs`에서 1차 호출 중단 후 복구와 재시작을, `src/store/tests/flow/review.rs`에서 정책 차단과 2차 심사 중단 후 재호출 방지를 확인한다. `src/runtime/tests/review_e2e.rs`는 2차 LLM 완결을 실제 런타임 경로에서 검증한다. 통신 횟수는 앱의 전송 시도를 뜻한다. Google 내부 처리, 정확도, 실제 청구 여부, Gemini API와 Vertex AI의 주제 후보 재선정과 대기 안내는 모델 범위 밖이다.
 
 여러 게임의 정산을 묶어도 `begin_model`은 호출 전에 별도로 커밋한다. `src/store/batch.rs`는 커밋 이후에만 성공을 반환한다. 저장점으로 취소한 게임은 호출 표식을 유지한다. `src/runtime/tests.rs`는 종료 중인 작업자가 다른 게임의 진행 중인 결과를 기다리는지 확인한다.
 
@@ -45,7 +45,7 @@
 
 `ReviewReturn`의 `unanimous`는 승인 세 표가 일치하고 기존의 신뢰할 수 있는 1차 거절·근접 표와 충돌하지 않은 결과로 승리로 정산한다. `other`는 정답 외의 정상 판정(4단계 속성 답변·근접·오답)이다. `conflict`(1차 신뢰 거절·근접 표와 충돌한 만장일치 승인)와 `split`(비만장일치 세 표)은 승리로 정산하지 않고 비승리 판정(`CLOSE`/`REJECT`)으로 완결한다. `notPlayable`은 2차 LLM이 `invalid`·`blocked`·`research`로 판정한 비득점 응답이고 `error`는 시간 초과·전송·형식 오류 응답이다. 임대가 끝났으면 마지막 정산이 불가능하다.
 
-`src/game/judgment.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`와 `src/runtime/tests/review_e2e.rs`에서 후보 없는 연속 질문, 두 작업 임대, 중단 후 인수, 잘못된 응답, 2차 LLM 완결과 정산을 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. `src/store/tests/commit.rs`는 호출 표식이 있는 정산을 첫 쓰기 기한보다 오래 막았다가 풀어 결과가 한 번만 남는지 확인한다. 전체 대기는 정산 제한 시간의 두 배 이내이며 임대 만료 후에는 저장할 수 없다. 선두 처리의 변경은 `PendingHead`에서 따로 다룬다.
+`src/game/judgment.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`는 inbox와 pending 각각에서 호출 표식이 없거나 임대가 끝나면 심사를 거절하는지 확인한다. `src/store/tests/flow/review.rs`와 `src/runtime/tests/review_e2e.rs`에서 후보 없는 연속 질문, 중단 후 인수, 잘못된 응답, 2차 LLM 완결과 정산을 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. `src/store/tests/commit.rs`는 호출 표식이 있는 정산을 첫 쓰기 기한보다 오래 막았다가 풀어 결과가 한 번만 남는지 확인한다. 전체 대기는 정산 제한 시간의 두 배 이내이며 임대 만료 후에는 저장할 수 없다. 선두 처리의 변경은 `PendingHead`에서 따로 다룬다.
 
 ## 강제 종료와 정산 도중 충돌
 

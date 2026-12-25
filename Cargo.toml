@@ -2,7 +2,7 @@
 name = "twentyq-bot"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 license = "Apache-2.0"
 publish = false
 
@@ -52,6 +52,7 @@ tempfile = "3.27.0"
 tokio = { version = "1.54.2", features = ["io-util", "net", "test-util"] }
 
 [profile.release]
+trim-paths = "object"
 lto = "thin"
 codegen-units = 1
 strip = "debuginfo"

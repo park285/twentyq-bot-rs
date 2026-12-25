@@ -7,7 +7,7 @@ async fn renewal_contention_is_counted_without_reissuing_a_paid_question() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(&store, &game, "start", "/스자 시작 생물", "a").await;
     admit(&store, "ask", "/스자 동물인가요", "a").await;
     let limits = Budget {
         lease: Duration::from_millis(450),
@@ -44,7 +44,7 @@ async fn contention_on_the_processing_notice_does_not_discard_the_running_paid_q
     let (decisions, listener) =
         crate::decisions::tests::local_client_with_production_deadline().await;
     let game = bot_with(&store, &[], decisions);
-    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(&store, &game, "start", "/스자 시작 생물", "a").await;
     admit(&store, "ask", "/스자 동물인가요", "a").await;
     let limits = Budget {
         lease: Duration::from_secs(60),
@@ -251,7 +251,7 @@ async fn foreign_id_and_divergent_reissue_never_resume_the_game() {
 }
 
 async fn invalid_round(store: &Arc<Store>, game: &Bot) {
-    local(store, game, ("start", "/스자 시작 생물"), "a").await;
+    local(store, game, "start", "/스자 시작 생물", "a").await;
     store.test_execute(r#"INSERT INTO game_runtime_history(game,chat_id,item,expires_at,created_at)
         SELECT game,chat_id,'{"questionNumber":1,"question":"기록","answer":"unknown","isChain":false}',expires_at,created_at
         FROM game_runtime_sessions"#).await;
@@ -262,7 +262,7 @@ async fn invalid_round(store: &Arc<Store>, game: &Bot) {
 async fn invalid_stored_player_text_is_quarantined_without_stopping_the_worker() {
     let (_temp, store) = setup().await;
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(&store, &game, "start", "/스자 시작 생물", "a").await;
     store
         .test_execute("UPDATE game_runtime_players SET sender=CAST(x'80' AS TEXT)")
         .await;
@@ -272,7 +272,7 @@ async fn invalid_stored_player_text_is_quarantined_without_stopping_the_worker()
         Progress::Quarantined
     );
     assert!(matches!(store.check().await, Err(Error::InvalidData)));
-    local(&store, &game, ("help", "/스자 모델"), "b").await;
+    local(&store, &game, "help", "/스자 모델", "b").await;
 }
 
 #[tokio::test]
@@ -326,12 +326,12 @@ async fn independent_commands_do_not_deserialize_damaged_round_history() {
     let (_dir, store) = setup().await;
     let (game, _) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
     invalid_round(&store, &game).await;
-    local(&store, &game, ("model", "/스자 모델"), "a").await;
+    local(&store, &game, "model", "/스자 모델", "a").await;
     assert!(reply(&store, "model", "reply").await.contains("gemini"));
-    local(&store, &game, ("stats", "/스자 전적"), "a").await;
+    local(&store, &game, "stats", "/스자 전적", "a").await;
     assert!(reply(&store, "stats", "reply").await.contains("총 0판"));
     assert!(matches!(store.check().await, Err(Error::InvalidData)));
-    local(&store, &game, ("reset", "/스자 관리자 전체삭제"), "admin").await;
+    local(&store, &game, "reset", "/스자 관리자 전체삭제", "admin").await;
     store.check().await.unwrap();
 }
 
@@ -341,7 +341,7 @@ async fn force_end_preserves_uncertain_calls_until_retention_or_explicit_reset()
         let (_dir, store) = setup().await;
         store.clock.millis.store(NOW, Ordering::Relaxed);
         let (game, listener) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
-        local(&store, &game, ("s", "/스자 시작 생물"), "a").await;
+        local(&store, &game, "s", "/스자 시작 생물", "a").await;
         admit_legacy(&store, "chain", "/스자 if 생물인가요, 물에 사나요", "a").await;
         evaluate(&game, listener, &property("yes", 0.95), false).await;
         let claim = store
@@ -358,13 +358,13 @@ async fn force_end_preserves_uncertain_calls_until_retention_or_explicit_reset()
                 Progress::Quarantined
             );
         }
-        local(&store, &game, ("end", "/스자 관리자 강제종료"), "admin").await;
+        local(&store, &game, "end", "/스자 관리자 강제종료", "admin").await;
         assert_eq!(
             game.pending_once(SCOPE, budget()).await.unwrap(),
             Progress::Idle
         );
         assert_eq!(uncertain_calls(&store).await, 1);
-        local(&store, &game, ("reset", "/스자 관리자 전체삭제"), "admin").await;
+        local(&store, &game, "reset", "/스자 관리자 전체삭제", "admin").await;
         assert_eq!(uncertain_calls(&store).await, 0);
     }
 }
@@ -447,7 +447,7 @@ async fn an_out_of_range_imported_chain_is_quarantined_before_generating_replies
 async fn unrepresentable_counters_remain_local_to_their_game_or_report() {
     let (_dir, store) = setup().await;
     let (game, _) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "u1").await;
+    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
     store
         .test_execute(
             "UPDATE user_stats SET total_games_started=4294967296,total_games_completed=4294967296;
@@ -455,14 +455,14 @@ async fn unrepresentable_counters_remain_local_to_their_game_or_report() {
         SELECT game,chat_id,4294967296,expires_at,updated_at FROM game_runtime_sessions",
         )
         .await;
-    local(&store, &game, ("stats", "/스자 전적"), "u1").await;
+    local(&store, &game, "stats", "/스자 전적", "u1").await;
     assert!(reply(&store, "stats", "reply").await.contains("오류"));
     admit(&store, "status", "/스자 현황", "u1").await;
     assert_eq!(
         game.inbox_once(budget()).await.unwrap(),
         Progress::Quarantined
     );
-    local(&store, &game, ("model", "/스자 모델"), "u2").await;
+    local(&store, &game, "model", "/스자 모델", "u2").await;
     assert!(reply(&store, "model", "reply").await.contains("gemini"));
 }
 
@@ -609,7 +609,7 @@ async fn a_paid_call_expiring_while_in_flight_is_not_replayed_or_settled_by_the_
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
-    local(&store, &game, ("start", "/스자 시작 생물"), "a").await;
+    local(&store, &game, "start", "/스자 시작 생물", "a").await;
     admit(&store, "lost", "/스자 동물인가요", "a").await;
     let outstanding = async {
         wait_for_paid_question(&store).await;
