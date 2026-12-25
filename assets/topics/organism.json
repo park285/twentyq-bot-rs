@@ -595,6 +595,7 @@
         "source": "twentyq_curated",
         "category": "생물",
         "quality": "generic_common_topic",
+        "answer_scope": "수탕나귀와 암말 사이에서 태어난 포유류 발굽동물입니다. 조류가 아닙니다.",
         "subcategory": "동물"
       }
     },

@@ -118,7 +118,7 @@ Q2 아시아에 있는 장소임? → 아니오
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
 | `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성·2차 심사 모델은 기본 `gemini-helium`, 위치는 `global`만 지원 |
-| `LLM_TIMEOUT_SECONDS` | 생성 요청의 기본값과 최솟값은 60초입니다. 1차 Decisions 요청은 15초로 제한합니다. 두 게임 워커의 시도 시간에 정산 제한 시간의 2배 여유와 2차 심사 제한 시간 12초가 더 필요합니다. |
+| `LLM_TIMEOUT_SECONDS` | 생성 요청의 기본값과 최솟값은 60초입니다. 1차 Decisions 요청은 15초로 제한합니다. 두 게임 워커의 시도 시간(`attempt_timeout`)은 이 값에 정산 제한 시간의 2배와 2차 심사 제한 시간 15초를 더한 값 이상이어야 합니다(기본 시도 85초·정산 5초 프로필에서는 60초만 허용하며, 더 큰 값을 쓰려면 워커 시도·임대 시간도 함께 늘려야 합니다). |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
 

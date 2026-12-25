@@ -6045,6 +6045,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
+        "answer_scope": "콩과 식물의 씨앗인 두류 식재료입니다. 과일이 아닙니다.",
         "subcategory": "식재료"
       }
     },
@@ -8048,6 +8049,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
+        "answer_scope": "동물의 가죽·뼈·연골에서 얻은 콜라겐으로 만든 응고용 식재료입니다. 살코기 요리나 완성된 젤리 과자와 구별합니다.",
         "subcategory": "식재료"
       }
     },

@@ -1634,6 +1634,85 @@ fn spelling_and_scene_rules_follow_each_question_even_in_mixed_batches() {
     }
 }
 
+fn assert_single_prompt_selection(topic: &Topic, question: &str, expects_relation: bool) {
+    let single = serde_json::to_value(Batch::property(topic, question, &[]).unwrap()).unwrap();
+    let scope = single["questions"]["scope"]["instructions"]
+        .as_str()
+        .unwrap();
+    assert!(scope.contains("~X·X~"));
+    assert!(scope.contains("일상적인 판매처"));
+    let text = single["questions"]["answer"]["instructions"]
+        .as_str()
+        .unwrap();
+    assert!(text.contains("‘~X’, ‘X~’"));
+    assert!(text.contains("‘X이다·X인가’"));
+    assert_eq!(
+        text.contains(include_str!("../game/relation_rules.txt")),
+        expects_relation,
+        "{}: {question}",
+        topic.name
+    );
+}
+
+fn assert_prompt_selection(topic: &Topic, candidates: &[String]) {
+    let batch = serde_json::to_value(Batch::hint(topic, candidates, &[]).unwrap()).unwrap();
+    for (i, question) in candidates.iter().enumerate() {
+        let expects_relation = topic.category != Category::Place && i != 3;
+        assert_single_prompt_selection(topic, question, expects_relation);
+        let slot = format!("q{}_answer", i + 1);
+        let hint_text = batch["questions"][slot]["instructions"].as_str().unwrap();
+        assert_eq!(
+            hint_text.contains(include_str!("../game/relation_rules.txt")),
+            expects_relation,
+            "{} hint: {question}",
+            topic.name
+        );
+    }
+}
+
+#[test]
+fn about_metaphor_and_lesson_phrasing_routes_relation_rules_and_common_scale_covers_affixes() {
+    let relation_cases =
+        calibration::Corpus::parse(include_str!("../../examples/relation_cases.jsonl")).unwrap();
+    assert!(relation_cases.requests().len() >= 44);
+    let batch_candidates = [
+        "생물에 관한 사자성어인가요?",
+        "가축에 빗댄 말인가요?",
+        "옛 일화에서 왔나요?",
+        "실수를 경계하는 말인가요?",
+    ]
+    .map(str::to_owned);
+    let isolated_relation_questions = [
+        "생물에 관한 말인가요?",
+        "생물에 관해 말하나요?",
+        "생물에 관하여 말하나요?",
+        "입장에 대한 것인가요?",
+        "입장에 대해 말하나요?",
+        "입장에 대하여 말하나요?",
+        "시간과 무관한가요?",
+        "가축에 빗대 말하나요?",
+        "가축에 빗댄 속담인가요?",
+        "가축에 빗댔나요?",
+        "옛 일화가 있나요?",
+        "삶의 교훈을 주나요?",
+    ];
+    for (category, name) in [
+        (Category::IdiomProverb, "파죽지세"),
+        (Category::Concept, "벌금"),
+        (Category::Place, "공중전화 부스"),
+    ] {
+        let topic = Topic {
+            category,
+            name: name.into(),
+            details: serde_json::Map::new(),
+        };
+        assert_prompt_selection(&topic, &batch_candidates);
+        for question in isolated_relation_questions {
+            assert_single_prompt_selection(&topic, question, category != Category::Place);
+        }
+    }
+}
+
 #[tokio::test]
 async fn hint_batch_fast_paths_single_item_and_routes_mixed_candidates() {
     let single = Batch::hint(&topic(), &["동물인가요?".to_owned()], &[]).unwrap();
