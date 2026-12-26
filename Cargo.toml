@@ -12,21 +12,21 @@ name = "twentyq"
 [dependencies]
 base64ct = { version = "1.8.3", features = ["alloc"] }
 bytes = "1.12.2"
-envutil = { package = "iris-shared-envutil", version = "0.2.1" }
+envutil = { package = "iris-shared-envutil", version = "0.2.2" }
 form_urlencoded = "1.2.3"
 hex = "0.4.3"
 http = "1.6.0"
 http-body = "1.1.0"
 http-body-util = "0.1.5"
-httputil = { package = "iris-shared-httputil", version = "0.2.2" }
+httputil = { package = "iris-shared-httputil", version = "0.2.3" }
 hyper = { version = "1.13.1", default-features = false, features = ["server", "http1"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
 ipnet = "2.12.3"
-iris-h3 = { package = "iris-shared-h3", version = "0.3.4" }
+iris-h3 = { package = "iris-shared-h3", version = "0.3.5" }
 google-cloud-auth = { version = "1.20.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "4f90005e602354666a89849c82cf1f4fea38f81a" }
-jsonv = { package = "iris-shared-jsonv", version = "0.2.1" }
+iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "5b535b698ab8d51add8a9506f5365919a59766ef" }
+jsonv = { package = "iris-shared-jsonv", version = "0.2.2" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
@@ -35,14 +35,14 @@ zeroize = "1.9.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
-sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.2" }
-templates = { package = "iris-shared-templates", version = "0.1.0" }
-templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.0" }
+sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.3" }
+templates = { package = "iris-shared-templates", version = "0.1.1" }
+templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.1" }
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
-workercontract = { package = "iris-shared-workercontract", version = "0.2.2" }
+workercontract = { package = "iris-shared-workercontract", version = "0.2.3" }
 uuid = { version = "1.29.3", features = ["v4"] }
 yaml_serde = "0.10.7"
 
