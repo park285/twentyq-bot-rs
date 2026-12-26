@@ -243,20 +243,46 @@ lean_modules() (
 )
 
 seal_entry_hash() {
-  local entry="$1" pkg pkg_list repo_real target_real
+  local entry="$1" spec lock_rel pkg pkg_list repo_real target_real
   if [[ "$entry" == cargo-lock:* ]]; then
-    pkg="${entry#cargo-lock:}"
-    [[ -f "$REPO_ROOT/Cargo.lock" ]] || { printf 'verify-tools: missing Cargo.lock for %s\n' "$entry" >&2; return 1; }
-    pkg_list="$(awk -v target="$pkg" '
-      $0 == "[[package]]" { name = "" }
-      /^name = "/ { name = substr($0, 9, length($0) - 9) }
-      /^version = "/ && name == target {
-        ver = substr($0, 12, length($0) - 12)
-        printf "%s@%s\n", name, ver
-        found = 1
+    spec="${entry#cargo-lock:}"
+    if [[ "$spec" == *:* ]]; then
+      lock_rel="${spec%%:*}"
+      pkg="${spec#*:}"
+      [[ -n "$lock_rel" && -n "$pkg" && "$pkg" != *:* && "$lock_rel" != /* && "/$lock_rel/" != */../* ]] || {
+        printf 'verify-tools: malformed cargo-lock entry %s\n' "$entry" >&2
+        return 1
       }
-      END { if (!found) exit 1 }
-    ' "$REPO_ROOT/Cargo.lock")" || {
+    else
+      lock_rel="Cargo.lock"
+      pkg="$spec"
+    fi
+    [[ ! -L "$REPO_ROOT/$lock_rel" && -f "$REPO_ROOT/$lock_rel" ]] || {
+      printf 'verify-tools: missing %s for %s\n' "$lock_rel" "$entry" >&2
+      return 1
+    }
+    repo_real="$(realpath -e -- "$REPO_ROOT")" || return 1
+    target_real="$(realpath -e -- "$REPO_ROOT/$lock_rel")" || return 1
+    [[ "$target_real" == "$repo_real"/* ]] || {
+      printf 'verify-tools: lockfile escapes repository %s\n' "$entry" >&2
+      return 1
+    }
+    pkg_list="$(awk -v target="$pkg" '
+      function flush_pkg() {
+        if (in_pkg && name == target) {
+          if (ver == "") exit 2
+          printf "%s\t%s\t%s\t%s\n", name, ver, src, cksum
+          found = 1
+        }
+      }
+      $0 == "[[package]]" { flush_pkg(); in_pkg = 1; name = ""; ver = ""; src = ""; cksum = ""; next }
+      /^\[/ { flush_pkg(); in_pkg = 0; next }
+      in_pkg && /^name = "/ { name = substr($0, 9, length($0) - 9) }
+      in_pkg && /^version = "/ { ver = substr($0, 12, length($0) - 12) }
+      in_pkg && /^source = "/ { src = substr($0, 11, length($0) - 11) }
+      in_pkg && /^checksum = "/ { cksum = substr($0, 13, length($0) - 13) }
+      END { flush_pkg(); if (!found) exit 1 }
+    ' "$REPO_ROOT/$lock_rel")" || {
       printf 'verify-tools: missing cargo-lock entry %s\n' "$entry" >&2
       return 1
     }

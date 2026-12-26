@@ -207,17 +207,18 @@ pub struct Vertex {
 impl Vertex {
     pub(crate) fn for_bot(
         env: &Env,
-        decisions: &crate::decisions::Decisions,
+        timeout: Timeout,
+        transport: (reqwest::Client, HeaderValue),
     ) -> Result<Self, Error> {
         let thinking = ThinkingLevel::from_env(env)?;
         match env.get("LLM_PROVIDER").map(str::trim) {
-            Some("vertex") => return Self::authenticated(env, decisions.timeout),
+            Some("vertex") => return Self::authenticated(env, timeout),
             Some("gemini") | None => (),
             _ => return Err(Error::Config),
         }
         let model = model_name(env, "CHAT_MODEL")?;
-        let timeout = decisions.timeout.duration();
-        let (client, key) = decisions.gemini_transport();
+        let timeout = timeout.duration();
+        let (client, key) = transport;
         let endpoint = format!(
             "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
         );

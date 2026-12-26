@@ -255,7 +255,8 @@ impl ScopePool {
             result => result?,
         };
         let full_page = scopes.len() == limit as usize;
-        for scope in scopes {
+        let total = scopes.len();
+        for (index, scope) in scopes.into_iter().enumerate() {
             if service.stop.is_cancelled() {
                 return Ok(());
             }
@@ -272,6 +273,9 @@ impl ScopePool {
                 (scope, result)
             });
             if self.running.len() == capacity {
+                if !full_page && index + 1 == total {
+                    self.after.clear();
+                }
                 return Ok(());
             }
         }

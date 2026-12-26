@@ -1,5 +1,51 @@
+use crate::category::Category;
 use crate::command::{Command, Condition, Participation, Question};
+use crate::decisions::FailedJudgment;
+use crate::game::Scale;
 use crate::game::round::{Change, Round};
+use crate::scope::digest;
+use serde::{Deserialize, Serialize};
+
+type FailedHistory = Vec<(String, Scale)>;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailedProperty {
+    pub(crate) category: Category,
+    pub(crate) topic_sha256: String,
+    pub(crate) after: usize,
+    pub(crate) history: Option<FailedHistory>,
+    pub(crate) question: String,
+    pub(crate) chain: bool,
+    pub(crate) failure_v1: FailedJudgment,
+}
+
+impl FailedProperty {
+    pub(crate) fn new(
+        round: &Round,
+        question: &str,
+        lane: Lane,
+        failure_v1: FailedJudgment,
+    ) -> Self {
+        let history = round
+            .questions
+            .iter()
+            .map(|q| {
+                q.trace.as_ref()?;
+                Some((q.question.clone(), q.answer))
+            })
+            .collect();
+        Self {
+            category: round.topic.category,
+            topic_sha256: digest(round.topic.name.trim().as_bytes()),
+            after: round.questions.len(),
+            history,
+            question: question.into(),
+            chain: matches!(lane, Lane::Chain { .. }),
+            failure_v1,
+        }
+    }
+}
 use crate::scope::Scope;
 
 mod legacy;
@@ -85,7 +131,7 @@ impl Session {
 
 pub struct Mutation {
     pub change: Change,
-    pub failed_property: Option<Box<crate::store::replay::FailedProperty>>,
+    pub failed_property: Option<Box<FailedProperty>>,
     pub participation: Participation,
 }
 

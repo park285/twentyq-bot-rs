@@ -90,19 +90,28 @@ impl Store {
         };
         let mut work = VecDeque::from(RUNTIME.to_vec());
         let mut deleted = 0;
-        while Instant::now() < end && deleted < MAX_PER_TICK {
-            let Some(sql) = work.pop_front() else { break };
-            let limit = BATCH.min(MAX_PER_TICK - deleted);
-            let count = match self.remove_batch(sql, window, limit).await {
+        while Instant::now() < end && deleted < MAX_PER_TICK && !work.is_empty() {
+            let remaining = MAX_PER_TICK - deleted;
+            let pending = std::mem::take(&mut work);
+            let outcome = self
+                .write_with(
+                    WriteOptions {
+                        priority: Priority::Normal,
+                        deadline: window.end,
+                    },
+                    move |tx, _| purge_round(tx, pending, window.cutoff, remaining),
+                )
+                .await;
+            match outcome {
+                Ok((tx_deleted, next_work)) => {
+                    deleted += tx_deleted;
+                    work = next_work;
+                }
                 Err(Error::Expired) => {
-                    work.push_front(sql);
+                    work = VecDeque::from(RUNTIME.to_vec());
                     break;
                 }
-                result => result?,
-            };
-            deleted += count;
-            if count == limit {
-                work.push_back(sql);
+                Err(error) => return Err(error),
             }
         }
         Ok(Cleanup {
@@ -139,6 +148,33 @@ impl Store {
         }
         Ok(total)
     }
+}
+
+fn purge_round(
+    tx: &Transaction<'_>,
+    mut queue: VecDeque<&'static str>,
+    cutoff: i64,
+    remaining: usize,
+) -> Result<(usize, VecDeque<&'static str>), Error> {
+    let mut tx_deleted = 0_usize;
+    let mut checked = 0_usize;
+    let round = queue.len();
+    while checked < round && tx_deleted < BATCH && tx_deleted < remaining {
+        let Some(sql) = queue.pop_front() else {
+            break;
+        };
+        checked += 1;
+        let limit = BATCH.min(remaining - tx_deleted);
+        let limit_i64 = i64::try_from(limit).map_err(|_| Error::InvalidData)?;
+        let count = tx
+            .prepare_cached(sql)?
+            .execute(params![cutoff, limit_i64])?;
+        tx_deleted += count;
+        if count == limit {
+            queue.push_back(sql);
+        }
+    }
+    Ok((tx_deleted, queue))
 }
 
 pub(super) fn year_ago(millis: i64) -> Result<i64, Error> {
