@@ -72,11 +72,7 @@ pub enum CatalogError {
 
 impl Catalog {
     pub fn load() -> Result<Self, CatalogError> {
-        let mut topics = Vec::new();
-        for source in SOURCES {
-            topics.extend(read_topics(source)?.filter(has_clear_scope));
-        }
-        let catalog = Self::index(topics);
+        let catalog = Self::index(ARCHIVE.active.clone());
         if !catalog.complete() {
             return Err(CatalogError::MissingCategory);
         }
@@ -189,6 +185,7 @@ struct AnswerOwner {
 
 #[derive(Default)]
 struct Archive {
+    active: Vec<Topic>,
     by_hash: BTreeMap<Category, BTreeMap<String, Topic>>,
     excluded: HashSet<(Category, String)>,
     owners: HashMap<String, Option<AnswerOwner>>,
@@ -224,6 +221,9 @@ fn archive() -> Archive {
     let mut archive = Archive::default();
     for source in SOURCES {
         for topic in read_topics(source).expect("embedded topic catalog must be valid") {
+            if has_clear_scope(&topic) {
+                archive.active.push(topic.clone());
+            }
             archive.index_answers(&topic);
             archive
                 .excluded

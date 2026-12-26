@@ -33,20 +33,27 @@ impl Page {
         }
         let needle = folded(query);
         let key = literal_key(query);
-        let matches = |text: &str| {
+        let matches = |text: &str, indexed_key: &str| {
             text.contains(query)
+                || (!key.is_empty()
+                    && if indexed_key.is_empty() {
+                        literal_key(text).contains(&key)
+                    } else {
+                        indexed_key.contains(&key)
+                    })
                 || (!needle.is_empty() && folded(text).contains(&needle))
-                || (!key.is_empty() && literal_key(text).contains(&key))
         };
-        let mut statement = db.prepare_cached(include_str!("../queries/api/synonyms.sql"))?;
-        let mut rows = statement.query([-1, 0])?;
+        let mut statement =
+            db.prepare_cached(include_str!("../queries/api/synonyms_search.sql"))?;
+        let mut rows = statement.query([])?;
         let mut skip = self.offset;
         let limit = usize::try_from(self.limit).unwrap_or(0);
         let mut items = Vec::new();
         while items.len() < limit
             && let Some(row) = rows.next()?
         {
-            if !matches(field(row, 0)?) && !matches(field(row, 1)?) {
+            if !matches(field(row, 0)?, field(row, 3)?) && !matches(field(row, 1)?, field(row, 4)?)
+            {
                 continue;
             }
             if skip > 0 {

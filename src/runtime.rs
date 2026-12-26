@@ -81,7 +81,7 @@ impl Stores {
 pub async fn serve(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
     let decisions = Decisions::configured(env, config.model_timeout)?;
-    let vertex = Vertex::for_bot(env, &decisions)?;
+    let vertex = Vertex::for_bot(env, decisions.timeout, decisions.gemini_transport())?;
     let mut term = signal(SignalKind::terminate()).map_err(|_| Error::Listener)?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| Error::Listener)?;
     let shutdown = async move {

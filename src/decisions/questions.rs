@@ -180,9 +180,7 @@ impl Batch {
                 history: &recent[skip..],
             };
             let batch = Self::encode(&input, property_choices(instructions))?;
-            let size = serde_json::to_vec(&batch)
-                .map_err(|_| Error::InvalidInput)?
-                .len();
+            let size = encoded_size(&batch)?;
             Ok((size <= super::MAX_REQUEST).then_some(batch))
         };
         Self::fit_history(recent.len(), encode)
@@ -225,9 +223,7 @@ impl Batch {
                 history: &recent[skip..],
             };
             let batch = Self::encode(&input, questions.clone())?;
-            let size = serde_json::to_vec(&batch)
-                .map_err(|_| Error::InvalidInput)?
-                .len();
+            let size = encoded_size(&batch)?;
             Ok((size <= super::MAX_REQUEST).then_some(batch))
         };
         Self::fit_history(recent.len(), encode)
@@ -277,6 +273,23 @@ impl Batch {
             questions,
         })
     }
+}
+
+fn encoded_size(value: &impl Serialize) -> Result<usize, Error> {
+    struct Counter(usize);
+    impl std::io::Write for Counter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = Counter(0);
+    serde_json::to_writer(&mut counter, value).map_err(|_| Error::InvalidInput)?;
+    Ok(counter.0)
 }
 
 fn nonempty(text: &str) -> Result<&str, Error> {

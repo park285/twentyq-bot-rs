@@ -388,7 +388,8 @@ impl Vertex {
         decisions: &crate::decisions::Decisions,
         listener: &TcpListener,
     ) -> Self {
-        let mut generator = Self::for_bot(env, decisions).unwrap();
+        let mut generator =
+            Self::for_bot(env, decisions.timeout, decisions.gemini_transport()).unwrap();
         let model = env.get("CHAT_MODEL").unwrap_or("gemini-helium");
         assert_eq!(
             generator.endpoint,
@@ -462,7 +463,11 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
         ("GEMINI_THINKING_LEVEL", "turbo"),
     ] {
         assert!(matches!(
-            Vertex::for_bot(&Env::from_pairs([pair]), &decisions),
+            Vertex::for_bot(
+                &Env::from_pairs([pair]),
+                decisions.timeout,
+                decisions.gemini_transport()
+            ),
             Err(Error::Config)
         ));
     }
@@ -471,19 +476,24 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
         ("CHAT_MODEL", "gemini-helium"),
         ("GEMINI_THINKING_LEVEL", "high"),
     ]);
-    let generator = Vertex::for_bot(&direct, &decisions).unwrap();
+    let generator =
+        Vertex::for_bot(&direct, decisions.timeout, decisions.gemini_transport()).unwrap();
     assert_eq!(generator.thinking.as_str(), "HIGH");
     let invalid_vertex = Env::from_pairs([
         ("LLM_PROVIDER", "vertex"),
         ("GEMINI_THINKING_LEVEL", "turbo"),
     ]);
     assert!(matches!(
-        Vertex::for_bot(&invalid_vertex, &decisions),
+        Vertex::for_bot(
+            &invalid_vertex,
+            decisions.timeout,
+            decisions.gemini_transport()
+        ),
         Err(Error::Config)
     ));
     let vertex = Env::from_pairs([("LLM_PROVIDER", "vertex")]);
     assert!(matches!(
-        Vertex::for_bot(&vertex, &decisions),
+        Vertex::for_bot(&vertex, decisions.timeout, decisions.gemini_transport()),
         Err(Error::Auth)
     ));
 }
