@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::category::Category;
 use crate::command::{Question, TopicRequest};
-use crate::game::round::Round;
+use crate::game::round::{HintStage, Round};
 use crate::game::{Exchange, PlaceKind, Scale, Topic, equality_key};
 use crate::model::Timeout;
 use crate::topics;
@@ -29,7 +29,7 @@ const NARROWED_HINTS: usize = 3;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct HintPlan {
     pub questions: Vec<String>,
-    pub narrowed: bool,
+    pub stage: HintStage,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -68,6 +68,8 @@ impl From<reqwest::Error> for Error {
 struct Prompts {
     invariants: Vec<String>,
     next_question: TaskPrompt,
+    unnarrowed_hint_rule: String,
+    stalled_hint_rule: String,
     final_hint_rule: String,
     select_topic: TaskPrompt,
 }
@@ -198,6 +200,7 @@ pub struct Vertex {
     endpoint: String,
     model: String,
     totals: metrics::Totals,
+    hint_totals: metrics::Totals,
     reviews: review::Totals,
 }
 
@@ -226,6 +229,7 @@ impl Vertex {
             endpoint,
             model,
             totals: metrics::Totals::default(),
+            hint_totals: metrics::Totals::default(),
             reviews: review::Totals::default(),
         })
     }
@@ -284,6 +288,7 @@ impl Vertex {
             endpoint,
             model,
             totals: metrics::Totals::default(),
+            hint_totals: metrics::Totals::default(),
             reviews: review::Totals::default(),
         })
     }
@@ -294,6 +299,8 @@ impl Vertex {
             Backend::Vertex(_) => "vertex",
         };
         self.totals.render(text, provider)?;
+        self.hint_totals
+            .render_prefixed(text, "twentyq_hint_generation")?;
         self.reviews.render(text)
     }
 
@@ -324,7 +331,17 @@ impl Vertex {
         request: Value,
         timeout: Duration,
     ) -> Result<Value, Error> {
-        let raw = tokio::time::timeout(timeout, self.send(request))
+        self.output_with(system, request, timeout, None).await
+    }
+
+    async fn output_with(
+        &self,
+        system: &str,
+        request: Value,
+        timeout: Duration,
+        extra: Option<&metrics::Totals>,
+    ) -> Result<Value, Error> {
+        let raw = tokio::time::timeout(timeout, self.send_with(request, extra))
             .await
             .map_err(|_| Error::Timeout)??;
         let value = jsonv::from_str::<Value>(&raw).map_err(|_| Error::InvalidOutput)?;
@@ -334,12 +351,24 @@ impl Vertex {
         Ok(value)
     }
 
+    #[cfg(test)]
     async fn send(&self, request: Value) -> Result<String, Error> {
+        self.send_with(request, None).await
+    }
+
+    async fn send_with(
+        &self,
+        request: Value,
+        extra: Option<&metrics::Totals>,
+    ) -> Result<String, Error> {
         let request_builder = self
             .backend
             .authorize(self.client.post(&self.endpoint))
             .await?;
         self.totals.start();
+        if let Some(totals) = extra {
+            totals.start();
+        }
         let mut response = request_builder
             .header(CONTENT_TYPE, "application/json")
             .body(request.to_string())
@@ -362,6 +391,9 @@ impl Vertex {
         }
         let mut stream = std::mem::DropGuard::new(stream::Stream::default(), |stream| {
             self.totals.record(stream.usage);
+            if let Some(totals) = extra {
+                totals.record(stream.usage);
+            }
         });
         while let Some(chunk) = response.chunk().await? {
             stream.feed(&chunk)?;
@@ -371,7 +403,8 @@ impl Vertex {
 
     pub(crate) async fn hint_questions(&self, round: &Round) -> Result<HintPlan, Error> {
         let history = round.recent();
-        let narrowed = is_narrowed(&history, &round.wrong.recent);
+        let stage = hint_stage(&history, &round.wrong.recent);
+        let narrowed = stage.is_narrowed();
         let count = if narrowed {
             NARROWED_HINTS
         } else {
@@ -385,9 +418,13 @@ impl Vertex {
             "category": round.topic.category, "subcategory": round.topic.subcategory(),
             "history": history, "wrong_guesses": round.wrong.recent
         });
-        let final_rule = (history.len() == crate::game::round::MAX_QUESTIONS)
-            .then_some(PROMPTS.final_hint_rule.as_str());
-        let system = instructions(&PROMPTS.next_question, final_rule);
+        let stage_rule = match stage {
+            HintStage::Unnarrowed => Some(PROMPTS.unnarrowed_hint_rule.as_str()),
+            HintStage::Stalled => Some(PROMPTS.stalled_hint_rule.as_str()),
+            HintStage::Narrowed => None,
+            HintStage::Exhausted => Some(PROMPTS.final_hint_rule.as_str()),
+        };
+        let system = instructions(&PROMPTS.next_question, stage_rule);
         let thinking = if narrowed {
             self.thinking.max(ThinkingLevel::Medium)
         } else {
@@ -395,12 +432,11 @@ impl Vertex {
         };
         let request = Self::request(&system, &input.to_string(), &schema, thinking);
         let limit = self.timeout.min(crate::model::HINT_QUESTION_TIMEOUT);
-        let value = self.output(&system, request, limit).await?;
+        let value = self
+            .output_with(&system, request, limit, Some(&self.hint_totals))
+            .await?;
         let questions = candidates_from(value, round, &history, count)?;
-        Ok(HintPlan {
-            questions,
-            narrowed,
-        })
+        Ok(HintPlan { questions, stage })
     }
 
     pub(crate) async fn select(
@@ -456,19 +492,43 @@ fn safe_output(value: &Value, system: &str) -> bool {
     }
 }
 
-fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
-    if !wrong_guesses.is_empty() || history.len() >= 22 {
-        return true;
-    }
-    let score: usize = history
+fn positive_score(history: &[Exchange<'_>]) -> usize {
+    history
         .iter()
         .map(|item| match item.answer {
             Scale::Yes => 2,
             Scale::UsuallyYes => 1,
             Scale::UsuallyNo | Scale::No => 0,
         })
-        .sum();
+        .sum()
+}
+
+fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
+    if !wrong_guesses.is_empty() || history.len() >= 22 {
+        return true;
+    }
+    let score = positive_score(history);
     score >= 8 || (history.len() >= 7 && score >= 5)
+}
+
+fn is_stalled(history: &[Exchange<'_>]) -> bool {
+    let trailing_negatives = history.len() >= 4
+        && history[history.len() - 4..]
+            .iter()
+            .all(|item| matches!(item.answer, Scale::No | Scale::UsuallyNo));
+    trailing_negatives || (history.len() >= 6 && positive_score(history) <= 2)
+}
+
+pub(crate) fn hint_stage(history: &[Exchange<'_>], wrong_guesses: &[String]) -> HintStage {
+    if history.len() == crate::game::round::MAX_QUESTIONS {
+        HintStage::Exhausted
+    } else if is_narrowed(history, wrong_guesses) {
+        HintStage::Narrowed
+    } else if is_stalled(history) {
+        HintStage::Stalled
+    } else {
+        HintStage::Unnarrowed
+    }
 }
 
 fn candidates_from(

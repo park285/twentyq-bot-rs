@@ -14,6 +14,7 @@ use super::{Clock, Error, deadline};
 use crate::category::Category;
 use crate::decisions::PropertyTrace;
 use crate::game::Scale;
+use crate::game::round::HintStage;
 use crate::scope::digest;
 
 #[derive(Deserialize, Serialize)]
@@ -52,7 +53,7 @@ pub struct Game {
     pub transcript_v1: Option<Transcript>,
 }
 
-const RETENTION: Duration = Duration::from_hours(7 * 24);
+const RETENTION: Duration = Duration::from_hours(21 * 24);
 
 type Roles = (usize, Option<usize>);
 
@@ -106,6 +107,10 @@ impl Game {
 #[serde(deny_unknown_fields)]
 pub struct Transcript {
     pub hint_after: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_stage: Option<HintStage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_scales: Option<Vec<Scale>>,
     pub questions: Vec<Step>,
 }
 
@@ -144,8 +149,15 @@ impl Transcript {
         if self.questions.len() != game.questions()
             || usize::from(game.hints) != usize::from(self.hint_after.is_some())
             || self.hint_after.is_some_and(|n| n > self.questions.len())
+            || self.hint_stage.is_some() != self.hint_scales.is_some()
         {
             return Err("inconsistent transcript totals");
+        }
+        if let (Some(stage), Some(scales)) = (self.hint_stage, &self.hint_scales) {
+            let max = if stage.is_narrowed() { 1 } else { 2 };
+            if self.hint_after.is_none() || !(1..=max).contains(&scales.len()) {
+                return Err("inconsistent hint metadata");
+            }
         }
         let mut counts = vec![0usize; game.players.len()];
         let mut seen = HashSet::new();
@@ -203,10 +215,14 @@ pub(super) fn save(
             trace: trace.clone(),
         });
     }
+    let hint = round.hints.first();
+    let hint_meta = hint.and_then(|entry| entry.meta.as_ref());
     let data = Stored {
         topic_sha256: digest(round.topic.name.trim().as_bytes()),
         transcript_v1: Transcript {
-            hint_after: round.hints.first().map(|hint| hint.after),
+            hint_after: hint.map(|entry| entry.after),
+            hint_stage: hint_meta.map(|meta| meta.stage),
+            hint_scales: hint_meta.map(|meta| meta.scales.clone()),
             questions,
         },
     };

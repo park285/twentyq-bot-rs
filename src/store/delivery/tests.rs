@@ -302,6 +302,7 @@ fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
     round.hints.push(crate::game::round::Hint {
         text: "밤하늘을 보세요.".into(),
         after: 13,
+        meta: None,
     });
     let skipped = crate::message_templates::sample()
         .render(
@@ -331,6 +332,7 @@ async fn long_status_keeps_latest_chain_answer_last_and_all_history_and_hints_on
     round.hints.push(crate::game::round::Hint {
         text: "밤하늘".into(),
         after: 15,
+        meta: None,
     });
     let last = round.questions.last_mut().unwrap();
     last.chain = true;

@@ -62,4 +62,19 @@ impl Totals {
         }
         Ok(())
     }
+
+    pub fn render_prefixed(&self, text: &mut String, prefix: &str) -> fmt::Result {
+        for (name, counter) in [
+            ("requests", &self.requests),
+            ("observed_usage", &self.observed),
+            ("input_tokens", &self.input),
+            ("cached_tokens", &self.cached),
+            ("output_tokens", &self.output),
+            ("reasoning_tokens", &self.reasoning),
+            ("tokens", &self.total),
+        ] {
+            writeln!(text, "{prefix}_{name}_total {}", counter.load(Relaxed))?;
+        }
+        Ok(())
+    }
 }

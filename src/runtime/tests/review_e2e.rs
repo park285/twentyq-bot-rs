@@ -416,9 +416,34 @@ async fn run_journey(harness: &mut Harness, metrics_addr: SocketAddr) {
     verify_e2e_metrics(metrics_addr).await;
 }
 
+async fn verify_hint_e2e_metrics(metrics_addr: SocketAddr) {
+    let local = reqwest::Client::builder().no_proxy().build().unwrap();
+    let data = local
+        .get(format!("http://{metrics_addr}/metrics"))
+        .bearer_auth("test-only-metrics")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    for expected in [
+        "twentyq_hint_requests_total 3\n",
+        "twentyq_hint_review_requests_total 1\n",
+        "twentyq_hint_generation_requests_total 3\n",
+        "twentyq_hint_decisions_requests_total 2\n",
+        "twentyq_hint_outcomes_total{stage=\"unnarrowed\",composition=\"declined\"} 1\n",
+        "twentyq_hint_outcomes_total{stage=\"unnarrowed\",composition=\"positive_only\"} 1\n",
+        "twentyq_hint_outcomes_total{stage=\"unnarrowed\",composition=\"error\"} 1\n",
+    ] {
+        assert!(data.contains(expected), "{expected}\n{data}");
+    }
+}
+
 async fn run_full_journey(harness: &mut Harness, metrics_addr: SocketAddr, database: &Path) {
     run_journey(harness, metrics_addr).await;
     run_hint_scenarios(harness, database).await;
+    verify_hint_e2e_metrics(metrics_addr).await;
 }
 
 #[test]

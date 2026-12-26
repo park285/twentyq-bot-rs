@@ -434,10 +434,12 @@ mod tests {
                 crate::game::round::Hint {
                     text: "첫째".into(),
                     after: 0,
+                    meta: None,
                 },
                 crate::game::round::Hint {
                     text: "둘째".into(),
                     after: 0,
+                    meta: None,
                 },
             ],
             wrong: WrongGuesses::default(),

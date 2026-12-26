@@ -80,3 +80,39 @@ impl Totals {
         Ok(())
     }
 }
+
+#[derive(Default)]
+pub(super) struct HintTotals {
+    pub calls: AtomicU64,
+    with_usage: AtomicU64,
+    tokens: AtomicU64,
+}
+
+impl HintTotals {
+    pub fn observe<T>(&self, result: &Result<Evaluation<T>, Error>) {
+        if let Ok(evaluation) = result
+            && let Some(usage) = evaluation.usage
+        {
+            self.with_usage.fetch_add(1, Relaxed);
+            self.tokens.fetch_add(usage.total_input_tokens, Relaxed);
+        }
+    }
+
+    pub fn render(&self, text: &mut String) -> fmt::Result {
+        writeln!(
+            text,
+            "twentyq_hint_decisions_requests_total {}",
+            self.calls.load(Relaxed)
+        )?;
+        writeln!(
+            text,
+            "twentyq_hint_decisions_observed_usage_total {}",
+            self.with_usage.load(Relaxed)
+        )?;
+        writeln!(
+            text,
+            "twentyq_hint_decisions_input_tokens_total {}",
+            self.tokens.load(Relaxed)
+        )
+    }
+}

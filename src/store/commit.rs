@@ -12,7 +12,7 @@ use super::{Claim, Error, FailurePolicy, QueueLimits, Store, deadline, outbox, s
 use crate::command::Participation;
 use crate::game::Verdict;
 use crate::game::judgment::PrimaryGuess;
-use crate::game::round::{Change, Guess, Round};
+use crate::game::round::{Change, Guess, HintMeta, Round};
 use crate::turn::{FollowUp, Mutation, Plan, Session, Turn};
 
 const SAVE_COMPLETION: &str = include_str!("queries/save_completion.sql");
@@ -287,7 +287,7 @@ impl Apply<'_> {
         Ok(())
     }
 
-    fn hint(&self, text: &str) -> Result<(), Error> {
+    fn hint(&self, text: &str, meta: &HintMeta) -> Result<(), Error> {
         if self
             .tx
             .execute(SAVE_HINT, params![self.id, self.expires, self.now])?
@@ -301,6 +301,7 @@ impl Apply<'_> {
             answer: text.to_owned(),
             is_chain: false,
             trace: None,
+            hint_meta: self.capture.then(|| meta.clone()),
             user_id: None,
             thought_signature: None,
         })?;
@@ -380,8 +381,8 @@ impl Apply<'_> {
             Change::Guess { text, result } => {
                 self.guess(round.ok_or(Error::Stale)?, text, result)?;
             }
-            Change::Hint(text) => {
-                self.hint(text)?;
+            Change::Hint { text, meta } => {
+                self.hint(text, meta)?;
             }
             Change::Question(answer) => {
                 let count = round.ok_or(Error::Stale)?.questions.len();
@@ -395,6 +396,7 @@ impl Apply<'_> {
                     } else {
                         None
                     },
+                    hint_meta: None,
                     user_id: answer.user.clone(),
                     thought_signature: None,
                 })?;
