@@ -950,7 +950,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.3.6"
-source = "git+https://github.com/park285/iris-client-rs.git?rev=4f90005e602354666a89849c82cf1f4fea38f81a#4f90005e602354666a89849c82cf1f4fea38f81a"
+source = "git+https://github.com/park285/iris-client-rs.git?rev=5b535b698ab8d51add8a9506f5365919a59766ef#5b535b698ab8d51add8a9506f5365919a59766ef"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -972,9 +972,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-envutil"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "296c7e7e076c29d868f4927e8707d8cd3bdef63d248762e42cebd0d4cb5c0dfc"
+checksum = "bc2132eef7ffb7ece097df997e5da8a3a094610e6793762cf8a12e37d4de2532"
 dependencies = [
  "rustix",
  "thiserror",
@@ -983,9 +983,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-h3"
-version = "0.3.4"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8981e553145fa7dd7ec5d85c0681a4abca78c91ff36e142e3b055b14e01a1e7"
+checksum = "51ee45cd7c71c1e198c19280ddd2844fb695650bb721043ab252376cc20482ff"
 dependencies = [
  "bytes",
  "h3",
@@ -1006,22 +1006,21 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-httputil"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7be5e02910baaa99e655ddf1d99aee1fe865c391e5a0f3c0093a002806497dbe"
+checksum = "8b3da64d830dd90bd1a03302e5d224a53734a240c1a24c6173edce29a2b5018f"
 dependencies = [
  "aws-lc-rs",
  "bytes",
  "http-body",
- "http-body-util",
  "thiserror",
 ]
 
 [[package]]
 name = "iris-shared-jsonv"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8db52c89d46ff89dc2af0c2d481b981410e8eb33c7264c4812b903af37878048"
+checksum = "1b7dadb813457a0dda295fb1472d888082c695e28c4ed7553ea0b45c26575869"
 dependencies = [
  "serde",
  "thiserror",
@@ -1029,9 +1028,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-sqlitedb"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbf4155d6571dce50485fb73d6a7a523f39df353cdc82a344099ab64d6c67f92"
+checksum = "c572de9576e86ec8f81dbbfffa13b54999733634adee8d1cce27a28a953741e3"
 dependencies = [
  "aws-lc-rs",
  "rusqlite",
@@ -1043,9 +1042,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-templates"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "323328cb741719927673a52b266264b13a43d2b36c3a10fe9e1bc17df172bf80"
+checksum = "b1976cecc639747b7f3730c5db65bd82d49ead09dab91bc0723c543ad3771169"
 dependencies = [
  "serde",
  "serde_json",
@@ -1054,9 +1053,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-templates-sqlite"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "813d451ea8c61acaf70e52536521b2296077d951936127b040dc4f578e68d522"
+checksum = "075c21fe4310fe1def5827f9038d3042235c0635d2dfd54b30f98e1a7ec26610"
 dependencies = [
  "aws-lc-rs",
  "iris-shared-sqlitedb",
@@ -1071,9 +1070,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-workercontract"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3d30dd2eb4d5980f972d8edb7ab37b58f46585651619c4a49c9a05f7ccf5dd4"
+checksum = "7b35fef158a4a61d0b127c668ac96570dbf7f6fa6cfdedb9a694e982d7508cf4"
 dependencies = [
  "aws-lc-rs",
  "bytes",
