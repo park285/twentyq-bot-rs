@@ -56,6 +56,12 @@ pub(super) struct HistoryItem {
     pub is_chain: bool,
     #[serde(rename = "replayTraceV1", skip_serializing_if = "Option::is_none")]
     pub trace: Option<crate::decisions::PropertyTrace>,
+    #[serde(
+        rename = "hintMetaV1",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub hint_meta: Option<crate::game::round::HintMeta>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -98,10 +104,16 @@ fn history(db: &Connection, id: &str, now: i64) -> Result<History, Error> {
                 trace: item.trace,
                 user: item.user_id,
             }),
-            -1 => hints.push(Hint {
-                text: item.answer,
-                after: questions.len(),
-            }),
+            -1 => {
+                if item.hint_meta.as_ref().is_some_and(|meta| !meta.valid()) {
+                    return Err(Error::InvalidData);
+                }
+                hints.push(Hint {
+                    text: item.answer,
+                    after: questions.len(),
+                    meta: item.hint_meta,
+                });
+            }
             _ => return Err(Error::InvalidData),
         }
     }

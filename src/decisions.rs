@@ -212,6 +212,7 @@ impl Screening<Scale, PropertyEvidence> {
 
 pub struct Decisions {
     totals: metrics::Totals,
+    hint_totals: metrics::HintTotals,
     pub(crate) timeout: Timeout,
     decision_timeout: Duration,
     client: Client,
@@ -263,6 +264,7 @@ impl Decisions {
         key.set_sensitive(true);
         Ok(Self {
             totals: metrics::Totals::default(),
+            hint_totals: metrics::HintTotals::default(),
             timeout,
             decision_timeout: timeout.duration().min(crate::model::DECISION_TIMEOUT),
             client,
@@ -320,13 +322,14 @@ impl Decisions {
     ) -> Result<HintOutcome, Error> {
         let batch = Batch::hint(topic, candidates, history)?;
         let mut selected = None;
-        let evaluation = self.evaluate(&batch).await.and_then(|response| {
+        let evaluation = self.evaluate(&batch, true).await.and_then(|response| {
             let routes = response.hint_routes(candidates.len(), self.thresholds)?;
             let (assessment, outcome) = resolve_hint_routes(topic, candidates, history, &routes)?;
             selected = Some(outcome);
             Ok(response.evaluation(assessment))
         });
         self.totals.observe(&evaluation);
+        self.hint_totals.observe(&evaluation);
         evaluation?;
         selected.ok_or(Error::InvalidResponse)
     }
@@ -338,7 +341,7 @@ impl Decisions {
         route: Classifier<T, E>,
     ) -> Result<Screening<T, E>, Error> {
         let mut routed = None;
-        let evaluation = self.evaluate(&batch).await.and_then(|response| {
+        let evaluation = self.evaluate(&batch, false).await.and_then(|response| {
             let decision = route(&response, thresholds)?;
             let assessment = decision.assessment();
             let evaluation = response.evaluation(assessment);
@@ -360,10 +363,11 @@ impl Decisions {
     }
 
     pub fn write_metrics(&self, text: &mut String) -> std::fmt::Result {
-        self.totals.render(text)
+        self.totals.render(text)?;
+        self.hint_totals.render(text)
     }
 
-    async fn evaluate(&self, batch: &Batch) -> Result<response::Validated, Error> {
+    async fn evaluate(&self, batch: &Batch, hint: bool) -> Result<response::Validated, Error> {
         let endpoint = ENDPOINT;
         #[cfg(test)]
         let endpoint = self.test_endpoint.as_deref().unwrap_or(endpoint);
@@ -374,6 +378,11 @@ impl Decisions {
         self.totals
             .calls
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if hint {
+            self.hint_totals
+                .calls
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         let response = self
             .client
             .post(endpoint)

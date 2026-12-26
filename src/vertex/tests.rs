@@ -133,7 +133,7 @@ async fn hint_question_receives_only_what_the_players_can_see() {
         serve_with_thinking(&listener, &response, "MEDIUM")
     );
     let plan = plan.unwrap();
-    assert!(plan.narrowed);
+    assert_eq!(plan.stage, HintStage::Narrowed);
     assert_eq!(
         plan.questions,
         ["물에 사나요?", "알을 낳나요?", "날 수 있나요?"]
@@ -419,9 +419,15 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
         serve_json(&listener, 200, "text/event-stream", &body)
     );
     let plan = plan.unwrap();
-    assert!(!plan.narrowed);
+    assert_eq!(plan.stage, HintStage::Unnarrowed);
     assert_eq!(plan.questions[0], "밤에 활동하나요?");
     assert_eq!(plan.questions.len(), 4);
+    assert!(
+        request["systemInstruction"]["parts"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains(&PROMPTS.unnarrowed_hint_rule)
+    );
     assert_eq!(
         request["generationConfig"]["responseJsonSchema"]["properties"]["questions"]["maxItems"],
         4
@@ -439,7 +445,8 @@ async fn developer_api_is_the_default_and_reuses_the_decision_key_without_adc() 
     );
     let mut metrics = String::new();
     generator.write_metrics(&mut metrics).unwrap();
-    assert!(metrics.contains("twentyq_gemini_requests_total 1"));
+    assert!(metrics.contains("twentyq_gemini_requests_total 1\n"));
+    assert!(metrics.contains("twentyq_hint_generation_requests_total 1\n"));
     assert!(!metrics.contains("twentyq_vertex"));
 }
 
@@ -527,6 +534,134 @@ fn narrowed_detection_separates_early_boards_from_converged_states() {
     assert!(is_narrowed(&items(&[Scale::No]), &["강아지".into()]));
 }
 
+#[test]
+fn hint_stage_distinguishes_unnarrowed_stalled_narrowed_and_exhausted_boards() {
+    let items = |answers: &[Scale]| {
+        answers
+            .iter()
+            .copied()
+            .map(|answer| Exchange {
+                question: "질문인가요?",
+                answer,
+            })
+            .collect::<Vec<_>>()
+    };
+    let trailing_four = [
+        Scale::Yes,
+        Scale::No,
+        Scale::UsuallyNo,
+        Scale::No,
+        Scale::No,
+    ];
+    let six_low_score = [
+        Scale::No,
+        Scale::No,
+        Scale::Yes,
+        Scale::No,
+        Scale::No,
+        Scale::No,
+    ];
+    let six_mid_score = [
+        Scale::No,
+        Scale::No,
+        Scale::Yes,
+        Scale::No,
+        Scale::UsuallyYes,
+        Scale::No,
+    ];
+    for (answers, expected) in [
+        (&[][..], HintStage::Unnarrowed),
+        (&[Scale::No; 3], HintStage::Unnarrowed),
+        (&six_mid_score, HintStage::Unnarrowed),
+        (&[Scale::No; 4], HintStage::Stalled),
+        (&trailing_four, HintStage::Stalled),
+        (&six_low_score, HintStage::Stalled),
+        (&[Scale::No; 21], HintStage::Stalled),
+        (&[Scale::No; 22], HintStage::Narrowed),
+        (&[Scale::Yes; 4], HintStage::Narrowed),
+        (
+            &[Scale::No; crate::game::round::MAX_QUESTIONS],
+            HintStage::Exhausted,
+        ),
+    ] {
+        assert_eq!(hint_stage(&items(answers), &[]), expected);
+    }
+    assert_eq!(
+        hint_stage(&items(&[Scale::No; 4]), &["강아지".into()]),
+        HintStage::Narrowed
+    );
+}
+
+#[tokio::test]
+async fn stalled_and_exhausted_hints_attach_stage_specific_rules_without_altering_narrowed() {
+    let (decisions, listener) = crate::decisions::tests::local_client().await;
+    let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
+    let four =
+        json!({"questions":["밤에 활동하나요?","물에 사나요?","알을 낳나요?","초식인가요?"]});
+    let four_body = format!(
+        "data: {}\n\n",
+        json!({"candidates":[{"content":{"parts":[{"text":four.to_string()}]},"finishReason":"STOP"}],"usageMetadata":{"inputTokenCount":10,"totalTokenCount":25}})
+    );
+    let mut stalled = round(topic());
+    for i in 0..4 {
+        stalled.questions.push(crate::game::round::QuestionRecord {
+            question: format!("질문{i}인가요?"),
+            answer: Scale::No,
+            trace: None,
+            chain: false,
+            user: None,
+        });
+    }
+    let (plan, (_, stalled_req)) = tokio::join!(
+        generator.hint_questions(&stalled),
+        serve_json(&listener, 200, "text/event-stream", &four_body)
+    );
+    let plan = plan.unwrap();
+    assert_eq!(plan.stage, HintStage::Stalled);
+    assert_eq!(plan.questions.len(), 4);
+    let stalled_sys = stalled_req["systemInstruction"]["parts"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(stalled_sys.contains(&PROMPTS.stalled_hint_rule));
+    assert!(!stalled_sys.contains(&PROMPTS.unnarrowed_hint_rule));
+    assert_eq!(
+        stalled_req["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+        "LOW"
+    );
+
+    let three = json!({"questions":["밤에 활동하나요?","물에 사나요?","알을 낳나요?"]});
+    let three_body = format!(
+        "data: {}\n\n",
+        json!({"candidates":[{"content":{"parts":[{"text":three.to_string()}]},"finishReason":"STOP"}]})
+    );
+    let mut exhausted = round(topic());
+    for i in 0..crate::game::round::MAX_QUESTIONS {
+        exhausted
+            .questions
+            .push(crate::game::round::QuestionRecord {
+                question: format!("질문{i}인가요?"),
+                answer: Scale::No,
+                trace: None,
+                chain: false,
+                user: None,
+            });
+    }
+    let (plan, (_, exhausted_req)) = tokio::join!(
+        generator.hint_questions(&exhausted),
+        serve_json(&listener, 200, "text/event-stream", &three_body)
+    );
+    assert_eq!(plan.unwrap().stage, HintStage::Exhausted);
+    let exhausted_sys = exhausted_req["systemInstruction"]["parts"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(exhausted_sys.contains(&PROMPTS.final_hint_rule));
+    assert!(!exhausted_sys.contains(&PROMPTS.stalled_hint_rule));
+    let mut metrics = String::new();
+    generator.write_metrics(&mut metrics).unwrap();
+    assert!(metrics.contains("twentyq_hint_generation_requests_total 2\n"));
+    assert!(metrics.contains("twentyq_hint_generation_tokens_total 25\n"));
+}
+
 #[tokio::test]
 async fn hint_escalates_thinking_only_for_narrowed_rounds_and_preserves_high() {
     let (decisions, listener) = crate::decisions::tests::local_client().await;
@@ -564,8 +699,14 @@ async fn hint_escalates_thinking_only_for_narrowed_rounds_and_preserves_high() {
         serve_json(&listener, 200, "text/event-stream", &body)
     );
     let q1 = q1.unwrap();
-    assert!(q1.narrowed);
+    assert_eq!(q1.stage, HintStage::Narrowed);
     assert_eq!(q1.questions[0], "밤에 활동하나요?");
+    let narrowed_sys = req_med["systemInstruction"]["parts"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(!narrowed_sys.contains(&PROMPTS.unnarrowed_hint_rule));
+    assert!(!narrowed_sys.contains(&PROMPTS.stalled_hint_rule));
+    assert!(!narrowed_sys.contains(&PROMPTS.final_hint_rule));
     assert_eq!(
         req_med["generationConfig"]["thinkingConfig"]["thinkingLevel"],
         "MEDIUM"

@@ -19,6 +19,9 @@ use crate::vertex::{self, Vertex};
 use templates_sqlite::Snapshot;
 
 mod answer;
+mod hint;
+#[cfg(test)]
+mod tests;
 
 pub struct Models {
     pub decisions: Decisions,
@@ -131,6 +134,7 @@ pub struct Bot {
     catalog: Catalog,
     decisions: Decisions,
     vertex: Vertex,
+    hints: hint::HintMetrics,
     queue: QueueLimits,
 }
 
@@ -173,6 +177,7 @@ impl Bot {
             catalog: Catalog::load()?,
             decisions: models.decisions,
             vertex: models.vertex,
+            hints: hint::HintMetrics::default(),
             queue,
         })
     }
@@ -223,7 +228,8 @@ impl Bot {
 
     pub(crate) fn write_metrics(&self, text: &mut String) -> std::fmt::Result {
         self.decisions.write_metrics(text)?;
-        self.vertex.write_metrics(text)
+        self.vertex.write_metrics(text)?;
+        self.hints.render(text)
     }
 
     pub(crate) async fn run(&self, job: Option<Claim>, budget: Budget) -> Result<Progress, Error> {
@@ -631,43 +637,59 @@ impl Bot {
                 ],
             )?));
         }
+        let history = round.recent();
+        let stage = vertex::hint_stage(&history, &round.wrong.recent);
         self.store.begin_model(claim).await?;
+        let mut attempt = self.hints.begin(stage);
         let plan = self.vertex.hint_questions(round).await?;
         self.store.check_review_lease(claim).await?;
         let screened = match self
             .decisions
-            .screen_hint(&round.topic, &plan.questions, &round.recent())
+            .screen_hint(&round.topic, &plan.questions, &history)
             .await
         {
             Err(decisions::Error::Blocked | decisions::Error::InvalidInput) => {
+                attempt.set_outcome(hint::HintComposition::Declined);
                 return Ok(Plan::reply(messages.fixed("error.generic_error")));
             }
             screened => screened?,
         };
-        let hint = match screened {
-            decisions::HintOutcome::Judged(judged) => render_hint_choices(&judged, plan.narrowed),
+        let rendered = match screened {
+            decisions::HintOutcome::Judged(judged) => hint::select(&judged, plan.stage),
             decisions::HintOutcome::Review {
                 question,
                 evidence,
                 input,
             } => {
                 self.store.check_review_lease(claim).await?;
+                self.hints.record_review();
                 let Resolved::Judged(answer) = self
                     .vertex
                     .review_property(evidence, round.topic.category, &input)
                     .await?
                 else {
+                    attempt.set_outcome(hint::HintComposition::Declined);
                     return Ok(Plan::reply(messages.fixed("error.generic_error")));
                 };
-                format_hint_pair(&question, answer)
+                hint::single(&question, answer, plan.stage)
             }
             decisions::HintOutcome::Declined => {
+                attempt.set_outcome(hint::HintComposition::Declined);
                 return Ok(Plan::reply(messages.fixed("error.generic_error")));
             }
         };
-        let message =
-            messages.render("hint.generated", &[("hintNumber", "1"), ("content", &hint)])?;
-        Ok(Plan::new(Change::Hint(hint), vec![Reply::Text(message)]))
+        attempt.set_outcome(rendered.composition);
+        let message = messages.render(
+            "hint.generated",
+            &[("hintNumber", "1"), ("content", &rendered.text)],
+        )?;
+        Ok(Plan::new(
+            Change::Hint {
+                text: rendered.text,
+                meta: rendered.meta,
+            },
+            vec![Reply::Text(message)],
+        ))
     }
 
     fn vote(&self, messages: &Messages<'_>, round: &Round, result: VoteResult) -> Rendered<Plan> {
@@ -756,54 +778,17 @@ fn admin_plan(messages: &Messages<'_>, command: Admin, round: Option<&Round>) ->
     })
 }
 
-const fn is_positive_hint(scale: crate::game::Scale) -> bool {
-    matches!(
-        scale,
-        crate::game::Scale::Yes | crate::game::Scale::UsuallyYes
-    )
-}
-
-fn format_hint_pair(question: &str, answer: crate::game::Scale) -> String {
-    format!("{question} → {}", answer.text())
-}
-
-fn select_second_hint(
-    first: crate::game::Scale,
-    rest: &[(String, crate::game::Scale)],
-) -> &(String, crate::game::Scale) {
-    let (preferred, fallback) = if is_positive_hint(first) {
-        (crate::game::Scale::No, crate::game::Scale::UsuallyNo)
-    } else {
-        (crate::game::Scale::Yes, crate::game::Scale::UsuallyYes)
-    };
-    rest.iter()
-        .find(|(_, scale)| *scale == preferred)
-        .or_else(|| rest.iter().find(|(_, scale)| *scale == fallback))
-        .unwrap_or(&rest[0])
-}
-
+#[cfg(test)]
 pub(crate) fn render_hint_choices(
     judged: &[(String, crate::game::Scale)],
     narrowed: bool,
 ) -> String {
-    let (first_q, first_a) = &judged[0];
-    if narrowed || judged.len() == 1 {
-        return format_hint_pair(first_q, *first_a);
-    }
-    let (second_q, second_a) = select_second_hint(*first_a, &judged[1..]);
-    if !is_positive_hint(*first_a) && is_positive_hint(*second_a) {
-        format!(
-            "{} · {}",
-            format_hint_pair(second_q, *second_a),
-            format_hint_pair(first_q, *first_a)
-        )
+    let stage = if narrowed {
+        crate::game::round::HintStage::Narrowed
     } else {
-        format!(
-            "{} · {}",
-            format_hint_pair(first_q, *first_a),
-            format_hint_pair(second_q, *second_a)
-        )
-    }
+        crate::game::round::HintStage::Unnarrowed
+    };
+    hint::select(judged, stage).text
 }
 
 #[cfg(test)]

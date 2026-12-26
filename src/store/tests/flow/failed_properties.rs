@@ -383,3 +383,60 @@ async fn capture_deadline_controls_both_failure_and_completion_at_the_boundary()
         );
     }
 }
+
+#[tokio::test]
+async fn replay_transcripts_and_failures_retain_for_three_weeks() {
+    const THREE_WEEKS_MS: i64 = 21 * 24 * 60 * 60 * 1_000;
+    const ONE_WEEK_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+    let (_dir, store) = setup().await;
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    let (game, primary) = bot(&store, WINDOW).await;
+    local(&store, &game, "start", "/스자 시작", "a").await;
+    let round = store
+        .round(SCOPE.into(), "a".into())
+        .await
+        .unwrap()
+        .unwrap();
+    admit(&store, "error", "/스자 사람이 쓰니?", "a").await;
+    let (result, _) = tokio::join!(game.inbox_once(budget()), serve(primary, 503, ""));
+    assert_eq!(result.unwrap(), Progress::Completed);
+    local(
+        &store,
+        &game,
+        "finish",
+        &format!("/스자 정답 {}", round.topic.name),
+        "a",
+    )
+    .await;
+    let expiries = store
+        .db
+        .read(|db| -> Result<(i64, i64), Error> {
+            Ok(db.query_one(
+                "SELECT (SELECT expires_at FROM game_replay_transcripts),
+            (SELECT expires_at FROM game_replay_failures)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(expiries, (NOW + THREE_WEEKS_MS, NOW + THREE_WEEKS_MS));
+    store
+        .clock
+        .millis
+        .store(NOW + ONE_WEEK_MS, Ordering::Relaxed);
+    store.cleanup().await.unwrap();
+    check_capture_counts(&store, 1, 1).await;
+    store
+        .clock
+        .millis
+        .store(NOW + THREE_WEEKS_MS - 1, Ordering::Relaxed);
+    store.cleanup().await.unwrap();
+    check_capture_counts(&store, 1, 1).await;
+    store
+        .clock
+        .millis
+        .store(NOW + THREE_WEEKS_MS, Ordering::Relaxed);
+    assert!(store.cleanup().await.unwrap().deleted >= 2);
+    check_capture_counts(&store, 0, 0).await;
+}

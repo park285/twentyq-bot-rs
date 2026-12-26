@@ -68,9 +68,64 @@ pub struct QuestionRecord {
     pub user: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HintStage {
+    Unnarrowed,
+    Stalled,
+    Narrowed,
+    Exhausted,
+}
+
+impl HintStage {
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Unnarrowed,
+        Self::Stalled,
+        Self::Narrowed,
+        Self::Exhausted,
+    ];
+
+    pub(crate) const fn index(self) -> usize {
+        match self {
+            Self::Unnarrowed => 0,
+            Self::Stalled => 1,
+            Self::Narrowed => 2,
+            Self::Exhausted => 3,
+        }
+    }
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Unnarrowed => "unnarrowed",
+            Self::Stalled => "stalled",
+            Self::Narrowed => "narrowed",
+            Self::Exhausted => "exhausted",
+        }
+    }
+
+    pub(crate) const fn is_narrowed(self) -> bool {
+        matches!(self, Self::Narrowed | Self::Exhausted)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HintMeta {
+    pub stage: HintStage,
+    pub scales: Vec<Scale>,
+}
+
+impl HintMeta {
+    pub(crate) fn valid(&self) -> bool {
+        let max = if self.stage.is_narrowed() { 1 } else { 2 };
+        (1..=max).contains(&self.scales.len())
+    }
+}
+
 pub struct Hint {
     pub text: String,
     pub after: usize,
+    pub meta: Option<HintMeta>,
 }
 
 pub const MAX_QUESTIONS: usize = 40;
@@ -233,7 +288,7 @@ pub enum Change {
     None,
     Start(Topic),
     Question(QuestionRecord),
-    Hint(String),
+    Hint { text: String, meta: HintMeta },
     Guess { text: String, result: Guess },
     Ballot(Ballot),
     Surrender,

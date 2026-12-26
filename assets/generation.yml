@@ -17,6 +17,10 @@ next_question:
     - "For idioms and proverbs ask when or why a speaker would use the expression, not which words, objects or actions appear in it. Even after a run of spelling questions, never ask about letters, initial consonants, or character counts."
     - "Use ordinary knowledge shared by casual Korean players in their 20s and 30s. Avoid questions that depend on recent events or exact numbers."
 
+unnarrowed_hint_rule: "Assign four distinct roles across the 4 questions in order: Q1 splits the remaining plausible candidates as evenly as possible along a broad axis; Q2 probes an intrinsic nature, composition, or defining trait suited to the category; Q3 probes a context, setting, occasion, or typical experience suited to the category; Q4 probes a non-trivial property likely true of multiple remaining plausible candidates given history, without generic familiarity truths or clues that practically identify one target."
+
+stalled_hint_rule: "Recent answers have been mostly negative and players need a concrete positive lead. Across the 4 questions in order: Q1 and Q2 probe two distinct unexplored broad branches; Q3 and Q4 probe two independent, non-trivial properties likely true of multiple remaining plausible candidates (concrete capabilities, traits, contexts, or effects), without generic familiarity truths or clues that practically identify one target."
+
 final_hint_rule: "No questions remain after this hint. Instead of seeking an even split, give players a positive lead: ask about three different concrete capabilities, effects or situations that are likely true of several remaining possibilities. Prefer factual yes/no questions about what can happen or when something can be used, not how often it happens. Keep every clue useful but indirect. Do not turn a definition, the wording of a name, or an expression's literal scene or specific lesson into a question."
 
 select_topic:

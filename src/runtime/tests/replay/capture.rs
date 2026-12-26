@@ -103,7 +103,10 @@ async fn hint_and_surrender_retain_the_actual_topic_and_review_positions() {
     game.players[1].won = false;
     game.players[0].wrong = 1;
     game.hints = 1;
-    game.transcript_v1.as_mut().unwrap().hint_after = Some(4);
+    let script = game.transcript_v1.as_mut().unwrap();
+    script.hint_after = Some(4);
+    script.hint_stage = Some(crate::game::round::HintStage::Unnarrowed);
+    script.hint_scales = Some(vec![crate::game::Scale::Yes, crate::game::Scale::No]);
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
     let output = dir.path().join("replay.jsonl");
     let calls = timeout(Duration::from_secs(60), play(&game, None, Some(&output)))
@@ -112,6 +115,8 @@ async fn hint_and_surrender_retain_the_actual_topic_and_review_positions() {
     calls.check(&game, false);
     let file = std::fs::read_to_string(output).unwrap();
     assert!(!file.contains("띠리링") && !file.contains("연습용 오답"));
+    assert!(file.contains("\"hint_stage\":\"unnarrowed\""));
+    assert!(file.contains("\"hint_scales\":[\"예\",\"아니오\"]"));
     let restored = Game::parse(file.trim()).unwrap();
     assert!(
         serde_json::to_value(&game)
@@ -119,6 +124,60 @@ async fn hint_and_surrender_retain_the_actual_topic_and_review_positions() {
             .eq(&serde_json::to_value(&restored).unwrap())
     );
     run_game(0, &restored, None).await;
+}
+
+#[test]
+fn legacy_transcript_with_hint_but_without_hint_metadata_still_parses() {
+    let mut game = observatory();
+    game.hints = 1;
+    game.transcript_v1.as_mut().unwrap().hint_after = Some(4);
+    let raw = serde_json::to_string(&game).unwrap();
+    assert!(!raw.contains("hint_stage") && !raw.contains("hint_scales"));
+    let parsed = Game::parse(&raw).unwrap();
+    let script = parsed.transcript_v1.unwrap();
+    assert_eq!(script.hint_after, Some(4));
+    assert_eq!(script.hint_stage, None);
+    assert_eq!(script.hint_scales, None);
+}
+
+#[test]
+fn invalid_hint_metadata_combinations_are_rejected() {
+    let mut with_hint = observatory();
+    with_hint.hints = 1;
+    with_hint.transcript_v1.as_mut().unwrap().hint_after = Some(4);
+    let base_hint = serde_json::to_value(&with_hint).unwrap();
+    let base_none = serde_json::to_value(observatory()).unwrap();
+    for (template, stage, scales) in [
+        (&base_none, Some(json!("unnarrowed")), Some(json!(["예"]))),
+        (&base_hint, Some(json!("unnarrowed")), None),
+        (&base_hint, None, Some(json!(["예"]))),
+        (&base_hint, Some(json!("unnarrowed")), Some(json!([]))),
+        (
+            &base_hint,
+            Some(json!("unnarrowed")),
+            Some(json!(["예", "아니오", "예"])),
+        ),
+        (
+            &base_hint,
+            Some(json!("narrowed")),
+            Some(json!(["예", "아니오"])),
+        ),
+        (
+            &base_hint,
+            Some(json!("exhausted")),
+            Some(json!(["예", "아니오"])),
+        ),
+    ] {
+        let mut bad = template.clone();
+        let object = bad["transcript_v1"].as_object_mut().unwrap();
+        if let Some(value) = stage {
+            object.insert("hint_stage".into(), value);
+        }
+        if let Some(value) = scales {
+            object.insert("hint_scales".into(), value);
+        }
+        assert!(Game::parse(&bad.to_string()).is_err());
+    }
 }
 
 #[test]
