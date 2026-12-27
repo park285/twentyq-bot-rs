@@ -233,6 +233,15 @@ pub struct Sweep {
 }
 
 impl Sweep {
+    fn expiry_pages(mut self) -> [Self; 2] {
+        let first = Self {
+            remaining: self.remaining.min(1),
+            ..self.clone()
+        };
+        self.remaining -= first.remaining;
+        [first, self]
+    }
+
     fn permits_claim(&self) -> bool {
         self.remaining > 0 && !self.stop.is_cancelled() && tokio::time::Instant::now() < self.end
     }
@@ -416,10 +425,19 @@ impl Publisher {
             .await
     }
 
-    pub(crate) async fn expire_due(&self, mut limit: Sweep) -> Result<(), Error> {
+    pub(crate) async fn expire_due(&self, limit: Sweep) -> Result<(), Error> {
+        for page in limit.expiry_pages() {
+            if !self.expire_page(page).await? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    async fn expire_page(&self, mut limit: Sweep) -> Result<bool, Error> {
         let policy = self.policy;
         if !limit.permits_claim() {
-            return Ok(());
+            return Ok(false);
         }
         let bounds = policy.expiry_bounds(self.store.now()?, i64::from(limit.remaining))?;
         let mut candidates = self
@@ -433,7 +451,7 @@ impl Publisher {
             })
             .await?;
         if candidates.is_empty() || !limit.permits_claim() {
-            return Ok(());
+            return Ok(false);
         }
         let prefix = self.prefix.clone();
         let outcomes = self
@@ -463,11 +481,12 @@ impl Publisher {
                 Ok(outcomes)
             })
             .await?;
+        let progressed = !outcomes.is_empty();
         for delivery in outcomes {
             let result = Ok((delivery, Ok(None)));
             report_delivery(|line| LOG.send(line), "not_attempted", &result);
         }
-        Ok(())
+        Ok(progressed)
     }
 
     async fn claim(&self, sweep: Sweep) -> Result<Option<Selected>, Error> {

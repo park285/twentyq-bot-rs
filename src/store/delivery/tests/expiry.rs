@@ -94,6 +94,7 @@ async fn expiry_reconsiders_unblocked_replies_in_due_order() {
     let (_dir, publisher) = setup_reply(vec![
         Reply::Text("먼저".into()),
         Reply::Text("다음".into()),
+        Reply::Text("셋째".into()),
         Reply::Text("마지막".into()),
     ])
     .await;
@@ -103,11 +104,11 @@ async fn expiry_reconsiders_unblocked_replies_in_due_order() {
             "
         UPDATE iris_reply_outbox SET expires_at=created_at+45000,available_at=created_at-ordinal;
         UPDATE iris_reply_outbox SET phase='chain_reply',ordinal=0,
-            client_request_id='twentyq:v1:msg:chain_reply:0' WHERE ordinal=2;
+            client_request_id='twentyq:v1:msg:chain_reply:0' WHERE ordinal=3;
     ",
         )
         .await;
-    publisher.expire_due(sweep(2)).await.unwrap();
+    publisher.expire_due(sweep(3)).await.unwrap();
     publisher
         .store
         .db
@@ -117,11 +118,85 @@ async fn expiry_reconsiders_unblocked_replies_in_due_order() {
                 [],
                 |row| row.get(0),
             )?;
-            assert_eq!(statuses, "dead,dead,pending");
+            assert_eq!(statuses, "dead,dead,dead,pending");
             Ok(())
         })
         .await
         .unwrap();
     publisher.expire_due(sweep(1)).await.unwrap();
     assert_nothing_due(&publisher).await;
+}
+
+#[tokio::test]
+async fn first_expiry_commits_before_a_sparse_tail_exhausts_the_sweep() {
+    let (_dir, publisher) = setup_reply(vec![Reply::Text("먼저".into())]).await;
+    publisher.store.test_execute("
+        WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 4096)
+        INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,client_request_id,
+            payload,payload_hash,available_at,created_at,updated_at,expires_at)
+        SELECT scope,'m'||i,phase,ordinal,room_id,'twentyq:v1:m'||i||':reply:0',payload,payload_hash,
+            created_at+i,created_at,updated_at,expires_at
+        FROM iris_reply_outbox CROSS JOIN ids WHERE message_id='msg';
+        UPDATE iris_reply_outbox SET expires_at=created_at+50000 WHERE message_id IN ('msg','m4096');
+        ANALYZE;
+    ").await;
+    advance(&publisher, 5000);
+    let [first, mut tail] = sweep(50).expiry_pages();
+    let bounds = publisher
+        .policy
+        .expiry_bounds(NOW + 5000, i64::from(first.remaining))
+        .unwrap();
+    publisher
+        .store
+        .db
+        .read(move |db| -> Result<(), Error> {
+            let mut query = db.prepare(EXPIRING)?;
+            let rows = query
+                .query_map(bounds, Candidate::read)?
+                .collect::<Result<Vec<_>, _>>()?;
+            assert_eq!(rows.len(), 1);
+            assert!(query.get_status(sqlitedb::rusqlite::StatementStatus::VmStep) < 4096);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert!(publisher.expire_page(first).await.unwrap());
+    tail.end = tokio::time::Instant::now();
+    assert!(!publisher.expire_page(tail).await.unwrap());
+    assert_eq!(inspect(&publisher).await.0, "dead");
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<(), Error> {
+            let pending: u32 = db.query_one(
+                "SELECT count(*) FROM iris_reply_outbox WHERE status='pending'",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(pending, 4096);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn failed_expiry_tail_keeps_the_first_commit() {
+    let (_dir, publisher) =
+        setup_reply(vec![Reply::Text("먼저".into()), Reply::Text("다음".into())]).await;
+    publisher
+        .store
+        .test_execute(
+            "
+        UPDATE iris_reply_outbox SET expires_at=created_at+45000;
+        CREATE TEMP TRIGGER block_second BEFORE UPDATE ON iris_reply_outbox
+        WHEN NEW.ordinal=1 BEGIN SELECT RAISE(ABORT, 'fixture'); END;
+    ",
+        )
+        .await;
+    assert!(matches!(
+        publisher.expire_due(sweep(50)).await,
+        Err(Error::Sql(_))
+    ));
+    assert_eq!(inspect(&publisher).await.0, "dead");
 }
