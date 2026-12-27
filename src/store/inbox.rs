@@ -23,6 +23,7 @@ const NONCE: &str = include_str!("queries/nonce.sql");
 pub struct Inbox {
     store: Arc<Store>,
     prefix: Arc<str>,
+    nonce_timeout: Duration,
     nonces: Arc<Batch<Record>>,
     messages: Arc<Batch<Record>>,
 }
@@ -66,12 +67,31 @@ impl Store {
         prefix: &str,
         key: &SecretString,
     ) -> Result<Handler<Inbox, Inbox>, BoxError> {
+        self.build_webhook(prefix, key, NONCE_TIMEOUT)
+    }
+
+    #[cfg(test)]
+    pub(super) fn fixture_webhook(
+        self: &Arc<Self>,
+        prefix: &str,
+        key: &SecretString,
+    ) -> Result<Handler<Inbox, Inbox>, BoxError> {
+        self.build_webhook(prefix, key, ADMISSION_TIMEOUT)
+    }
+
+    fn build_webhook(
+        self: &Arc<Self>,
+        prefix: &str,
+        key: &SecretString,
+        nonce_timeout: Duration,
+    ) -> Result<Handler<Inbox, Inbox>, BoxError> {
         if prefix.trim().is_empty() || key.expose().trim().is_empty() {
             return Err(Error::Identity.into());
         }
         let inbox = Inbox {
             store: Arc::clone(self),
             prefix: prefix.trim().into(),
+            nonce_timeout,
             nonces: Batch::new(self, Priority::High),
             messages: Batch::new(self, Priority::High),
         };
@@ -158,7 +178,7 @@ impl MessageAdmitter for Inbox {
 
 impl SetOnceNonceStore for Inbox {
     async fn is_duplicate(&self, key: &str, ttl: Duration) -> Result<bool, BoxError> {
-        let cutoff = Instant::now() + NONCE_TIMEOUT;
+        let cutoff = Instant::now() + self.nonce_timeout;
         let key = key.to_owned();
         let inserted = self
             .nonces

@@ -61,9 +61,18 @@ async fn admit(store: &Arc<Store>, id: &str, text: &str, user: &str) {
     if !text.starts_with("/스자 시작") {
         event["threadId"] = "100".into();
     }
+    let totals = &store.activity.inbox.totals;
+    let before = totals.snapshot().admissions;
+    let status = handler(store).handle(signed(&event, id)).await;
     assert_eq!(
-        handler(store).handle(signed(&event, id)).await,
-        StatusCode::OK
+        status,
+        StatusCode::OK,
+        "signed webhook failed {} inbox admission",
+        if totals.snapshot().admissions == before {
+            "before"
+        } else {
+            "during"
+        }
     );
 }
 

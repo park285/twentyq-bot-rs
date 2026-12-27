@@ -1,6 +1,6 @@
 use super::setup;
 use crate::store::Error;
-use crate::store::delivery::{DUE as REPLY, EXPIRING, FOLLOWING, RECHECK};
+use crate::store::delivery::{DUE as REPLY, EXPIRING, FOLLOWING, PREDECESSOR, RECHECK};
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, Params, params};
 
@@ -101,13 +101,19 @@ fn waiting_plan(db: &Connection, phase: &str) -> Result<(), Error> {
 fn expiry_plans(db: &Connection, phase: &str, cutoff: i64) -> Result<(), Error> {
     let bounds = [cutoff, cutoff + 45, cutoff - 10, 8, 50];
     let expiring = explain(db, EXPIRING, bounds)?;
+    let predecessor = explain(db, PREDECESSOR, [cutoff, cutoff, 50, 8, 45, 75])?;
+    assert!(
+        predecessor.contains("SEARCH o USING INDEX outbox_due")
+            && !predecessor.contains("TEMP B-TREE"),
+        "{predecessor}"
+    );
     let recheck = explain(
         db,
         RECHECK,
         [cutoff, cutoff + 45, cutoff - 10, 8, 50, cutoff, cutoff],
     )?;
     let following = explain(db, FOLLOWING, bounds)?;
-    println!("{phase} expiry\n{expiring}\n{recheck}\n{following}");
+    println!("{phase} expiry\n{expiring}\n{predecessor}\n{recheck}\n{following}");
     assert!(
         expiring.contains("outbox_due") && !expiring.contains("TEMP B-TREE"),
         "{expiring}"
