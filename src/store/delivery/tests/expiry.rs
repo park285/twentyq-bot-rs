@@ -1,8 +1,7 @@
 use super::*;
 
-#[tokio::test]
-async fn mixed_backlog_expires_only_the_oldest_uncertain_replies_within_budget() {
-    let (_dir, mut publisher) = setup_reply(vec![Reply::Text("답장".into())]).await;
+async fn mixed_backlog() -> (TempDir, Publisher) {
+    let (dir, mut publisher) = setup_reply(vec![Reply::Text("답장".into())]).await;
     publisher.policy.horizon = Duration::from_secs(120);
     publisher.policy.retry_max = Duration::from_secs(60);
     publisher.store.test_execute("
@@ -16,6 +15,12 @@ async fn mixed_backlog_expires_only_the_oldest_uncertain_replies_within_budget()
         ANALYZE;
     ").await;
     advance(&publisher, 75_000);
+    (dir, publisher)
+}
+
+#[tokio::test]
+async fn mixed_backlog_expires_only_the_oldest_uncertain_replies_within_budget() {
+    let (_dir, publisher) = mixed_backlog().await;
     let started = std::time::Instant::now();
     publisher.expire_due(sweep(50)).await.unwrap();
     println!(
@@ -199,4 +204,152 @@ async fn failed_expiry_tail_keeps_the_first_commit() {
         Err(Error::Sql(_))
     ));
     assert_eq!(inspect(&publisher).await.0, "dead");
+}
+
+#[tokio::test]
+async fn overdue_scan_defers_one_candidate_and_rechecks_its_order_next_sweep() {
+    let (_dir, publisher) = mixed_backlog().await;
+    tokio::time::pause();
+    let short = Sweep {
+        end: tokio::time::Instant::now() + Duration::from_millis(1),
+        ..sweep(1)
+    };
+    let candidates = publisher.expiry_candidates(1).await.unwrap();
+    let first = candidates.first().unwrap().id;
+    tokio::time::advance(Duration::from_millis(1)).await;
+    assert!(!publisher.settle_page(short, candidates).await.unwrap());
+    tokio::time::resume();
+    let cancelled = sweep(1);
+    cancelled.stop.cancel();
+    publisher.expire_due(cancelled).await.unwrap();
+    assert_eq!(publisher.deferred_expiry().as_ref().unwrap().id, first);
+    publisher.expire_due(sweep(1)).await.unwrap();
+    assert!(publisher.deferred_expiry().is_none());
+
+    let candidates = publisher.expiry_candidates(1).await.unwrap();
+    assert_eq!(candidates.first().unwrap().available_at, NOW + 50001);
+    let late = Sweep {
+        end: tokio::time::Instant::now(),
+        ..sweep(1)
+    };
+    assert!(!publisher.settle_page(late, candidates).await.unwrap());
+    publisher
+        .store
+        .test_execute(
+            "UPDATE iris_reply_outbox SET available_at=created_at+50003 WHERE message_id='m50001'",
+        )
+        .await;
+    publisher.expire_due(sweep(1)).await.unwrap();
+    publisher.store.db.read(|db| -> Result<(), Error> {
+        let reviewed: String = db.query_one(
+            "SELECT group_concat(message_id, ',' ORDER BY id) FROM iris_reply_outbox WHERE status='manual_review'",
+            [], |row| row.get(0))?;
+        assert_eq!(reviewed, "m50000,m50002");
+        Ok(())
+    }).await.unwrap();
+}
+
+#[tokio::test]
+async fn following_chain_expiring_during_settlement_is_included_in_the_same_page() {
+    let (_dir, publisher) =
+        setup_reply(vec![Reply::Text("먼저".into()), Reply::Text("다음".into())]).await;
+    publisher
+        .store
+        .test_execute(
+            "
+        UPDATE iris_reply_outbox SET expires_at=created_at+45000+ordinal;
+        UPDATE iris_reply_outbox SET phase='chain_reply', ordinal=0,
+            client_request_id='twentyq:v1:msg:chain_reply:0' WHERE ordinal=1;
+    ",
+        )
+        .await;
+    let candidates = publisher.expiry_candidates(2).await.unwrap();
+    assert_eq!(candidates.len(), 1);
+    let policy = publisher.policy;
+    let prefix = publisher.prefix.clone();
+    publisher
+        .store
+        .write(Priority::Normal, move |tx, clock| {
+            let (outcomes, _) = settle_expiries(
+                tx,
+                || {
+                    let now = clock.now()?;
+                    clock.millis.store(NOW + 1, Ordering::Relaxed);
+                    Ok(now)
+                },
+                policy,
+                &prefix,
+                candidates,
+                sweep(2),
+            )?;
+            assert!(matches!(
+                outcomes.as_slice(),
+                [Delivery::Dead, Delivery::Dead]
+            ));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert_nothing_due(&publisher).await;
+}
+
+#[tokio::test]
+async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_reply() {
+    let (_dir, publisher) = setup_reply(vec![
+        Reply::Text("먼저".into()),
+        Reply::Text("후속".into()),
+        Reply::Text("다른 메시지".into()),
+    ])
+    .await;
+    publisher
+        .store
+        .test_execute(
+            "
+        UPDATE iris_reply_outbox SET expires_at=created_at+45000, available_at=created_at-2+ordinal;
+        UPDATE iris_reply_outbox SET message_id='other', ordinal=0,
+            client_request_id='twentyq:v1:other:reply:0' WHERE ordinal=2;
+    ",
+        )
+        .await;
+    let candidates = publisher.expiry_candidates(2).await.unwrap();
+    assert_eq!(candidates.len(), 2);
+    let policy = publisher.policy;
+    let prefix = publisher.prefix.clone();
+    publisher
+        .store
+        .write(Priority::Normal, move |tx, clock| {
+            let limit = sweep(2);
+            let stop = limit.stop.clone();
+            let (outcomes, deferred) = settle_expiries(
+                tx,
+                || {
+                    stop.cancel();
+                    clock.now()
+                },
+                policy,
+                &prefix,
+                candidates,
+                limit,
+            )?;
+            assert!(matches!(outcomes.as_slice(), [Delivery::Dead]));
+            assert!(deferred.is_none());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    publisher.expire_due(sweep(1)).await.unwrap();
+    publisher
+        .store
+        .db
+        .read(|db| -> Result<(), Error> {
+            let pending: String = db.query_one(
+                "SELECT message_id FROM iris_reply_outbox WHERE status='pending'",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(pending, "other");
+            Ok(())
+        })
+        .await
+        .unwrap();
 }

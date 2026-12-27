@@ -101,7 +101,11 @@ fn waiting_plan(db: &Connection, phase: &str) -> Result<(), Error> {
 fn expiry_plans(db: &Connection, phase: &str, cutoff: i64) -> Result<(), Error> {
     let bounds = [cutoff, cutoff + 45, cutoff - 10, 8, 50];
     let expiring = explain(db, EXPIRING, bounds)?;
-    let recheck = explain(db, RECHECK, bounds)?;
+    let recheck = explain(
+        db,
+        RECHECK,
+        [cutoff, cutoff + 45, cutoff - 10, 8, 50, cutoff, cutoff],
+    )?;
     let following = explain(db, FOLLOWING, bounds)?;
     println!("{phase} expiry\n{expiring}\n{recheck}\n{following}");
     assert!(
