@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -21,10 +22,49 @@ mod payload;
 #[cfg(test)]
 mod tests;
 
-const DUE: &str = include_str!("queries/reply_due.sql");
+pub(super) const DUE: &str = concat!(
+    include_str!("queries/reply_attempt.sql"),
+    include_str!("queries/reply_joins.sql"),
+    include_str!("queries/reply_due.sql"),
+    "ORDER BY o.available_at, o.created_at, o.id LIMIT 1"
+);
+pub(super) const EXPIRING: &str = concat!(
+    "SELECT o.available_at, o.created_at, o.id FROM iris_reply_outbox AS o ",
+    include_str!("queries/reply_due.sql"),
+    "ORDER BY o.available_at, o.created_at, o.id LIMIT ?5"
+);
+pub(super) const RECHECK: &str = concat!(
+    include_str!("queries/reply_attempt.sql"),
+    "NOT INDEXED ",
+    include_str!("queries/reply_joins.sql"),
+    include_str!("queries/reply_due.sql"),
+    "AND o.id = ?5"
+);
+pub(super) const FOLLOWING: &str = concat!(
+    include_str!("queries/reply_following.sql"),
+    include_str!("queries/reply_due.sql"),
+);
+
 const BEGIN: &str = include_str!("queries/reply_begin.sql");
 const SETTLE: &str = include_str!("queries/reply_settle.sql");
 const CURSOR: &str = include_str!("queries/reply_cursor.sql");
+
+#[derive(Eq, PartialEq, Ord, PartialOrd)]
+struct Candidate {
+    available_at: i64,
+    created_at: i64,
+    id: i64,
+}
+
+impl Candidate {
+    fn read(row: &Row<'_>) -> sqlitedb::rusqlite::Result<Self> {
+        Ok(Self {
+            available_at: row.get(0)?,
+            created_at: row.get(1)?,
+            id: row.get(2)?,
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct DeliveryPolicy {
@@ -51,6 +91,17 @@ impl DeliveryPolicy {
             return Err(Error::Time);
         }
         Ok(())
+    }
+
+    fn expiry_bounds(self, now: i64, key: i64) -> Result<[i64; 5], Error> {
+        let end = deadline(now, self.timeout)?;
+        Ok([
+            now,
+            end,
+            end.saturating_sub(deadline(0, self.horizon)?),
+            i64::from(self.max_attempts.get()),
+            key,
+        ])
     }
 
     fn backoff(self, attempt: u32) -> Duration {
@@ -182,6 +233,15 @@ pub struct Sweep {
 }
 
 impl Sweep {
+    fn expiry_pages(mut self) -> [Self; 2] {
+        let first = Self {
+            remaining: self.remaining.min(1),
+            ..self.clone()
+        };
+        self.remaining -= first.remaining;
+        [first, self]
+    }
+
     fn permits_claim(&self) -> bool {
         self.remaining > 0 && !self.stop.is_cancelled() && tokio::time::Instant::now() < self.end
     }
@@ -242,7 +302,7 @@ fn report_delivery(
 }
 
 fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<Selected>, Error> {
-    match select_next(tx, now, lease, None)? {
+    match select_next(tx, now, lease, DUE, params![now, None::<i64>, 0, 0])? {
         Some(Selected::Ready(attempt)) => begin(tx, attempt).map(Some),
         other => Ok(other),
     }
@@ -252,22 +312,13 @@ fn select_next(
     tx: &Transaction<'_>,
     now: i64,
     lease: Duration,
-    expiring: Option<DeliveryPolicy>,
+    query: &str,
+    bounds: impl sqlitedb::rusqlite::Params,
 ) -> Result<Option<Selected>, Error> {
     let until = deadline(now, lease)?;
-    let (cutoff, first, attempts) = if let Some(policy) = expiring {
-        let end = deadline(now, policy.timeout)?;
-        (
-            Some(end),
-            end.saturating_sub(deadline(0, policy.horizon)?),
-            policy.max_attempts.get(),
-        )
-    } else {
-        (None, 0, 0)
-    };
     let Some((id, attempt)) = tx
-        .prepare_cached(DUE)?
-        .query_row(params![now, cutoff, first, attempts], |row| {
+        .prepare_cached(query)?
+        .query_row(bounds, |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 (!row.get::<_, bool>("legacy_image")?)
@@ -374,29 +425,69 @@ impl Publisher {
             .await
     }
 
-    pub(crate) async fn expire_due(&self, mut limit: Sweep) -> Result<(), Error> {
+    pub(crate) async fn expire_due(&self, limit: Sweep) -> Result<(), Error> {
+        for page in limit.expiry_pages() {
+            if !self.expire_page(page).await? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    async fn expire_page(&self, mut limit: Sweep) -> Result<bool, Error> {
         let policy = self.policy;
+        if !limit.permits_claim() {
+            return Ok(false);
+        }
+        let bounds = policy.expiry_bounds(self.store.now()?, i64::from(limit.remaining))?;
+        let mut candidates = self
+            .store
+            .db
+            .read(move |db| -> Result<_, Error> {
+                Ok(db
+                    .prepare_cached(EXPIRING)?
+                    .query_map(bounds, Candidate::read)?
+                    .collect::<Result<BTreeSet<_>, _>>()?)
+            })
+            .await?;
+        if candidates.is_empty() || !limit.permits_claim() {
+            return Ok(false);
+        }
         let prefix = self.prefix.clone();
         let outcomes = self
             .store
             .write(Priority::Normal, move |tx, clock| {
                 let mut outcomes = Vec::new();
-                while limit.permits_claim() {
+                while limit.permits_claim()
+                    && let Some(candidate) = candidates.pop_first()
+                {
                     let now = clock.now()?;
-                    let Some(selected) = select_next(tx, now, policy.lease, Some(policy))? else {
-                        break;
+                    let bounds = policy.expiry_bounds(now, candidate.id)?;
+                    let Some(selected) = select_next(tx, now, policy.lease, RECHECK, bounds)?
+                    else {
+                        continue;
                     };
                     outcomes.push(selected.expire(tx, now, policy, &prefix)?);
                     limit.remaining -= 1;
+                    if !limit.permits_claim() {
+                        break;
+                    }
+                    for row in tx
+                        .prepare_cached(FOLLOWING)?
+                        .query_map(bounds, Candidate::read)?
+                    {
+                        candidates.insert(row?);
+                    }
                 }
                 Ok(outcomes)
             })
             .await?;
+        let progressed = !outcomes.is_empty();
         for delivery in outcomes {
             let result = Ok((delivery, Ok(None)));
             report_delivery(|line| LOG.send(line), "not_attempted", &result);
         }
-        Ok(())
+        Ok(progressed)
     }
 
     async fn claim(&self, sweep: Sweep) -> Result<Option<Selected>, Error> {

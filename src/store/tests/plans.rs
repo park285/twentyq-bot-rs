@@ -1,9 +1,9 @@
 use super::setup;
 use crate::store::Error;
+use crate::store::delivery::{DUE as REPLY, EXPIRING, FOLLOWING, RECHECK};
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, Params, params};
 
-const REPLY: &str = include_str!("../queries/reply_due.sql");
 const HEADS: &str = include_str!("../queries/inbox_heads.sql");
 const PENDING: &str = include_str!("../queries/pending_claim.sql");
 const DUE: &str = include_str!("../queries/pending_due.sql");
@@ -98,6 +98,29 @@ fn waiting_plan(db: &Connection, phase: &str) -> Result<(), Error> {
     Ok(())
 }
 
+fn expiry_plans(db: &Connection, phase: &str, cutoff: i64) -> Result<(), Error> {
+    let bounds = [cutoff, cutoff + 45, cutoff - 10, 8, 50];
+    let expiring = explain(db, EXPIRING, bounds)?;
+    let recheck = explain(db, RECHECK, bounds)?;
+    let following = explain(db, FOLLOWING, bounds)?;
+    println!("{phase} expiry\n{expiring}\n{recheck}\n{following}");
+    assert!(
+        expiring.contains("outbox_due") && !expiring.contains("TEMP B-TREE"),
+        "{expiring}"
+    );
+    assert!(
+        recheck.contains("SEARCH o USING INTEGER PRIMARY KEY"),
+        "{recheck}"
+    );
+    assert!(
+        following.contains("SEARCH sibling USING")
+            && following.contains("SEARCH o USING INTEGER PRIMARY KEY")
+            && !following.contains("outbox_due"),
+        "{following}"
+    );
+    Ok(())
+}
+
 fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     expiration(db)?;
     game_reads(db)?;
@@ -113,6 +136,7 @@ fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     );
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, params![cutoff, None::<i64>, 0, 0])?;
+        expiry_plans(db, phase, cutoff)?;
         let inbox = explain(db, HEADS, [cutoff, 16])?;
         let pending = explain(
             db,
