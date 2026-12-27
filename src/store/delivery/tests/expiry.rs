@@ -215,14 +215,44 @@ async fn overdue_scan_defers_one_candidate_and_rechecks_its_order_next_sweep() {
         ..sweep(1)
     };
     let candidates = publisher.expiry_candidates(1).await.unwrap();
-    let first = candidates.first().unwrap().id;
+    let head = candidates.first().unwrap();
+    let first = head.id;
+    let [at, end, horizon, attempts, id] =
+        publisher.policy.expiry_bounds(NOW + 75_000, first).unwrap();
+    let bounds = [
+        at,
+        end,
+        horizon,
+        attempts,
+        id,
+        head.available_at,
+        head.created_at,
+    ];
+    publisher
+        .store
+        .db
+        .read(move |db| -> Result<(), Error> {
+            let mut query = db.prepare(RECHECK)?;
+            assert!(query.exists(bounds)?);
+            let steps = query.get_status(sqlitedb::rusqlite::StatementStatus::VmStep);
+            println!("50k expiry recheck: {steps} VM steps");
+            assert!(steps < 4096);
+            Ok(())
+        })
+        .await
+        .unwrap();
     tokio::time::advance(Duration::from_millis(1)).await;
-    assert!(!publisher.settle_page(short, candidates).await.unwrap());
+    assert!(
+        !publisher
+            .settle_page(short, candidates, None)
+            .await
+            .unwrap()
+    );
     tokio::time::resume();
     let cancelled = sweep(1);
     cancelled.stop.cancel();
     publisher.expire_due(cancelled).await.unwrap();
-    assert_eq!(publisher.deferred_expiry().as_ref().unwrap().id, first);
+    assert_eq!(publisher.deferred_expiry().as_ref().unwrap().head.id, first);
     publisher.expire_due(sweep(1)).await.unwrap();
     assert!(publisher.deferred_expiry().is_none());
 
@@ -232,7 +262,7 @@ async fn overdue_scan_defers_one_candidate_and_rechecks_its_order_next_sweep() {
         end: tokio::time::Instant::now(),
         ..sweep(1)
     };
-    assert!(!publisher.settle_page(late, candidates).await.unwrap());
+    assert!(!publisher.settle_page(late, candidates, None).await.unwrap());
     publisher
         .store
         .test_execute(
@@ -281,6 +311,7 @@ async fn following_chain_expiring_during_settlement_is_included_in_the_same_page
                 &prefix,
                 candidates,
                 sweep(2),
+                None,
             )?;
             assert!(matches!(
                 outcomes.as_slice(),
@@ -330,6 +361,7 @@ async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_r
                 &prefix,
                 candidates,
                 limit,
+                None,
             )?;
             assert!(matches!(outcomes.as_slice(), [Delivery::Dead]));
             assert!(deferred.is_none());
@@ -352,4 +384,119 @@ async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_r
         })
         .await
         .unwrap();
+}
+
+async fn crossing_cutoff() -> (TempDir, Publisher) {
+    let (dir, mut publisher) =
+        setup_reply(vec![Reply::Text("나중".into()), Reply::Text("먼저".into())]).await;
+    publisher.policy.horizon = Duration::from_secs(120);
+    publisher.policy.retry_max = Duration::from_secs(60);
+    publisher
+        .store
+        .test_execute(
+            "
+        UPDATE iris_reply_outbox SET status='outcome_unknown', attempts=1,
+            first_attempt_at=created_at+1000, available_at=created_at+61000;
+        UPDATE iris_reply_outbox SET message_id='earlier', ordinal=0,
+            client_request_id='twentyq:v1:earlier:reply:0',
+            first_attempt_at=created_at+2001, available_at=created_at+32001 WHERE ordinal=1;
+    ",
+        )
+        .await;
+    advance(&publisher, 76_000);
+    (dir, publisher)
+}
+
+async fn assert_first_reviewed(publisher: &Publisher, expected: &'static str) {
+    publisher
+        .store
+        .db
+        .read(move |db| -> Result<(), Error> {
+            let reviewed: String = db.query_one(
+                "SELECT message_id FROM iris_reply_outbox WHERE status='manual_review' AND attempts=1
+                 AND terminal_reason='automatic_replay_ended'",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(reviewed, expected);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn deferred_expiry_yields_to_an_earlier_reply_at_its_replay_cutoff() {
+    let (_dir, publisher) = crossing_cutoff().await;
+    let candidates = publisher.expiry_candidates(1).await.unwrap();
+    assert_eq!(candidates.first().unwrap().available_at, NOW + 61_000);
+    let late = Sweep {
+        end: tokio::time::Instant::now(),
+        ..sweep(1)
+    };
+    assert!(!publisher.settle_page(late, candidates, None).await.unwrap());
+    advance(&publisher, 1001);
+    publisher.expire_due(sweep(1)).await.unwrap();
+    assert_first_reviewed(&publisher, "earlier").await;
+}
+
+async fn wait_for_writer(publisher: &Publisher, cancel: bool) {
+    let candidates = publisher.expiry_candidates(1).await.unwrap();
+    let (ready, entered) = tokio::sync::oneshot::channel();
+    let (release, resume) = mpsc::channel();
+    let blocker = publisher.store.write(Priority::High, move |_, _| {
+        ready.send(()).unwrap();
+        resume.recv_timeout(Duration::from_secs(3)).unwrap();
+        Ok(())
+    });
+    let test = async {
+        entered.await.unwrap();
+        let limit = Sweep {
+            end: tokio::time::Instant::now() + Duration::from_millis(10),
+            ..sweep(1)
+        };
+        let end = limit.end;
+        let stop = limit.stop.clone();
+        let pending = publisher.settle_page(limit, candidates, None);
+        tokio::pin!(pending);
+        tokio::select! {
+            biased;
+            result = &mut pending => panic!("writer did not wait: {result:?}"),
+            () = tokio::time::sleep_until(end) => {}
+        }
+        if cancel {
+            stop.cancel();
+        }
+        release.send(()).unwrap();
+        assert!(!pending.await.unwrap());
+    };
+    let (result, ()) = tokio::join!(blocker, test);
+    result.unwrap();
+}
+
+#[tokio::test]
+async fn cancelling_a_late_scan_or_writer_wait_skips_deferral() {
+    let (_dir, publisher) = crossing_cutoff().await;
+    let candidates = publisher.expiry_candidates(1).await.unwrap();
+    let limit = sweep(1);
+    limit.stop.cancel();
+    assert!(
+        !publisher
+            .settle_page(limit, candidates, None)
+            .await
+            .unwrap()
+    );
+    assert!(publisher.deferred_expiry().is_none());
+    wait_for_writer(&publisher, true).await;
+    assert!(publisher.deferred_expiry().is_none());
+}
+
+#[tokio::test]
+async fn writer_wait_defers_expiry_without_losing_the_head() {
+    let (_dir, publisher) = crossing_cutoff().await;
+    wait_for_writer(&publisher, false).await;
+    assert!(publisher.deferred_expiry().is_some());
+    advance(&publisher, 1000);
+    publisher.expire_due(sweep(1)).await.unwrap();
+    assert_first_reviewed(&publisher, "msg").await;
 }

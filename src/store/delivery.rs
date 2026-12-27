@@ -26,23 +26,31 @@ pub(super) const DUE: &str = concat!(
     include_str!("queries/reply_attempt.sql"),
     include_str!("queries/reply_joins.sql"),
     include_str!("queries/reply_due.sql"),
+    include_str!("queries/reply_unblocked.sql"),
     "ORDER BY o.available_at, o.created_at, o.id LIMIT 1"
 );
 pub(super) const EXPIRING: &str = concat!(
     "SELECT o.available_at, o.created_at, o.id FROM iris_reply_outbox AS o ",
     include_str!("queries/reply_due.sql"),
+    include_str!("queries/reply_unblocked.sql"),
     "ORDER BY o.available_at, o.created_at, o.id LIMIT ?5"
+);
+pub(super) const PREDECESSOR: &str = concat!(
+    include_str!("queries/reply_predecessor.sql"),
+    include_str!("queries/reply_unblocked.sql"),
 );
 pub(super) const RECHECK: &str = concat!(
     include_str!("queries/reply_attempt.sql"),
     "NOT INDEXED ",
     include_str!("queries/reply_joins.sql"),
     include_str!("queries/reply_due.sql"),
+    include_str!("queries/reply_unblocked.sql"),
     "AND o.id = ?5 AND o.available_at = ?6 AND o.created_at = ?7"
 );
 pub(super) const FOLLOWING: &str = concat!(
     include_str!("queries/reply_following.sql"),
     include_str!("queries/reply_due.sql"),
+    include_str!("queries/reply_unblocked.sql"),
 );
 
 const BEGIN: &str = include_str!("queries/reply_begin.sql");
@@ -398,12 +406,16 @@ fn settle_expiries(
     prefix: &str,
     mut candidates: BTreeSet<Candidate>,
     mut limit: Sweep,
+    recheck_at: Option<i64>,
 ) -> Result<(Vec<Delivery>, Option<Candidate>), Error> {
     let mut outcomes = Vec::new();
     while limit.permits_claim()
         && let Some(candidate) = candidates.pop_first()
     {
         let now = time()?;
+        if recheck_at.is_some_and(|cutoff| now >= cutoff) {
+            break;
+        }
         let [at, end, horizon, attempts, id] = policy.expiry_bounds(now, candidate.id)?;
         let bounds = [
             at,
@@ -438,11 +450,16 @@ fn settle_expiries(
     Ok((outcomes, deferred))
 }
 
+struct Deferred {
+    head: Candidate,
+    recheck_at: i64,
+}
+
 pub struct Publisher {
     store: Arc<Store>,
     policy: DeliveryPolicy,
     prefix: Box<str>,
-    deferred: Mutex<Option<Candidate>>,
+    deferred: Mutex<Option<Deferred>>,
 }
 
 impl Publisher {
@@ -483,7 +500,7 @@ impl Publisher {
         Ok(())
     }
 
-    fn deferred_expiry(&self) -> std::sync::MutexGuard<'_, Option<Candidate>> {
+    fn deferred_expiry(&self) -> std::sync::MutexGuard<'_, Option<Deferred>> {
         self.deferred
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -494,9 +511,15 @@ impl Publisher {
             return Ok(false);
         }
         let deferred = self.deferred_expiry().take();
-        if let Some(candidate) = deferred {
+        if let Some(deferred) = deferred
+            && self.store.now()? < deferred.recheck_at
+        {
             if self
-                .settle_page(limit.clone(), BTreeSet::from([candidate]))
+                .settle_page(
+                    limit.clone(),
+                    BTreeSet::from([deferred.head]),
+                    Some(deferred.recheck_at),
+                )
                 .await?
             {
                 return Ok(true);
@@ -506,7 +529,7 @@ impl Publisher {
             }
         }
         let candidates = self.expiry_candidates(limit.remaining).await?;
-        self.settle_page(limit, candidates).await
+        self.settle_page(limit, candidates, None).await
     }
 
     async fn expiry_candidates(&self, count: u32) -> Result<BTreeSet<Candidate>, Error> {
@@ -524,27 +547,66 @@ impl Publisher {
             .await
     }
 
+    async fn predecessor_cutoff(&self, head: &Candidate) -> Result<i64, Error> {
+        let timeout = deadline(0, self.policy.timeout)?;
+        let bounds = [
+            head.available_at,
+            head.created_at,
+            head.id,
+            i64::from(self.policy.max_attempts.get()),
+            timeout,
+            deadline(0, self.policy.horizon)? - timeout,
+        ];
+        let recheck_at = self
+            .store
+            .db
+            .read(move |db| -> Result<Option<i64>, Error> {
+                Ok(db
+                    .prepare_cached(PREDECESSOR)?
+                    .query_one(bounds, |row| row.get(0))?)
+            })
+            .await?;
+        Ok(recheck_at.unwrap_or(i64::MAX))
+    }
+
     async fn settle_page(
         &self,
         limit: Sweep,
         mut candidates: BTreeSet<Candidate>,
+        recheck_at: Option<i64>,
     ) -> Result<bool, Error> {
         if candidates.is_empty() {
             return Ok(false);
         }
-        if !limit.permits_claim() {
-            *self.deferred_expiry() = candidates.pop_first();
-            return Ok(false);
+        let stop = limit.stop.clone();
+        let (outcomes, deferred) = if limit.permits_claim() {
+            let policy = self.policy;
+            let prefix = self.prefix.clone();
+            self.store
+                .write(Priority::Normal, move |tx, clock| {
+                    settle_expiries(
+                        tx,
+                        || clock.now(),
+                        policy,
+                        &prefix,
+                        candidates,
+                        limit,
+                        recheck_at,
+                    )
+                })
+                .await?
+        } else {
+            (Vec::new(), candidates.pop_first())
+        };
+        if let Some(head) = deferred
+            && !stop.is_cancelled()
+        {
+            let recheck_at = match recheck_at {
+                Some(cutoff) => cutoff,
+                None => self.predecessor_cutoff(&head).await?,
+            };
+            *self.deferred_expiry() = Some(Deferred { head, recheck_at });
         }
-        let policy = self.policy;
-        let prefix = self.prefix.clone();
-        let (outcomes, deferred) = self
-            .store
-            .write(Priority::Normal, move |tx, clock| {
-                settle_expiries(tx, || clock.now(), policy, &prefix, candidates, limit)
-            })
-            .await?;
-        *self.deferred_expiry() = deferred;
         let progressed = !outcomes.is_empty();
         for delivery in outcomes {
             let result = Ok((delivery, Ok(None)));
@@ -554,6 +616,7 @@ impl Publisher {
     }
 
     async fn claim(&self, sweep: Sweep) -> Result<Option<Selected>, Error> {
+        *self.deferred_expiry() = None;
         let lease = self.policy.lease;
         self.store
             .write(Priority::Normal, move |tx, clock| {
