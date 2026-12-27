@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use iris_client::{
@@ -38,7 +38,7 @@ pub(super) const RECHECK: &str = concat!(
     "NOT INDEXED ",
     include_str!("queries/reply_joins.sql"),
     include_str!("queries/reply_due.sql"),
-    "AND o.id = ?5"
+    "AND o.id = ?5 AND o.available_at = ?6 AND o.created_at = ?7"
 );
 pub(super) const FOLLOWING: &str = concat!(
     include_str!("queries/reply_following.sql"),
@@ -391,10 +391,58 @@ pub(super) fn validate_pending(
     Ok(())
 }
 
+fn settle_expiries(
+    tx: &Transaction<'_>,
+    mut time: impl FnMut() -> Result<i64, Error>,
+    policy: DeliveryPolicy,
+    prefix: &str,
+    mut candidates: BTreeSet<Candidate>,
+    mut limit: Sweep,
+) -> Result<(Vec<Delivery>, Option<Candidate>), Error> {
+    let mut outcomes = Vec::new();
+    while limit.permits_claim()
+        && let Some(candidate) = candidates.pop_first()
+    {
+        let now = time()?;
+        let [at, end, horizon, attempts, id] = policy.expiry_bounds(now, candidate.id)?;
+        let bounds = [
+            at,
+            end,
+            horizon,
+            attempts,
+            id,
+            candidate.available_at,
+            candidate.created_at,
+        ];
+        let Some(selected) = select_next(tx, now, policy.lease, RECHECK, bounds)? else {
+            continue;
+        };
+        outcomes.push(selected.expire(tx, now, policy, prefix)?);
+        limit.remaining -= 1;
+        if !limit.permits_claim() {
+            break;
+        }
+        let bounds = policy.expiry_bounds(time()?, candidate.id)?;
+        for row in tx
+            .prepare_cached(FOLLOWING)?
+            .query_map(bounds, Candidate::read)?
+        {
+            candidates.insert(row?);
+        }
+    }
+    let deferred = if outcomes.is_empty() {
+        candidates.pop_first()
+    } else {
+        None
+    };
+    Ok((outcomes, deferred))
+}
+
 pub struct Publisher {
     store: Arc<Store>,
     policy: DeliveryPolicy,
     prefix: Box<str>,
+    deferred: Mutex<Option<Candidate>>,
 }
 
 impl Publisher {
@@ -404,6 +452,7 @@ impl Publisher {
             store,
             policy,
             prefix: crate::command::DEFAULT_PREFIX.into(),
+            deferred: Mutex::default(),
         })
     }
 
@@ -434,54 +483,68 @@ impl Publisher {
         Ok(())
     }
 
-    async fn expire_page(&self, mut limit: Sweep) -> Result<bool, Error> {
-        let policy = self.policy;
+    fn deferred_expiry(&self) -> std::sync::MutexGuard<'_, Option<Candidate>> {
+        self.deferred
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    async fn expire_page(&self, limit: Sweep) -> Result<bool, Error> {
         if !limit.permits_claim() {
             return Ok(false);
         }
-        let bounds = policy.expiry_bounds(self.store.now()?, i64::from(limit.remaining))?;
-        let mut candidates = self
-            .store
+        let deferred = self.deferred_expiry().take();
+        if let Some(candidate) = deferred {
+            if self
+                .settle_page(limit.clone(), BTreeSet::from([candidate]))
+                .await?
+            {
+                return Ok(true);
+            }
+            if !limit.permits_claim() {
+                return Ok(false);
+            }
+        }
+        let candidates = self.expiry_candidates(limit.remaining).await?;
+        self.settle_page(limit, candidates).await
+    }
+
+    async fn expiry_candidates(&self, count: u32) -> Result<BTreeSet<Candidate>, Error> {
+        let bounds = self
+            .policy
+            .expiry_bounds(self.store.now()?, i64::from(count))?;
+        self.store
             .db
-            .read(move |db| -> Result<_, Error> {
+            .read(move |db| {
                 Ok(db
                     .prepare_cached(EXPIRING)?
                     .query_map(bounds, Candidate::read)?
                     .collect::<Result<BTreeSet<_>, _>>()?)
             })
-            .await?;
-        if candidates.is_empty() || !limit.permits_claim() {
+            .await
+    }
+
+    async fn settle_page(
+        &self,
+        limit: Sweep,
+        mut candidates: BTreeSet<Candidate>,
+    ) -> Result<bool, Error> {
+        if candidates.is_empty() {
             return Ok(false);
         }
+        if !limit.permits_claim() {
+            *self.deferred_expiry() = candidates.pop_first();
+            return Ok(false);
+        }
+        let policy = self.policy;
         let prefix = self.prefix.clone();
-        let outcomes = self
+        let (outcomes, deferred) = self
             .store
             .write(Priority::Normal, move |tx, clock| {
-                let mut outcomes = Vec::new();
-                while limit.permits_claim()
-                    && let Some(candidate) = candidates.pop_first()
-                {
-                    let now = clock.now()?;
-                    let bounds = policy.expiry_bounds(now, candidate.id)?;
-                    let Some(selected) = select_next(tx, now, policy.lease, RECHECK, bounds)?
-                    else {
-                        continue;
-                    };
-                    outcomes.push(selected.expire(tx, now, policy, &prefix)?);
-                    limit.remaining -= 1;
-                    if !limit.permits_claim() {
-                        break;
-                    }
-                    for row in tx
-                        .prepare_cached(FOLLOWING)?
-                        .query_map(bounds, Candidate::read)?
-                    {
-                        candidates.insert(row?);
-                    }
-                }
-                Ok(outcomes)
+                settle_expiries(tx, || clock.now(), policy, &prefix, candidates, limit)
             })
             .await?;
+        *self.deferred_expiry() = deferred;
         let progressed = !outcomes.is_empty();
         for delivery in outcomes {
             let result = Ok((delivery, Ok(None)));
