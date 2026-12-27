@@ -1,3 +1,5 @@
+mod expiry;
+
 use super::*;
 use crate::scope::Scope;
 use crate::store::tests::setup;
