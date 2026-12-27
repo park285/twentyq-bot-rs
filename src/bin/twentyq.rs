@@ -39,7 +39,12 @@ async fn main() -> ExitCode {
                 );
             })
             .map_err(runtime::Error::Workers),
-        [action] if action == "--serve" => runtime::serve(&env).await,
+        [action] if action == "--serve" => {
+            return match runtime::serve(&env).await {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            };
+        }
         _ => {
             eprintln!("usage: twentyq --check-worker-profile | --check-health | --serve");
             return ExitCode::from(2);

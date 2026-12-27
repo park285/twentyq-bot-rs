@@ -3,6 +3,7 @@ pub mod bot;
 pub mod category;
 pub mod command;
 pub mod decisions;
+mod diagnostics;
 pub mod game;
 mod guard;
 mod messages;

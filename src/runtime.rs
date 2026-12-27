@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::bot::{self, Bot, Models};
 use crate::decisions::{self, Decisions};
+use crate::diagnostics::LOG;
 use crate::store::{self, Inbox, Publisher, Store};
 use crate::vertex::{self, Vertex};
 use crate::workers::{self, Workers};
@@ -79,6 +80,15 @@ impl Stores {
 }
 
 pub async fn serve(env: &Env) -> Result<(), Error> {
+    let result = run(env).await;
+    if let Err(error) = &result {
+        LOG.send(format!("{error}\n"));
+    }
+    LOG.flush().await;
+    result
+}
+
+async fn run(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
     let decisions = Decisions::configured(env, config.model_timeout)?;
     let vertex = Vertex::for_bot(env, decisions.timeout, decisions.gemini_transport())?;
@@ -268,21 +278,20 @@ impl Service {
                 Instant::now() + Duration::from_secs(15)
             })
             .await;
-        finish_h3(done, std::io::stderr())
+        finish_h3(done, |line| LOG.send(line))
     }
 }
 
-fn finish_h3(done: iris_h3::Drained, mut diagnostics: impl std::io::Write) -> Result<(), Error> {
+fn finish_h3(done: iris_h3::Drained, log: impl FnOnce(String)) -> Result<(), Error> {
     match done {
         iris_h3::Drained::Complete => Ok(()),
         iris_h3::Drained::Forced {
             requests,
             deliveries,
         } => {
-            let _ = writeln!(
-                diagnostics,
-                "HTTP/3 shutdown forced active_requests={requests} pending_acks={deliveries}"
-            );
+            log(format!(
+                "HTTP/3 shutdown forced active_requests={requests} pending_acks={deliveries}\n"
+            ));
             if requests == 0 {
                 Ok(())
             } else {

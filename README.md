@@ -134,7 +134,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 `200`에는 중복 요청도 포함되지만 `twentyq_webhook_last_accepted_timestamp_seconds`는 새 수신함 행의 저장을 확인했을 때만 갱신합니다. 값은 해당 행의 생성 시각(Unix 초, 밀리초 정밀도)이며 재시작 후 첫 신규 접수 전에는 표시하지 않습니다.
 
-발송 로그는 표준 오류에 비동기로 씁니다. 대기열 256건이 가득 차면 새 로그를 버리고 발송을 계속합니다. `event=reply_delivery`에서 `submission`은 이번 발송 시도의 Iris 응답 분류이고 `result`는 발송함 정산 결과입니다. `queued`는 Iris 큐 접수이지 채팅방 전달 확인이 아닙니다. `advanced`는 중간 조각, `accepted`는 마지막 조각의 접수 기록을 저장했다는 뜻입니다. `retry`와 `outcome_unknown`은 각각 재시도 예정과 결과 불명이며, `dead`, `permanent_conflict`, `manual_review`는 자동 발송이 끝난 상태입니다. `not_attempted`는 이번에 발송을 시도하지 않았다는 뜻입니다. `fenced`, `failed`, `commit_unknown`은 각각 소유권 상실, 처리 실패, 커밋 결과 불명으로 접수 기록을 확정하지 못한 경우입니다.
+발송 로그와 HTTP 연결·종료 진단, 서비스 오류는 하나의 대기열을 통해 표준 오류에 비동기로 씁니다. 256건이 쌓이거나 출력 스레드를 시작할 수 없으면 새 로그를 버립니다. 서비스 종료 시에는 대기열에 여유가 있을 때만 최대 100밀리초 동안 출력을 기다립니다. 남은 로그가 유실돼도 발송 정산과 서비스 종료 코드는 유지됩니다. `event=reply_delivery`에서 `submission`은 이번 발송 시도의 Iris 응답 분류이고 `result`는 발송함 정산 결과입니다. `queued`는 Iris 큐 접수이지 채팅방 전달 확인이 아닙니다. `advanced`는 중간 조각, `accepted`는 마지막 조각의 접수 기록을 저장했다는 뜻입니다. `retry`와 `outcome_unknown`은 각각 재시도 예정과 결과 불명이며, `dead`, `permanent_conflict`, `manual_review`는 자동 발송이 끝난 상태입니다. `not_attempted`는 이번에 발송을 시도하지 않았다는 뜻입니다. `fenced`, `failed`, `commit_unknown`은 각각 소유권 상실, 처리 실패, 커밋 결과 불명으로 접수 기록을 확정하지 못한 경우입니다.
 
 대기열 깊이는 지금 점유 가능한 방별 선두 수입니다. 같은 방을 수신 작업자가 처리 중이면 해당 방의 대기 작업은 제외합니다. 수집 실패 시 `twentyq_backlog_snapshot_success`는 0이고 마지막 성공 시각은 유지합니다. 다음 성공까지 상태별 행 수는 내보내지 않습니다. 스트리밍 요청은 실패하더라도 동일 응답에서 확인한 마지막 누적 사용량을 한 번만 집계합니다.
 

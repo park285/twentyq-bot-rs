@@ -4,6 +4,7 @@ use crate::store::tests::setup;
 use crate::turn::{Input, Lane, Reply, Turn};
 use iris_client::{self as sdk, HttpError, ReplyPayload};
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 use tempfile::TempDir;
 
 const NOW: i64 = 1_800_000_000_000;
@@ -1118,16 +1119,17 @@ async fn unavailable_iris_reviews_uncertain_replies_only_after_lease_and_replay_
 
 #[tokio::test]
 async fn stalled_delivery_log_does_not_consume_the_next_lease() {
+    use crate::diagnostics::{Diagnostics, Entry};
     let (_dir, publisher) = setup_reply(vec![Reply::Text("가".repeat(501))]).await;
-    let (sender, receiver) = mpsc::sync_channel(1);
-    sender.try_send("busy".into()).unwrap();
+    let (log, receiver) = Diagnostics::channel(1);
+    log.send("busy".into());
     let first = publisher.claim(sweep(1)).await.unwrap().unwrap();
     let (result, next) = publisher
         .deliver_claimed(
             first,
             async |_| Ok(receipt("text")),
             sweep(1),
-            |line| queue_log(&sender, line),
+            |line| log.send(line),
         )
         .await
         .unwrap();
@@ -1137,12 +1139,12 @@ async fn stalled_delivery_log_does_not_consume_the_next_lease() {
             next.unwrap().unwrap(),
             async |_| Ok(receipt("text")),
             sweep(0),
-            |line| queue_log(&sender, line),
+            |line| log.send(line),
         )
         .await
         .unwrap();
     assert_eq!(result, Delivery::Accepted);
-    assert_eq!(receiver.try_recv().unwrap(), "busy");
+    assert!(matches!(receiver.try_recv(), Ok(Entry::Line(line)) if line == "busy"));
 }
 
 #[tokio::test]

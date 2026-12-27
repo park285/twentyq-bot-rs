@@ -1,6 +1,5 @@
-use std::io::Write;
 use std::num::NonZeroU32;
-use std::sync::{Arc, LazyLock, mpsc};
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use iris_client::{
@@ -11,6 +10,7 @@ use sqlitedb::rusqlite::{OptionalExtension, Row, Transaction, params};
 use uuid::Uuid;
 
 use super::{Error, Store, deadline, outbox};
+use crate::diagnostics::LOG;
 use outcome::ResultKind;
 use payload::{Prepared, Request};
 
@@ -216,22 +216,6 @@ impl Selected {
 
 type Step = (Delivery, Result<Option<Selected>, Error>);
 
-static DELIVERY_LOG: LazyLock<mpsc::SyncSender<String>> = LazyLock::new(|| {
-    let (sender, lines) = mpsc::sync_channel::<String>(256);
-    let _ = std::thread::Builder::new()
-        .name("delivery-log".into())
-        .spawn(move || {
-            for line in lines {
-                let _ = std::io::stderr().write_all(line.as_bytes());
-            }
-        });
-    sender
-});
-
-fn queue_log(sender: &mpsc::SyncSender<String>, line: String) {
-    let _ = sender.try_send(line);
-}
-
 fn report_delivery(
     log: impl FnOnce(String),
     submission: &'static str,
@@ -410,11 +394,7 @@ impl Publisher {
             .await?;
         for delivery in outcomes {
             let result = Ok((delivery, Ok(None)));
-            report_delivery(
-                |line| queue_log(&DELIVERY_LOG, line),
-                "not_attempted",
-                &result,
-            );
+            report_delivery(|line| LOG.send(line), "not_attempted", &result);
         }
         Ok(())
     }
@@ -448,12 +428,12 @@ impl Publisher {
         if !limit.permits_claim() {
             return Ok(false);
         }
-        let log = LazyLock::force(&DELIVERY_LOG);
+        let log = LazyLock::force(&LOG);
         let mut item = self.claim(limit.clone()).await?;
         while let Some(attempt) = item {
             limit.remaining -= 1;
             let (delivery, next) = self
-                .deliver_claimed(attempt, send, limit.clone(), |line| queue_log(log, line))
+                .deliver_claimed(attempt, send, limit.clone(), |line| log.send(line))
                 .await?;
             item = next?;
             if item.is_none() && !matches!(delivery, Delivery::Accepted | Delivery::Advanced) {
