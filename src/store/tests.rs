@@ -76,6 +76,12 @@ impl Store {
 
 fn handler(store: &Arc<Store>) -> Handler<Inbox, Inbox> {
     store
+        .fixture_webhook("/스자", &SecretString::new(WEBHOOK_KEY.into()))
+        .unwrap()
+}
+
+fn runtime_handler(store: &Arc<Store>) -> Handler<Inbox, Inbox> {
+    store
         .webhook("/스자", &SecretString::new(WEBHOOK_KEY.into()))
         .unwrap()
 }
@@ -395,7 +401,7 @@ async fn fresh_delivery_after_nonce_commit_survives_a_failed_inbox_write() {
 #[tokio::test]
 async fn nonce_deadline_fails_before_admission_without_a_late_insert() {
     let (_temp, store) = setup().await;
-    let inbox = handler(&store);
+    let inbox = runtime_handler(&store);
     let (started, started_rx) = tokio::sync::oneshot::channel();
     let (release, release_rx) = std::sync::mpsc::channel();
     let hold = store.write(Priority::Normal, move |_, _| {
@@ -419,6 +425,49 @@ async fn nonce_deadline_fails_before_admission_without_a_late_insert() {
         assert_eq!(rows, 0);
         Ok(())
     }).await.unwrap();
+}
+
+#[tokio::test]
+async fn fixture_admission_survives_the_runtime_nonce_deadline_under_the_same_writer_lock() {
+    let (_dir, store) = setup().await;
+    let runtime = runtime_handler(&store);
+    let fixture = handler(&store);
+    let (started, entered) = tokio::sync::oneshot::channel();
+    let (release, resume) = std::sync::mpsc::channel();
+    let hold = store.write(Priority::Normal, move |_, _| {
+        started.send(()).unwrap();
+        resume.recv_timeout(Duration::from_secs(5)).unwrap();
+        Ok(())
+    });
+    let submit = async {
+        entered.await.unwrap();
+        let (fixture_status, runtime_status) = tokio::join!(
+            biased;
+            fixture.handle(signed(&message("fixture", "/스자"), "fixture")),
+            async {
+                let status = runtime.handle(signed(&message("runtime", "/스자"), "runtime")).await;
+                release.send(()).unwrap();
+                status
+            },
+        );
+        assert_eq!(runtime_status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(fixture_status, StatusCode::OK);
+    };
+    let (result, ()) = tokio::join!(hold, submit);
+    result.unwrap();
+    store
+        .db
+        .read(|db| -> Result<(), Error> {
+            let counts: (i64, i64) = db.query_one(
+                "SELECT (SELECT count(*) FROM iris_nonce), (SELECT count(*) FROM iris_webhook_inbox)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            assert_eq!(counts, (1, 1));
+            Ok(())
+        })
+        .await
+        .unwrap();
 }
 
 pub async fn imported() -> (TempDir, Arc<Store>) {
@@ -551,7 +600,7 @@ async fn inflight_batch_commit_past_cutoff_completes_and_blocked_webhook_fails_p
     let cutoff = tokio::time::Instant::now() + Duration::from_millis(30);
     assert_eq!(batch.insert(SlowOp, cutoff).await.unwrap(), 42);
 
-    let inbox = handler(&store);
+    let inbox = runtime_handler(&store);
     let hold_store = Arc::clone(&store);
     let blocker = tokio::spawn(async move {
         hold_store
