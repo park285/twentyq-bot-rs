@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::Clock;
-use super::batch::{Batch, Operation};
+use super::batch::{Applied, Batch, Operation};
 use envutil::SecretString;
 use iris_client::webhook::{
     Admission, BoxError, Handler, Message, MessageAdmitter, SetOnceNonceStore,
@@ -41,7 +41,7 @@ pub(super) enum Record {
 
 impl Operation for Record {
     type Output = bool;
-    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<bool, Error> {
+    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Applied<bool>, Error> {
         let now = clock.now()?;
         let rows = match self {
             Self::Nonce { key, ttl } => {
@@ -56,7 +56,7 @@ impl Operation for Record {
                 .prepare_cached(ADMIT)?
                 .execute(params![id, ordering_key, payload, now])?,
         };
-        Ok(rows == 1)
+        Ok(Applied::Pending(rows == 1))
     }
 }
 

@@ -37,6 +37,14 @@
 
 여러 게임의 정산을 묶어도 `begin_model`은 호출 전에 별도로 커밋한다. `src/store/batch.rs`는 커밋 이후에만 성공을 반환한다. 저장점으로 취소한 게임은 호출 표식을 유지한다. `src/runtime/tests.rs`는 종료 중인 작업자가 다른 게임의 진행 중인 결과를 기다리는지 확인한다.
 
+`src/store/commit.rs`에서 저장점 취소를 마친 게임의 실패는 묶음의 커밋 결과와 독립적이다. `src/store/batch.rs`는 이 게임을 경합 재시도에서 빼고, 묶음의 커밋 결과가 불명이어도 원래 실패를 반환한다. 나머지 게임에는 여전히 커밋 확인이 필요하다.
+
+`src/store/tests/commit.rs`는 세 게임을 한 트랜잭션에서 정산한다. 첫 게임의 답장을 쓴 뒤 두 번째 게임이 플레이어를 저장할 때 임대를 만료시킨다. 세 번째 게임을 격리할 때 두 번째 게임의 세션·플레이어·답장이 없고 수신함과 처리 범위의 임대 및 유료 호출 표식이 복원됐을 때만 지연 외래 키 위반을 일으킨다.
+첫 게임의 세션 삽입은 이 묶음의 첫 쓰기다. 전체 롤백으로도 감소하지 않는 같은 연결의 `total_changes()` 값으로 첫 쓰기를 다시 시도한 경우를 걸러낸다. 그래야 두 번째 게임을 뺀 재시도가 저장점 취소 실패를 가리지 않는다.
+두 번째 게임만 `Fenced`, 나머지는 `CommitUnknown`이어야 한다. 여러 게임의 결과 분배는 모델 밖이며 유료 호출과 정산의 전이는 바뀌지 않는다.
+
+SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정하지 않고 쓰기 담당자에게 중단 원인을 넘긴다. 쓰기 기한이 지나 취소된 경우에만 기존 기한 안에서 준비된 정산을 다시 시도할 수 있다. `interrupted_settlement_reads_preserve_the_deadline_and_model_reservation`은 실제 읽기 중단과 임대 만료 후에도 유료 호출을 다시 예약할 수 없음을 검사한다.
+
 속성 질문의 두 문항과 정답 확인의 네 문항은 각각 한 번의 `Invoke`로 처리한다. `src/decisions/questions.rs`가 공유 입력과 문항을 만들고 `src/decisions/response.rs`가 신뢰도·동률·4단계 인접 경향 합산과 2차 심사 라우팅을 확인한다. `src/decisions/tests.rs`에서 서버와 오프라인 채점이 동일한 정족수를 적용하고, 바뀐 문맥에 이전 응답을 사용하지 않는지 검사한다. 한국어 문장의 의미와 신뢰도 임계값은 이 모델의 검증 범위 밖이다.
 
 초기 `20d866a`의 단일 요청 모델은 77개 상태였다. 로컬의 후보 일치 심사 모델 189개 상태와 독립 판정 모델 357개 상태를 거쳐, 게임 내 유보 응답(`decision_uncertain`)을 제거하고 1차 불확실 건(`Tentative`)을 항상 2차 LLM(`gemini-4-hydrogen`)으로 완결하도록 갱신했다. `possibleWin`과 `possibleOther`는 1차 후보가 있는 보류이고 `noCandidate`는 동률이나 미분류 표가 있어 후보를 만들지 못한 경우다. `blocked`에는 정책 차단(`blocked`)·외부 확인(`research`)이 최상위이거나 합산 0.5 이상 또는 `play`보다 큰 0.25 이상 위험을 보이는 입력과 신뢰도 하한을 통과한 형식 오류(`invalid`)를 포함한다. `blocked`·`research` 위험이 낮은 불확실한 `invalid`, `scope == other`, 속성 질문의 `answer == other`와 모든 불확실한 정답 시도는 반드시 2차 LLM 심사로 넘기며, 심사 없이 바로 정산할 수 없다(`NoUnreviewedSettlement`).
@@ -45,7 +53,7 @@
 
 `ReviewReturn`의 `unanimous`는 승인 세 표가 일치하고 기존의 신뢰할 수 있는 1차 거절·근접 표와 충돌하지 않은 결과로 승리로 정산한다. `other`는 정답 외의 정상 판정(4단계 속성 답변·근접·오답)이다. `conflict`(1차 신뢰 거절·근접 표와 충돌한 만장일치 승인)와 `split`(비만장일치 세 표)은 승리로 정산하지 않고 비승리 판정(`CLOSE`/`REJECT`)으로 완결한다. `notPlayable`은 2차 LLM이 `invalid`·`blocked`·`research`로 판정한 비득점 응답이고 `error`는 시간 초과·전송·형식 오류 응답이다. 임대가 끝났으면 마지막 정산이 불가능하다.
 
-`src/game/judgment.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`는 inbox와 pending 각각에서 호출 표식이 없거나 임대가 끝나면 심사를 거절하는지 확인한다. `src/store/tests/flow/review.rs`와 `src/runtime/tests/review_e2e.rs`에서 후보 없는 연속 질문, 중단 후 인수, 잘못된 응답, 2차 LLM 완결과 정산을 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. `src/store/tests/commit.rs`는 호출 표식이 있는 정산을 첫 쓰기 기한보다 오래 막았다가 풀어 결과가 한 번만 남는지 확인한다. 전체 대기는 정산 제한 시간의 두 배 이내이며 임대 만료 후에는 저장할 수 없다. 선두 처리의 변경은 `PendingHead`에서 따로 다룬다.
+`src/game/judgment.rs`의 표별 판정과 정족수 계산은 Rust 테스트가 검증한다. `src/decisions/tests.rs`에서 Gemini 표 18가지 조합을 대조한다. `src/store/tests/flow.rs`는 inbox와 pending 각각에서 호출 표식이 없거나 임대가 끝나면 심사를 거절하는지 확인한다. `src/store/tests/flow/review.rs`와 `src/runtime/tests/review_e2e.rs`에서 후보 없는 연속 질문, 중단 후 인수, 잘못된 응답, 2차 LLM 완결과 정산을 확인한다. `src/vertex/tests.rs`에서 시간 초과와 할당량 오류를 확인한다. `src/store/tests/commit.rs`는 호출 표식이 있는 정산을 첫 쓰기 기한보다 오래 막았다가 풀어 결과가 한 번만 남는지 확인한다. 새 정산 시도는 정산 제한 시간의 두 배 안에서만 시작한다. `src/store/batch.rs`는 쓰기 담당자가 이미 인수한 작업이라면 기한 뒤에도 결과를 기다린다. 정산 시 임대가 만료됐으면 저장할 수 없다. 선두 처리의 변경은 `PendingHead`에서 따로 다룬다.
 
 ## 강제 종료와 정산 도중 충돌
 

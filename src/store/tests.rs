@@ -523,9 +523,14 @@ async fn inflight_batch_commit_past_cutoff_completes_and_blocked_webhook_fails_p
         fn write_deadline(&self, cutoff: tokio::time::Instant) -> tokio::time::Instant {
             cutoff + Duration::from_secs(2)
         }
-        fn apply(&self, tx: &Transaction<'_>, _clock: &Clock) -> Result<i64, Error> {
+        fn apply(
+            &self,
+            tx: &Transaction<'_>,
+            _clock: &Clock,
+        ) -> Result<batch::Applied<i64>, Error> {
             std::thread::sleep(Duration::from_millis(120));
-            Ok(tx.query_row("SELECT 42", [], |row| row.get(0))?)
+            let value = tx.query_row("SELECT 42", [], |row| row.get(0))?;
+            Ok(batch::Applied::Pending(value))
         }
     }
 

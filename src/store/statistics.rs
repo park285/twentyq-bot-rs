@@ -382,7 +382,7 @@ impl<'a> Counts<'a> {
         players: &'b BTreeMap<String, String>,
         actor: &str,
     ) -> Logs<'b> {
-        let logs = players
+        let logs: Vec<Player<'b>> = players
             .iter()
             .map(|(user, sender)| Player {
                 session_id: session.session_id,
