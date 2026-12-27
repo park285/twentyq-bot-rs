@@ -66,6 +66,7 @@ impl Service {
         match request.uri().path() {
             "/webhook/iris" if request.method() == Method::POST => {
                 let status = self.webhook.handle(request).await;
+                self.store.activity.webhook_response(status);
                 if status == StatusCode::OK {
                     self.inbox.notify_one();
                 }

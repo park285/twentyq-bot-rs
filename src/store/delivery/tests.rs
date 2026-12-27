@@ -642,16 +642,94 @@ async fn a_conflicting_fallback_quarantines_the_image_and_does_not_interrupt_del
 }
 
 #[tokio::test]
+async fn delivery_reports_distinguish_submission_from_persisted_results() {
+    for (status, level, submission, result, stored) in [
+        (200, "info", "queued", "accepted", "accepted"),
+        (429, "warn", "retryable", "retry", "retryable_pre_dispatch"),
+        (503, "warn", "unknown", "outcome_unknown", "outcome_unknown"),
+        (400, "warn", "rejected", "dead", "dead"),
+    ] {
+        let (_temp, publisher) = setup_reply(vec![help()]).await;
+        let selected = publisher.claim(sweep(1)).await.unwrap().unwrap();
+        let mut log = String::new();
+        let (_, next) = publisher
+            .deliver_claimed(
+                selected,
+                async |_| {
+                    if status == 200 {
+                        Ok(receipt("image"))
+                    } else {
+                        Err(failure(status, "private-error-detail"))
+                    }
+                },
+                sweep(0),
+                |line| log = line,
+            )
+            .await
+            .unwrap();
+        assert!(next.unwrap().is_none());
+        assert_eq!(inspect(&publisher).await.0, stored);
+        assert_eq!(
+            log,
+            format!("level={level} event=reply_delivery submission={submission} result={result}\n")
+        );
+    }
+}
+
+#[tokio::test]
+async fn rejected_status_write_never_reports_a_persisted_acceptance() {
+    let (_temp, publisher) = setup_reply(vec![help()]).await;
+    let selected = publisher.claim(sweep(1)).await.unwrap().unwrap();
+    publisher
+        .store
+        .test_execute(
+            "CREATE TEMP TRIGGER block_status BEFORE UPDATE OF status ON iris_reply_outbox
+             BEGIN SELECT RAISE(ABORT, 'private-sql-detail'); END;",
+        )
+        .await;
+    let mut log = String::new();
+    let result = publisher
+        .deliver_claimed(
+            selected,
+            async |_| Ok(receipt("image")),
+            sweep(0),
+            |line| log = line,
+        )
+        .await;
+    assert!(matches!(result, Err(Error::Sql(_))));
+    assert_eq!(
+        inspect(&publisher).await,
+        ("submitting".into(), BASE.into(), true, 0, 0)
+    );
+    assert_eq!(
+        log,
+        "level=error event=reply_delivery submission=queued result=failed\n"
+    );
+}
+
+#[tokio::test]
 async fn stale_settlement_rolls_back_both_cursor_and_fallback() {
     for accepted in [true, false] {
         let (_temp, publisher) = setup_reply(vec![help()]).await;
+        let selected = publisher.claim(sweep(1)).await.unwrap().unwrap();
+        let mut log = String::new();
         let result = publisher
-            .deliver_using(async |_| {
-                advance(&publisher, 60_000);
-                image_outcome(accepted)
-            })
+            .deliver_claimed(
+                selected,
+                async |_| {
+                    advance(&publisher, 60_000);
+                    image_outcome(accepted)
+                },
+                sweep(0),
+                |line| log = line,
+            )
             .await;
         assert!(matches!(result, Err(Error::Fenced)));
+        let submission = if accepted { "queued" } else { "rejected" };
+        assert_eq!(
+            log,
+            format!("level=warn event=reply_delivery submission={submission} result=fenced\n")
+        );
         assert_eq!(
             inspect(&publisher).await,
             ("submitting".into(), BASE.into(), true, 0, 0)
@@ -1007,6 +1085,67 @@ fn sweep(remaining: u32) -> Sweep {
 }
 
 #[tokio::test]
+async fn unavailable_iris_reviews_uncertain_replies_only_after_lease_and_replay_window() {
+    let (_dir, mut publisher) = setup_reply(vec![help()]).await;
+    publisher.policy.horizon = Duration::from_secs(120);
+    publisher.policy.retry_max = Duration::from_secs(60);
+    let attempt = claim_ready(&publisher).await;
+    advance(&publisher, 74_999);
+    publisher.expire_due(sweep(1)).await.unwrap();
+    assert_eq!(inspect(&publisher).await.0, "submitting");
+    advance(&publisher, 1);
+    publisher.expire_due(sweep(1)).await.unwrap();
+    assert_eq!(
+        inspect(&publisher).await,
+        ("manual_review".into(), BASE.into(), true, 0, 0)
+    );
+    publisher
+        .store
+        .db
+        .read(move |db| -> Result<(), Error> {
+            assert!(db.query_one(
+                "SELECT attempts=1 AND first_attempt_at=?1 AND claim_token IS NULL
+                AND lease_until IS NULL AND terminal_reason='automatic_replay_ended'
+             FROM iris_reply_outbox",
+                [attempt.began],
+                |row| row.get::<_, bool>(0),
+            )?);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn stalled_delivery_log_does_not_consume_the_next_lease() {
+    let (_dir, publisher) = setup_reply(vec![Reply::Text("가".repeat(501))]).await;
+    let (sender, receiver) = mpsc::sync_channel(1);
+    sender.try_send("busy".into()).unwrap();
+    let first = publisher.claim(sweep(1)).await.unwrap().unwrap();
+    let (result, next) = publisher
+        .deliver_claimed(
+            first,
+            async |_| Ok(receipt("text")),
+            sweep(1),
+            |line| queue_log(&sender, line),
+        )
+        .await
+        .unwrap();
+    assert_eq!(result, Delivery::Advanced);
+    let (result, _) = publisher
+        .deliver_claimed(
+            next.unwrap().unwrap(),
+            async |_| Ok(receipt("text")),
+            sweep(0),
+            |line| queue_log(&sender, line),
+        )
+        .await
+        .unwrap();
+    assert_eq!(result, Delivery::Accepted);
+    assert_eq!(receiver.try_recv().unwrap(), "busy");
+}
+
+#[tokio::test]
 async fn sweep_commits_each_thread_chunk_before_the_next_send_and_honors_its_limit() {
     let (_dir, publisher) = setup_reply(vec![
         Reply::Text("가".repeat(501)),
@@ -1029,6 +1168,41 @@ async fn sweep_commits_each_thread_chunk_before_the_next_send_and_honors_its_lim
     assert_eq!(inspect(&publisher).await.3, 2);
     assert!(publisher.sweep_using(sweep(2), send).await.unwrap());
     assert_eq!(calls.load(Ordering::Relaxed), 3);
+}
+
+#[tokio::test]
+async fn an_unconfirmed_send_ends_the_ready_batch_before_claiming_another_room() {
+    let (_dir, publisher) = setup_reply(vec![Reply::Text("첫째".into())]).await;
+    publisher
+        .store
+        .write(Priority::Normal, |tx, _| {
+            let turn = Turn {
+                scope: Scope::from_pending("roomthread:v2:4:next:101", "next", Some("101"))
+                    .unwrap(),
+                message_id: "other".into(),
+                user_id: "user".into(),
+                sender: None,
+                input: Input::Message(String::new()),
+                lane: Lane::Direct,
+            };
+            let records = outbox::prepare(&turn, &[Reply::Text("둘째".into())])?;
+            outbox::stage(tx, &turn, &records, NOW)
+        })
+        .await
+        .unwrap();
+    assert!(
+        !publisher
+            .sweep_using(sweep(2), async |request| {
+                assert_eq!(request.room, "room");
+                Err(failure(503, ""))
+            })
+            .await
+            .unwrap()
+    );
+    let next = claim_ready(&publisher).await;
+    assert_eq!(next.room, "next");
+    assert_eq!(next.number, 1);
+    assert!(!next.uncertain);
 }
 
 #[tokio::test]
@@ -1125,7 +1299,7 @@ async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
     let step = sweep(2);
     let cancel = step.stop.clone();
     let (ready, entered) = tokio::sync::oneshot::channel();
-    let (release, resume) = std::sync::mpsc::channel();
+    let (release, resume) = mpsc::channel();
     let blocker = publisher.store.write(Priority::High, move |_, _| {
         ready.send(()).unwrap();
         resume.recv_timeout(Duration::from_secs(3)).unwrap();
@@ -1160,7 +1334,7 @@ impl Publisher {
         let mut limit = sweep(1);
         let selected = self.claim(limit.clone()).await?.expect("a due reply");
         limit.remaining = 0;
-        let (outcome, _) = self.deliver_claimed(selected, send, limit).await?;
+        let (outcome, _) = self.deliver_claimed(selected, send, limit, |_| {}).await?;
         Ok(outcome)
     }
 

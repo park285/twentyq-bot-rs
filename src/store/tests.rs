@@ -359,10 +359,22 @@ async fn fresh_delivery_after_nonce_commit_survives_a_failed_inbox_write() {
         assert_eq!(state,(1,0));
         Ok(())
     }).await.unwrap();
-    for _ in 0..2 {
+    let mut metrics = String::new();
+    store.activity.render(&mut metrics).unwrap();
+    assert!(!metrics.contains("twentyq_webhook_last_accepted_timestamp_seconds"));
+    for now in [1_800_000_000_007, 1_800_000_010_000] {
+        store
+            .clock
+            .millis
+            .store(now, std::sync::atomic::Ordering::Relaxed);
         assert_eq!(
             inbox.handle(signed(&body, "redelivery")).await,
             StatusCode::OK
+        );
+        metrics.clear();
+        store.activity.render(&mut metrics).unwrap();
+        assert!(
+            metrics.contains("twentyq_webhook_last_accepted_timestamp_seconds 1800000000.007\n")
         );
     }
     let job = store

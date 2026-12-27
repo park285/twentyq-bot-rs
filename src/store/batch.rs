@@ -200,7 +200,7 @@ mod tests {
         }
     }
 
-    type NonceReceipt = oneshot::Receiver<Receipt<bool>>;
+    type NonceReceipt = oneshot::Receiver<Receipt<Option<i64>>>;
 
     fn job(key: &str, cutoff: Instant) -> (Job<Record>, NonceReceipt) {
         let (reply, rx) = oneshot::channel();
@@ -225,8 +225,8 @@ mod tests {
             Error::Expired
         ));
         release.send(()).unwrap();
-        assert!(live_rx.await.unwrap().unwrap());
-        assert!(!repeat_rx.await.unwrap().unwrap());
+        assert!(live_rx.await.unwrap().unwrap().is_some());
+        assert!(repeat_rx.await.unwrap().unwrap().is_none());
     }
 
     #[tokio::test]
@@ -276,10 +276,10 @@ mod tests {
             let active = queued.recv().await.unwrap();
             assert!(active.item.take());
             tokio::time::sleep_until(deadline + Duration::from_millis(20)).await;
-            active.reply.send(Ok(true)).unwrap();
+            active.reply.send(Ok(Some(123))).unwrap();
         };
         let (result, ()) = tokio::join!(request, finish);
-        assert!(result.unwrap());
+        assert_eq!(result.unwrap(), Some(123));
     }
 
     #[tokio::test]

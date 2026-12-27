@@ -40,8 +40,8 @@ pub(super) enum Record {
 }
 
 impl Operation for Record {
-    type Output = bool;
-    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Applied<bool>, Error> {
+    type Output = Option<i64>;
+    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Applied<Self::Output>, Error> {
         let now = clock.now()?;
         let rows = match self {
             Self::Nonce { key, ttl } => {
@@ -56,7 +56,7 @@ impl Operation for Record {
                 .prepare_cached(ADMIT)?
                 .execute(params![id, ordering_key, payload, now])?,
         };
-        Ok(Applied::Pending(rows == 1))
+        Ok(Applied::Pending((rows == 1).then_some(now)))
     }
 }
 
@@ -139,7 +139,8 @@ impl MessageAdmitter for Inbox {
             )
             .await
             .map(|inserted| {
-                if inserted {
+                if let Some(created_at) = inserted {
+                    self.store.activity.webhook_accepted(created_at);
                     Admission::Accepted
                 } else {
                     Admission::AlreadyAdmitted
@@ -163,6 +164,6 @@ impl SetOnceNonceStore for Inbox {
             .nonces
             .insert(Record::Nonce { key, ttl }, cutoff)
             .await?;
-        Ok(!inserted)
+        Ok(inserted.is_none())
     }
 }

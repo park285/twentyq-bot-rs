@@ -147,6 +147,11 @@ impl Service {
                     self.wait(&self.store.activity.reply_ready, self.workers.active)
                         .await;
                 }
+                ReplySweep::IrisUnavailable => {
+                    self.stop
+                        .run_until_cancelled(sleep(Duration::from_secs(2)))
+                        .await;
+                }
                 ReplySweep::Full => tokio::task::yield_now().await,
             }
         }
@@ -154,15 +159,45 @@ impl Service {
     }
 
     async fn reply_sweep(&self) -> Result<ReplySweep, Error> {
+        match self.publisher.has_due().await {
+            Ok(false) => return Ok(ReplySweep::Idle),
+            Err(error) if self.store.record_contention(&error) => return Ok(ReplySweep::Contended),
+            Err(error) => return Err(error.into()),
+            Ok(true) => {}
+        }
+        let ready = match self.stop.run_until_cancelled(self.iris.ping()).await {
+            None => return Ok(ReplySweep::Idle),
+            Some(Err(_)) => {
+                self.store
+                    .activity
+                    .iris_probe_failures
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                false
+            }
+            Some(Ok(())) => true,
+        };
         let settings = self.workers.replies;
         let limit = store::Sweep {
             remaining: settings.batch.get(),
             end: Instant::now() + settings.sweep,
             stop: self.stop.clone(),
         };
-        match self.publisher.sweep(&self.iris, limit).await {
-            Ok(true) => Ok(ReplySweep::Idle),
-            Ok(false) => Ok(ReplySweep::Full),
+        let result = if ready {
+            self.publisher.sweep(&self.iris, limit).await.map(|idle| {
+                if idle {
+                    ReplySweep::Idle
+                } else {
+                    ReplySweep::Full
+                }
+            })
+        } else {
+            self.publisher
+                .expire_due(limit)
+                .await
+                .map(|()| ReplySweep::IrisUnavailable)
+        };
+        match result {
+            Ok(sweep) => Ok(sweep),
             Err(ref err) if err.is_fenced() || self.store.record_contention(err) => {
                 Ok(ReplySweep::Contended)
             }
@@ -211,6 +246,7 @@ enum ReplySweep {
     Idle,
     Full,
     Contended,
+    IrisUnavailable,
 }
 
 type CompletedScope = (String, Result<Progress, bot::Error>);
