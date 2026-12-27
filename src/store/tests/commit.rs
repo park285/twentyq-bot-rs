@@ -123,6 +123,38 @@ async fn contention_after_model_reservation_retries_only_the_prepared_settlement
 }
 
 #[tokio::test]
+async fn interrupted_settlement_reads_preserve_the_deadline_and_model_reservation() {
+    let (_temp, store, game) = winning().await;
+    store.begin_model(&game.claim).await.unwrap();
+    store
+        .test_execute(
+            "CREATE TEMP VIEW game_runtime_sessions AS
+             SELECT s.* FROM main.game_runtime_sessions s
+             WHERE (WITH RECURSIVE work(n) AS
+                   (VALUES(1) UNION ALL SELECT n + 1 FROM work WHERE n < 100000000)
+                   SELECT max(n) FROM work) > 0",
+        )
+        .await;
+    let policy = crate::store::FailurePolicy {
+        timeout: Duration::from_millis(100),
+        ..POLICY
+    };
+    let failure = GameWriter::new(&store)
+        .commit(game, limits(), policy)
+        .await
+        .unwrap_err();
+    assert!(failure.is_contention(), "{failure:?}");
+    store.advance_replay_clock();
+    let recovered = store
+        .claim_inbox(Duration::from_secs(30))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(recovered.model_started());
+    std::assert_matches!(store.begin_model(&recovered).await, Err(Error::Fenced));
+}
+
+#[tokio::test]
 async fn automatic_rollback_preserves_the_first_sqlite_failure() {
     let (_temp, store) = setup().await;
     let (claim, turn) = claim(&store, "rollback", "/스자 시작").await;
@@ -649,6 +681,101 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
             .unwrap()
             .is_none()
     );
+}
+
+#[tokio::test]
+async fn an_unknown_group_commit_does_not_replace_a_rolled_back_games_failure() {
+    let (_temp, store) = setup().await;
+    store
+        .clock
+        .millis
+        .store(NOW, std::sync::atomic::Ordering::Relaxed);
+    let game = async |id, thread| {
+        let (claim, turn) = claim_thread(&store, id, "/스자 시작", thread).await;
+        GameCommit {
+            claim,
+            turn,
+            session: Session::Absent,
+            plan: start(),
+        }
+    };
+    let bad = game("bad", "100").await;
+    let good = game("good", "200").await;
+    let review = game("bad-final", "300").await;
+    store.begin_model(&good.claim).await.unwrap();
+    store.begin_model(&bad.claim).await.unwrap();
+    insert_existing_reply(&store, "twentyq:v1:other:reply:0").await;
+    store
+        .test_execute(
+            "CREATE TEMP TABLE parent(id INTEGER PRIMARY KEY) STRICT;
+             CREATE TEMP TABLE child(id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED) STRICT;
+             CREATE TEMP TABLE group_start AS SELECT total_changes() AS writes;
+             CREATE TEMP TRIGGER first_game_once BEFORE INSERT ON game_runtime_sessions
+             WHEN NEW.chat_id = 'roomthread:v2:4:room:200'
+                  AND total_changes() <> (SELECT writes FROM group_start)
+             BEGIN SELECT RAISE(ABORT, 'first game was already applied'); END;
+             CREATE TEMP TRIGGER fence_middle AFTER INSERT ON game_runtime_players
+             WHEN NEW.chat_id = 'roomthread:v2:4:room:100'
+                  AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id = 'good')
+                  AND EXISTS (SELECT 1 FROM iris_webhook_inbox WHERE status = 'processing'
+                              AND payload ->> 'messageId' = 'bad-final')
+             BEGIN
+                 UPDATE iris_webhook_inbox SET lease_until = 1
+                 WHERE status = 'processing' AND payload ->> 'messageId' = 'bad';
+             END;
+             CREATE TEMP TRIGGER fail_group_commit AFTER UPDATE OF status ON iris_webhook_inbox
+             WHEN NEW.status = 'manual_review' AND NEW.payload ->> 'messageId' = 'bad-final'
+                  AND EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id = 'good')
+                  AND EXISTS (SELECT 1 FROM iris_webhook_inbox AS i JOIN scope_leases AS s
+                              ON s.ordering_key = i.ordering_key AND s.token = i.claim_token
+                              WHERE i.status = 'processing' AND i.payload ->> 'messageId' = 'bad'
+                                AND i.model_started = 1 AND i.lease_until > NEW.updated_at
+                                AND s.expires_at > NEW.updated_at)
+                  AND NOT EXISTS (SELECT 1 FROM iris_reply_outbox WHERE message_id = 'bad')
+                  AND NOT EXISTS (SELECT 1 FROM game_runtime_sessions WHERE chat_id = 'roomthread:v2:4:room:100')
+                  AND NOT EXISTS (SELECT 1 FROM game_runtime_players WHERE chat_id = 'roomthread:v2:4:room:100')
+             BEGIN INSERT INTO child VALUES (1); END;",
+        )
+        .await;
+    let writer = GameWriter::new(&store);
+    let (pending, rolled_back, quarantined) = tokio::join!(
+        biased;
+        writer.commit(good, limits(), POLICY),
+        writer.commit(bad, limits(), POLICY),
+        writer.commit(review, limits(), POLICY),
+    );
+    std::assert_matches!(rolled_back, Err(Error::Fenced));
+    for failure in [pending.unwrap_err(), quarantined.unwrap_err()] {
+        assert!(failure.commit_unknown(), "{failure:?}");
+        let cause = match &failure {
+            Error::Shared(error) => error.as_ref(),
+            other => other,
+        };
+        std::assert_matches!(cause, Error::CommitUnknown(error)
+            if error.sqlite_error().unwrap().extended_code.get() == sqlitedb::rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY);
+    }
+    store
+        .db
+        .read(|db| -> Result<(), Error> {
+            let empty: bool = db.query_one(
+                "SELECT NOT EXISTS(SELECT 1 FROM game_runtime_sessions)
+                    AND NOT EXISTS(SELECT 1 FROM user_stats)
+                    AND (SELECT count(*) FROM iris_reply_outbox) = 1
+                    AND EXISTS(SELECT 1 FROM iris_reply_outbox WHERE message_id = 'bad-final'
+                               AND status = 'accepted' AND payload_divergence_seen = 0)
+                    AND (SELECT count(*) FROM iris_webhook_inbox AS i JOIN scope_leases AS s
+                         ON s.ordering_key = i.ordering_key AND s.token = i.claim_token
+                         WHERE i.status = 'processing' AND i.lease_until > ?1 AND s.expires_at > ?1) = 3
+                    AND (SELECT count(*) FROM iris_webhook_inbox WHERE model_started = 1
+                         AND payload ->> 'messageId' IN ('good', 'bad')) = 2",
+                [NOW],
+                |row| row.get(0),
+            )?;
+            assert!(empty);
+            Ok(())
+        })
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

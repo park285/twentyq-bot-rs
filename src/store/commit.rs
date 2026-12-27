@@ -1,5 +1,5 @@
 use super::Clock;
-use super::batch::{Batch as WriteBatch, Operation};
+use super::batch::{Applied, Batch as WriteBatch, Operation};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -446,21 +446,28 @@ struct Prepared {
     timeout: Duration,
 }
 
+fn aborts_batch(tx: &Transaction<'_>, error: &Error) -> bool {
+    tx.is_autocommit()
+        || error.is_contention()
+        || matches!(error, Error::Sql(source)
+            if source.sqlite_error_code() == Some(sqlitedb::rusqlite::ErrorCode::OperationInterrupted))
+}
+
 impl Operation for Prepared {
-    type Output = Result<Admissions, Error>;
+    type Output = Admissions;
 
     fn write_deadline(&self, cutoff: tokio::time::Instant) -> tokio::time::Instant {
         cutoff.min(tokio::time::Instant::now() + self.timeout)
     }
 
-    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Self::Output, Error> {
+    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Applied<Admissions>, Error> {
         tx.execute_batch(include_str!("queries/game_savepoint.sql"))?;
         match self.settle(tx, clock) {
             Ok(result) => {
                 tx.execute_batch(include_str!("queries/game_release.sql"))?;
-                Ok(Ok(result))
+                Ok(Applied::Pending(result))
             }
-            Err(error) if tx.is_autocommit() || error.is_contention() => Err(error),
+            Err(error) if aborts_batch(tx, &error) => Err(error),
             Err(Error::Identity) => self.revert_conflict(tx, clock, Conflict::Identity),
             Err(Error::CompletionConflict) => self.revert_conflict(tx, clock, Conflict::Payload),
             Err(error) if error.is_row_constraint() => {
@@ -468,7 +475,7 @@ impl Operation for Prepared {
             }
             Err(error) => {
                 tx.execute_batch(include_str!("queries/game_rollback.sql"))?;
-                Ok(Err(error))
+                Ok(Applied::RolledBack(error))
             }
         }
     }
@@ -480,7 +487,7 @@ impl Prepared {
         tx: &Transaction<'_>,
         clock: &Clock,
         reason: Conflict,
-    ) -> Result<Result<Admissions, Error>, Error> {
+    ) -> Result<Applied<Admissions>, Error> {
         tx.execute_batch(include_str!("queries/game_revert.sql"))?;
         match self.claim.conflict(
             tx,
@@ -492,12 +499,12 @@ impl Prepared {
         ) {
             Ok(()) => {
                 tx.execute_batch(include_str!("queries/game_release.sql"))?;
-                Ok(Ok(None))
+                Ok(Applied::Pending(None))
             }
-            Err(conflict) if tx.is_autocommit() || conflict.is_contention() => Err(conflict),
+            Err(conflict) if aborts_batch(tx, &conflict) => Err(conflict),
             Err(conflict) => {
                 tx.execute_batch(include_str!("queries/game_rollback.sql"))?;
-                Ok(Err(conflict))
+                Ok(Applied::RolledBack(conflict))
             }
         }
     }
@@ -608,7 +615,7 @@ impl GameWriter {
             .jobs
             .insert(request, cutoff)
             .await
-            .map_err(|err| Arc::try_unwrap(err).unwrap_or_else(Error::Shared))??;
+            .map_err(|err| Arc::try_unwrap(err).unwrap_or_else(Error::Shared))?;
         let Some(admitted) = admitted else {
             return Ok(CommitOutcome::Conflict);
         };

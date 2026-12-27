@@ -1,5 +1,4 @@
 use std::convert::Infallible;
-use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +14,7 @@ use tokio::task::{JoinError, JoinSet};
 use tokio::time::timeout;
 
 use super::{Error, Service};
+use crate::diagnostics::LOG;
 
 const ACCEPT_RETRY_MIN: Duration = Duration::from_millis(5);
 const ACCEPT_RETRY_MAX: Duration = Duration::from_secs(1);
@@ -42,7 +42,7 @@ pub(super) fn response(status: StatusCode, text: &'static str) -> Reply {
 
 fn report_connection(finished: Result<(), JoinError>) {
     if let Err(error) = finished {
-        let _ = writeln!(std::io::stderr(), "HTTP/1 connection failed: {error}");
+        LOG.send(format!("HTTP/1 connection failed: {error}\n"));
     }
 }
 
@@ -66,6 +66,7 @@ impl Service {
         match request.uri().path() {
             "/webhook/iris" if request.method() == Method::POST => {
                 let status = self.webhook.handle(request).await;
+                self.store.activity.webhook_response(status);
                 if status == StatusCode::OK {
                     self.inbox.notify_one();
                 }
@@ -147,7 +148,7 @@ impl Service {
                 Some(connection)
             }
             Err(error) => {
-                let _ = writeln!(std::io::stderr(), "HTTP/1 accept failed: {error}");
+                LOG.send(format!("HTTP/1 accept failed: {error}\n"));
                 self.stop
                     .run_until_cancelled(tokio::time::sleep(*retry))
                     .await;

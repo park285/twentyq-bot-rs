@@ -130,9 +130,17 @@ Q2 아시아에 있는 장소임? → 아니오
 
 `METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 리스너에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`이며 루프백 이외 주소에 바인딩하려면 `TWENTYQ_METRICS_ALLOW_NON_LOOPBACK=true`와 공백 없는 32바이트 이상의 `TWENTYQ_METRICS_AUTH_TOKEN`이 필요합니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 1차 판정에는 `twentyq_decisions_`, 추가 심사에는 `twentyq_review_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
 
+`/metrics`의 `twentyq_webhook_responses_total{status}`는 HTTP/3 `POST /webhook/iris` 처리기가 반환한 상태별 건수입니다. `twentyq_webhook_counter_start_timestamp_seconds`는 이 집계를 시작한 시각입니다. 수신함에 넣기 전의 인증·본문 검증 실패도 셉니다. 상태는 `200`, `400`, `401`, `408`, `413`, `415`, `503`, `other`로 구분합니다. 다른 경로·메서드와 HTTP/1 요청, 처리기에 도달하지 않은 연결 실패는 제외합니다.
+
+`200`에는 중복 요청도 포함되지만 `twentyq_webhook_last_accepted_timestamp_seconds`는 새 수신함 행의 저장을 확인했을 때만 갱신합니다. 값은 해당 행의 생성 시각(Unix 초, 밀리초 정밀도)이며 재시작 후 첫 신규 접수 전에는 표시하지 않습니다.
+
+발송 로그와 HTTP 연결·종료 진단, 서비스 오류는 하나의 대기열을 통해 표준 오류에 비동기로 씁니다. 256건이 쌓이거나 출력 스레드를 시작할 수 없으면 새 로그를 버립니다. 서비스 종료 시에는 대기열에 여유가 있을 때만 최대 100밀리초 동안 출력을 기다립니다. 남은 로그가 유실돼도 발송 정산과 서비스 종료 코드는 유지됩니다. `event=reply_delivery`에서 `submission`은 이번 발송 시도의 Iris 응답 분류이고 `result`는 발송함 정산 결과입니다. `queued`는 Iris 큐 접수이지 채팅방 전달 확인이 아닙니다. `advanced`는 중간 조각, `accepted`는 마지막 조각의 접수 기록을 저장했다는 뜻입니다. `retry`와 `outcome_unknown`은 각각 재시도 예정과 결과 불명이며, `dead`, `permanent_conflict`, `manual_review`는 자동 발송이 끝난 상태입니다. `not_attempted`는 이번에 발송을 시도하지 않았다는 뜻입니다. `fenced`, `failed`, `commit_unknown`은 각각 소유권 상실, 처리 실패, 커밋 결과 불명으로 접수 기록을 확정하지 못한 경우입니다.
+
 대기열 깊이는 지금 점유 가능한 방별 선두 수입니다. 같은 방을 수신 작업자가 처리 중이면 해당 방의 대기 작업은 제외합니다. 수집 실패 시 `twentyq_backlog_snapshot_success`는 0이고 마지막 성공 시각은 유지합니다. 다음 성공까지 상태별 행 수는 내보내지 않습니다. 스트리밍 요청은 실패하더라도 동일 응답에서 확인한 마지막 누적 사용량을 한 번만 집계합니다.
 
 ## 처리량과 장애 복구
+
+발송할 답장이 있을 때만 Iris의 `/ready`를 확인합니다. 200이 아니거나 연결에 실패하면 발송 가능한 답장을 선점하지 않고 2초 뒤 다시 확인합니다. 이때도 유효한 임대가 없는 답장의 기한과 시도 한도를 확인합니다. 한도에 도달하면 시도 횟수를 늘리지 않고 미발송 건은 `dead`로 종료하며 결과 불명 건은 `manual_review`로 보존합니다. `twentyq_reply_iris_probe_failures_total`은 이때 실패한 확인 횟수입니다. 웹훅 접수와 게임 처리는 계속합니다. 발송 중 오류가 나면 해당 답장만 기존 규칙에 따라 정산하고, 다음 답장을 가져오기 전에 준비 상태를 다시 확인합니다. 자동 재발송 기한은 늘리지 않습니다. 전송하지 않고 종료한 답장도 기존 정책에 따라 종료 시점부터 최소 168시간 동안 종료 기록을 보관합니다.
 
 종료 요청이 오면 HTTP/3 서버는 진행 중인 요청과 응답 전송 확인을 최대 15초 기다립니다. 강제 종료된 연결이 있으면 표준 오류에 처리 중인 요청 수(`active_requests`)와 전송 확인 대기 수(`pending_acks`)를 기록합니다. 요청 처리가 모두 끝났다면 수신 확인이 늦어도 정상 종료할 수 있습니다. 이 기록만으로 상대가 응답을 받았는지는 알 수 없습니다. 처리 중인 요청이 남거나 워커·웹훅·DB 쓰기가 종료 기한을 넘기면 종료 코드는 1입니다.
 

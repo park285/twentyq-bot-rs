@@ -112,7 +112,7 @@ fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
         "{residual}"
     );
     for cutoff in [0, 4_000, 9_000] {
-        let reply = explain(db, REPLY, [cutoff])?;
+        let reply = explain(db, REPLY, params![cutoff, None::<i64>, 0, 0])?;
         let inbox = explain(db, HEADS, [cutoff, 16])?;
         let pending = explain(
             db,

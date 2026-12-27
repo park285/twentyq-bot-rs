@@ -58,6 +58,7 @@ async fn peer(
     replies: mpsc::Sender<Value>,
 ) -> Response<Full<Bytes>> {
     let body = match request.uri().path() {
+        "/ready" => json!({"status":"ready"}),
         "/auth/epoch" => json!({"epoch":"000102030405060708090a0b0c0d0e0f"}),
         "/reply" => {
             assert!(request.headers().contains_key(sdk::HEADER_IRIS_SIGNATURE));
@@ -145,6 +146,7 @@ async fn signed_h3_routes_decisions_hints_and_room_replies_to_their_own_threads(
     timeout(Duration::from_secs(12), async {
         let local = verify_probes(http).await;
         verify_health_only(health_addr).await;
+        check_webhook_exclusions(&client, &local, metrics, http).await;
         start_and_repeat(&client, &mut rx).await;
         check_hint_thread(&client, &listener, &mut rx).await;
         check_question(&client, listener, &mut rx).await;
@@ -269,6 +271,52 @@ async fn verify_probes(http: SocketAddr) -> reqwest::Client {
     local
 }
 
+async fn check_webhook_exclusions(
+    webhook: &WebhookClient,
+    local: &reqwest::Client,
+    metrics: SocketAddr,
+    http: SocketAddr,
+) {
+    let request = Request::get(format!("https://{}/webhook/iris", webhook.addr))
+        .header(header::HOST, webhook.addr.to_string())
+        .body(Full::new(Bytes::new()))
+        .unwrap();
+    let mut response = webhook.client.send(request).await.unwrap();
+    assert_eq!(response.head.status, StatusCode::METHOD_NOT_ALLOWED);
+    while response.body.next().await.unwrap().is_some() {}
+    let post = local
+        .post(format!("http://{http}/webhook/iris"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(post.status(), StatusCode::NOT_FOUND);
+    check_idle_webhook_metrics(local, metrics).await;
+}
+
+async fn check_idle_webhook_metrics(local: &reqwest::Client, metrics: SocketAddr) {
+    let url = format!("http://{metrics}/metrics");
+    let denied = local.get(&url).send().await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    assert!(denied.bytes().await.unwrap().is_empty());
+    let data = local
+        .get(url)
+        .bearer_auth("test-only-metrics")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(!data.contains("twentyq_webhook_last_accepted_timestamp_seconds"));
+    assert!(webhook_timestamp(&data, "counter_start") > 0.0);
+    for line in data
+        .lines()
+        .filter(|s| s.starts_with("twentyq_webhook_responses_total"))
+    {
+        assert!(line.ends_with(" 0"));
+    }
+}
+
 async fn start_and_repeat(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>) {
     let start = "/스자 시작 생물 동물";
     reject_unsigned(client, start).await;
@@ -280,11 +328,23 @@ async fn start_and_repeat(client: &WebhookClient, rx: &mut mpsc::Receiver<Value>
 }
 
 async fn reject_unsigned(client: &WebhookClient, start: &str) {
-    assert!(
-        !client
+    assert_eq!(
+        client
             .signed("start", message("start", start), "wrong")
-            .await
-            .is_success()
+            .await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client
+            .signed("private-header", message("different-id", start), WEBHOOK)
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    let mut invalid = message("private-scope", start);
+    invalid["threadId"] = json!("invalid\tthread");
+    assert_eq!(
+        client.signed("private-scope", invalid, WEBHOOK).await,
+        StatusCode::SERVICE_UNAVAILABLE
     );
 }
 
@@ -502,8 +562,24 @@ async fn check_workers(client: &reqwest::Client, endpoint: &str) {
     assert!(envelope.to_string().contains("sqlite"));
 }
 
+fn webhook_timestamp(data: &str, field: &str) -> f64 {
+    let prefix = format!("twentyq_webhook_{field}_timestamp_seconds ");
+    data.lines()
+        .find_map(|line| line.strip_prefix(&prefix))
+        .expect("webhook timestamp")
+        .parse()
+        .expect("epoch seconds")
+}
+
 fn check_metrics(data: &str) {
+    assert!(webhook_timestamp(data, "counter_start") <= webhook_timestamp(data, "last_accepted"));
     for expected in [
+        "twentyq_webhook_responses_total{status=\"200\"} 7\n",
+        "twentyq_webhook_responses_total{status=\"400\"} 1\n",
+        "twentyq_webhook_responses_total{status=\"401\"} 1\n",
+        "twentyq_webhook_responses_total{status=\"503\"} 1\n",
+        "twentyq_webhook_responses_total{status=\"other\"} 0\n",
+        "twentyq_webhook_last_accepted_timestamp_seconds ",
         "twentyq_decisions_requests_total 3\n",
         "twentyq_gemini_requests_total 2\n",
         "twentyq_decisions_input_tokens_total 243\n",
@@ -529,6 +605,10 @@ fn check_metrics(data: &str) {
         "local-test-only-hmac-key",
         "synthetic-admin",
         "twentyq:v1:start:reply:0",
+        "private-header",
+        "different-id",
+        "private-scope",
+        "891234567891234567",
     ] {
         assert!(!data.contains(private));
     }
@@ -605,6 +685,109 @@ async fn a_panicked_connection_does_not_abort_the_remaining_drain() {
     });
     service.drain_connections(connections).await;
     rx.await.unwrap();
+}
+
+#[tokio::test]
+async fn an_unready_iris_does_not_lease_the_pending_reply_and_recovers_without_new_ingress() {
+    verify_iris_recovery(false).await;
+}
+
+#[tokio::test]
+async fn shutdown_during_iris_probe_does_not_lease_the_reply() {
+    verify_iris_recovery(true).await;
+}
+
+async fn verify_iris_recovery(cancel: bool) {
+    use sqlitedb::rusqlite::Connection;
+    use std::sync::atomic::Ordering;
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    tls::certificate(dir.path());
+    let endpoint = tls::server(dir.path());
+    let (store, service, _listener) =
+        local_service(dir.path(), endpoint.local_addr().unwrap()).await;
+    let (tx, mut rx) = mpsc::channel(2);
+    let (probe, mut seen) = mpsc::channel(2);
+    let stop = service.stop.clone();
+    let peer_task = tokio::spawn(endpoint.serve(
+        move |request| {
+            let tx = tx.clone();
+            let probe = probe.clone();
+            async move {
+                if request.uri().path() == "/ready" {
+                    let (release, wait) = tokio::sync::oneshot::channel::<StatusCode>();
+                    probe.send(release).await.unwrap();
+                    let status = wait.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
+                    return ingress::response(status, "");
+                }
+                peer(request, tx).await
+            }
+        },
+        async move {
+            stop.cancelled().await;
+            Instant::now() + Duration::from_secs(3)
+        },
+    ));
+    assert!(!service.publisher.has_due().await.unwrap());
+    store::tests::queue_question(&store, "paused", "/스자 현황").await;
+    let worker = tokio::spawn(Arc::clone(&service).pending_worker());
+    let replies = tokio::spawn(Arc::clone(&service).reply_worker());
+    timeout(Duration::from_secs(12), async {
+        let db = Connection::open(dir.path().join("db/game.db")).unwrap();
+        let first = seen.recv().await.unwrap();
+        if cancel {
+            service.stop.cancel();
+            timeout(Duration::from_secs(1), replies).await.unwrap().unwrap().unwrap();
+            drop(first);
+            assert!(awaiting_first_attempt(&db));
+            return;
+        }
+        store.test_execute(
+            "INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,client_request_id,
+                payload,payload_hash,available_at,created_at,updated_at,expires_at)
+             SELECT scope,'expired','reply',0,room_id,'twentyq:v1:expired:reply:0',
+                payload,payload_hash,available_at,created_at,updated_at,created_at
+             FROM iris_reply_outbox WHERE room_id='paused' LIMIT 1",
+        ).await;
+        first.send(StatusCode::SERVICE_UNAVAILABLE).unwrap();
+        seen.recv().await.unwrap().send(StatusCode::NO_CONTENT).unwrap();
+        let resume = seen.recv().await.unwrap();
+        assert!(rx.try_recv().is_err());
+        assert!(awaiting_first_attempt(&db));
+        assert_eq!(store.activity.iris_probe_failures.load(Ordering::Relaxed), 2);
+        assert!(db.query_one(
+            "SELECT status='dead' AND attempts=0 AND first_attempt_at IS NULL
+              AND claim_token IS NULL AND lease_until IS NULL AND payload IS NULL
+             FROM iris_reply_outbox WHERE message_id='expired'", [], |row| row.get::<_, bool>(0),
+        ).unwrap());
+        resume.send(StatusCode::OK).unwrap();
+        let reply = rx.recv().await.unwrap();
+        assert_eq!(reply["room"], "paused");
+        let id = reply["clientRequestId"].as_str().unwrap();
+        while !db.query_row(
+            "SELECT status='accepted' AND attempts=1 AND claim_token IS NULL AND lease_until IS NULL
+             AND iris_request_id='test-iris-receipt' FROM iris_reply_outbox WHERE client_request_id=?1",
+            [id], |row| row.get::<_, bool>(0),
+        ).unwrap() {
+            tokio::task::yield_now().await;
+        }
+        service.stop.cancel();
+        replies.await.unwrap().unwrap();
+    }).await.expect("recovery without new work");
+    worker.await.unwrap().unwrap();
+    peer_task.await.unwrap();
+    assert!(rx.try_recv().is_err());
+    service.iris.close().await;
+    drop(service);
+    Arc::try_unwrap(store).ok().unwrap().close().await.unwrap();
+}
+
+fn awaiting_first_attempt(db: &sqlitedb::rusqlite::Connection) -> bool {
+    db.query_row(
+        "SELECT attempts=0 AND status='pending' AND first_attempt_at IS NULL AND lease_until IS NULL
+         AND claim_token IS NULL AND payload IS NOT NULL FROM iris_reply_outbox WHERE room_id='paused'",
+        [],
+        |row| row.get(0),
+    ).unwrap()
 }
 
 #[tokio::test]

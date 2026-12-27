@@ -4,9 +4,9 @@ use tokio::runtime::{Builder, Runtime};
 
 #[test]
 fn h3_shutdown_distinguishes_active_handlers_from_transport_acknowledgements() {
-    let mut diagnostic = Vec::new();
-    finish_h3(Drained::Complete, &mut diagnostic).unwrap();
-    assert_eq!(diagnostic, b"");
+    let mut diagnostic = String::new();
+    finish_h3(Drained::Complete, |line| diagnostic = line).unwrap();
+    assert_eq!(diagnostic, "");
     for (requests, deliveries) in [(0, 0), (0, 2), (1, 0), (3, 2)] {
         diagnostic.clear();
         let result = finish_h3(
@@ -14,7 +14,7 @@ fn h3_shutdown_distinguishes_active_handlers_from_transport_acknowledgements() {
                 requests,
                 deliveries,
             },
-            &mut diagnostic,
+            |line| diagnostic = line,
         );
         if requests == 0 {
             result.unwrap();
@@ -22,7 +22,7 @@ fn h3_shutdown_distinguishes_active_handlers_from_transport_acknowledgements() {
             assert!(matches!(result, Err(Error::Drain)));
         }
         assert_eq!(
-            String::from_utf8_lossy(&diagnostic),
+            diagnostic,
             format!(
                 "HTTP/3 shutdown forced active_requests={requests} pending_acks={deliveries}\n"
             )
@@ -103,15 +103,12 @@ fn an_unacknowledged_response_does_not_fail_shutdown() {
             deliveries: 1
         }
     );
-    finish_h3(done, std::io::sink()).unwrap();
+    finish_h3(done, drop).unwrap();
 }
 
 #[test]
 fn a_handler_still_running_at_the_deadline_fails_shutdown() {
     let done = shutdown_with_paused_peer(false);
     assert!(matches!(done, Drained::Forced { requests: 1, .. }));
-    assert!(matches!(
-        finish_h3(done, std::io::sink()),
-        Err(Error::Drain)
-    ));
+    assert!(matches!(finish_h3(done, drop), Err(Error::Drain)));
 }

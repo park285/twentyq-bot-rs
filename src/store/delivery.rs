@@ -1,5 +1,5 @@
 use std::num::NonZeroU32;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use iris_client::{
@@ -10,6 +10,7 @@ use sqlitedb::rusqlite::{OptionalExtension, Row, Transaction, params};
 use uuid::Uuid;
 
 use super::{Error, Store, deadline, outbox};
+use crate::diagnostics::LOG;
 use outcome::ResultKind;
 use payload::{Prepared, Request};
 
@@ -191,13 +192,82 @@ enum Selected {
     Reviewed,
 }
 
+impl Selected {
+    fn expire(
+        self,
+        tx: &Transaction<'_>,
+        now: i64,
+        policy: DeliveryPolicy,
+        prefix: &str,
+    ) -> Result<Delivery, Error> {
+        let Self::Ready(attempt) = self else {
+            return Ok(Delivery::ManualReview);
+        };
+        let outcome = if attempt.prepare(prefix).is_err() {
+            ResultKind::Review("invalid_stored_payload")
+        } else {
+            attempt.permit(now, policy)?.ok_or(Error::InvalidData)?
+        };
+        let result = attempt.finish(outcome, policy, now)?;
+        attempt.save(tx, &result, now, None)?;
+        Ok(result.outcome)
+    }
+}
+
 type Step = (Delivery, Result<Option<Selected>, Error>);
 
+fn report_delivery(
+    log: impl FnOnce(String),
+    submission: &'static str,
+    result: &Result<Step, Error>,
+) -> AttemptOutcome {
+    use AttemptOutcome::{Canceled, Failed, OutcomeUnknown, Success};
+
+    let (level, outcome, attempt) = match result {
+        Ok((Delivery::Accepted, _)) => ("info", "accepted", Success),
+        Ok((Delivery::Advanced, _)) => ("info", "advanced", Success),
+        Ok((Delivery::Retry, _)) => ("warn", "retry", Failed),
+        Ok((Delivery::Unknown, _)) => ("warn", "outcome_unknown", OutcomeUnknown),
+        Ok((Delivery::ManualReview, _)) => ("error", "manual_review", OutcomeUnknown),
+        Ok((Delivery::Conflict, _)) => ("error", "permanent_conflict", Failed),
+        Ok((Delivery::Dead, _)) => ("warn", "dead", Failed),
+        Err(Error::CommitUnknown(_)) => ("error", "commit_unknown", OutcomeUnknown),
+        Err(Error::Fenced) => ("warn", "fenced", Canceled),
+        Err(_) => ("error", "failed", Failed),
+    };
+    log(format!(
+        "level={level} event=reply_delivery submission={submission} result={outcome}\n"
+    ));
+    attempt
+}
+
 fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<Selected>, Error> {
+    match select_next(tx, now, lease, None)? {
+        Some(Selected::Ready(attempt)) => begin(tx, attempt).map(Some),
+        other => Ok(other),
+    }
+}
+
+fn select_next(
+    tx: &Transaction<'_>,
+    now: i64,
+    lease: Duration,
+    expiring: Option<DeliveryPolicy>,
+) -> Result<Option<Selected>, Error> {
     let until = deadline(now, lease)?;
+    let (cutoff, first, attempts) = if let Some(policy) = expiring {
+        let end = deadline(now, policy.timeout)?;
+        (
+            Some(end),
+            end.saturating_sub(deadline(0, policy.horizon)?),
+            policy.max_attempts.get(),
+        )
+    } else {
+        (None, 0, 0)
+    };
     let Some((id, attempt)) = tx
         .prepare_cached(DUE)?
-        .query_row([now], |row| {
+        .query_row(params![now, cutoff, first, attempts], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 (!row.get::<_, bool>("legacy_image")?)
@@ -211,7 +281,7 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
     let reason = match attempt.transpose().map_err(Error::stored) {
         Ok(None) | Err(Error::InvalidData) => "invalid_stored_payload",
         Ok(Some(attempt)) if attempt.generation.is_some() => {
-            return begin(tx, attempt).map(Some);
+            return Ok(Some(Selected::Ready(Box::new(attempt))));
         }
         Ok(Some(attempt)) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
         Ok(Some(_)) => "unmatched_request_id",
@@ -227,7 +297,7 @@ fn claim_next(tx: &Transaction<'_>, now: i64, lease: Duration) -> Result<Option<
     Ok(Some(Selected::Reviewed))
 }
 
-fn begin(tx: &Transaction<'_>, attempt: Attempt) -> Result<Selected, Error> {
+fn begin(tx: &Transaction<'_>, attempt: Box<Attempt>) -> Result<Selected, Error> {
     if tx.prepare_cached(BEGIN)?.execute(params![
         attempt.id,
         attempt.token,
@@ -237,7 +307,7 @@ fn begin(tx: &Transaction<'_>, attempt: Attempt) -> Result<Selected, Error> {
     {
         return Err(Error::Fenced);
     }
-    Ok(Selected::Ready(Box::new(attempt)))
+    Ok(Selected::Ready(attempt))
 }
 
 pub(super) fn validate_pending(
@@ -292,6 +362,43 @@ impl Publisher {
         self
     }
 
+    pub(crate) async fn has_due(&self) -> Result<bool, Error> {
+        let now = self.store.now()?;
+        self.store
+            .db
+            .read(move |db| {
+                Ok(db
+                    .prepare_cached(DUE)?
+                    .exists(params![now, None::<i64>, 0, 0])?)
+            })
+            .await
+    }
+
+    pub(crate) async fn expire_due(&self, mut limit: Sweep) -> Result<(), Error> {
+        let policy = self.policy;
+        let prefix = self.prefix.clone();
+        let outcomes = self
+            .store
+            .write(Priority::Normal, move |tx, clock| {
+                let mut outcomes = Vec::new();
+                while limit.permits_claim() {
+                    let now = clock.now()?;
+                    let Some(selected) = select_next(tx, now, policy.lease, Some(policy))? else {
+                        break;
+                    };
+                    outcomes.push(selected.expire(tx, now, policy, &prefix)?);
+                    limit.remaining -= 1;
+                }
+                Ok(outcomes)
+            })
+            .await?;
+        for delivery in outcomes {
+            let result = Ok((delivery, Ok(None)));
+            report_delivery(|line| LOG.send(line), "not_attempted", &result);
+        }
+        Ok(())
+    }
+
     async fn claim(&self, sweep: Sweep) -> Result<Option<Selected>, Error> {
         let lease = self.policy.lease;
         self.store
@@ -321,11 +428,17 @@ impl Publisher {
         if !limit.permits_claim() {
             return Ok(false);
         }
+        let log = LazyLock::force(&LOG);
         let mut item = self.claim(limit.clone()).await?;
         while let Some(attempt) = item {
             limit.remaining -= 1;
-            let (_, next) = self.deliver_claimed(attempt, send, limit.clone()).await?;
+            let (delivery, next) = self
+                .deliver_claimed(attempt, send, limit.clone(), |line| log.send(line))
+                .await?;
             item = next?;
+            if item.is_none() && !matches!(delivery, Delivery::Accepted | Delivery::Advanced) {
+                return Ok(false);
+            }
         }
         Ok(limit.permits_claim())
     }
@@ -335,21 +448,18 @@ impl Publisher {
         selected: Selected,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
         next: Sweep,
+        log: impl FnOnce(String),
     ) -> Result<Step, Error> {
         let meter = &self.store.activity.outbox;
         let _active = meter.tracker.begin_attempt(std::time::Instant::now());
+        let mut submission = "not_attempted";
         let result = match selected {
-            Selected::Ready(attempt) => self.dispatch(*attempt, send, next).await,
+            Selected::Ready(attempt) => self.dispatch(*attempt, send, next, &mut submission).await,
             Selected::Reviewed => Ok((Delivery::ManualReview, self.claim(next).await)),
         };
-        meter.totals.record_attempt(match result {
-            Ok((Delivery::Accepted | Delivery::Advanced, _)) => AttemptOutcome::Success,
-            Ok((Delivery::Unknown | Delivery::ManualReview, _)) | Err(Error::CommitUnknown(_)) => {
-                AttemptOutcome::OutcomeUnknown
-            }
-            Err(Error::Fenced) => AttemptOutcome::Canceled,
-            _ => AttemptOutcome::Failed,
-        });
+        meter
+            .totals
+            .record_attempt(report_delivery(log, submission, &result));
         result
     }
 
@@ -358,6 +468,7 @@ impl Publisher {
         attempt: Attempt,
         send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
         next: Sweep,
+        submission: &mut &'static str,
     ) -> Result<Step, Error> {
         let Ok(Prepared {
             request,
@@ -378,10 +489,19 @@ impl Publisher {
         let outcome = if let Some(stop) = attempt.permit(self.store.now()?, self.policy)? {
             stop
         } else {
-            match tokio::time::timeout(self.policy.timeout, send(request)).await {
+            let disposition = match tokio::time::timeout(self.policy.timeout, send(request)).await {
                 Ok(result) => attempt.classify(result, kind, more),
                 Err(_) => ResultKind::Unknown(None),
-            }
+            };
+            *submission = match disposition {
+                ResultKind::Accepted { .. } => "queued",
+                ResultKind::Unknown(_) => "unknown",
+                ResultKind::Retry(_) => "retryable",
+                ResultKind::Reissue(_) | ResultKind::Conflict | ResultKind::Stop => "conflict",
+                ResultKind::Rejected => "rejected",
+                ResultKind::Review(_) => "review",
+            };
+            disposition
         };
         self.settle(attempt, outcome, fallback, next).await
     }
@@ -402,8 +522,10 @@ impl Publisher {
                 let mut result = attempt.finish(outcome, policy, now)?;
                 let added = attempt.add_fallback(tx, &mut result, fallback)?;
                 attempt.advance(tx, result.outcome, now)?;
-                attempt.save(tx, &result, clock.now()?)?;
-                let claimed = if next.permits_claim() {
+                attempt.save(tx, &result, clock.now()?, Some(&attempt.token))?;
+                let claimed = if matches!(result.outcome, Delivery::Accepted | Delivery::Advanced)
+                    && next.permits_claim()
+                {
                     clock
                         .now()
                         .and_then(|now| claim_next(tx, now, policy.lease))
@@ -463,10 +585,11 @@ impl Attempt {
         tx: &Transaction<'_>,
         result: &outcome::Settlement,
         end: i64,
+        token: Option<&str>,
     ) -> Result<(), Error> {
         if tx.prepare_cached(SETTLE)?.execute(params![
             self.id,
-            self.token,
+            token,
             end,
             result.status(),
             result.request_id,

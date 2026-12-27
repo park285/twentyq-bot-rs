@@ -8,12 +8,17 @@ use tokio::time::{Instant, timeout_at};
 
 const LIMIT: usize = 128;
 
+pub(super) enum Applied<T> {
+    Pending(T),
+    RolledBack(Error),
+}
+
 pub(super) trait Operation: Send + Sync + 'static {
     type Output: Send + 'static;
     fn write_deadline(&self, cutoff: Instant) -> Instant {
         cutoff
     }
-    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Self::Output, Error>;
+    fn apply(&self, tx: &Transaction<'_>, clock: &Clock) -> Result<Applied<Self::Output>, Error>;
 }
 
 type Receipt<T> = Result<T, Arc<Error>>;
@@ -21,6 +26,7 @@ type Receipt<T> = Result<T, Arc<Error>>;
 struct Queued<T> {
     record: T,
     waiting: AtomicBool,
+    rollback: OnceLock<Arc<Error>>,
 }
 
 impl<T> Queued<T> {
@@ -28,6 +34,7 @@ impl<T> Queued<T> {
         Arc::new(Self {
             record,
             waiting: AtomicBool::new(true),
+            rollback: OnceLock::new(),
         })
     }
 
@@ -112,6 +119,14 @@ fn expire<T: Operation>(jobs: &mut Vec<Job<T>>) {
     }
 }
 
+fn deliver_rollbacks<T: Operation>(jobs: &mut Vec<Job<T>>) {
+    for job in jobs.extract_if(.., |job| job.item.rollback.get().is_some()) {
+        let error = Arc::clone(job.item.rollback.get().expect("rolled back"));
+        drop(job.item);
+        let _ = job.reply.send(Err(error));
+    }
+}
+
 async fn flush<T: Operation>(store: &Weak<Store>, priority: Priority, mut jobs: Vec<Job<T>>) {
     loop {
         expire(&mut jobs);
@@ -130,13 +145,21 @@ async fn flush<T: Operation>(store: &Weak<Store>, priority: Priority, mut jobs: 
         let records: Vec<_> = jobs.iter().map(|job| Arc::clone(&job.item)).collect();
         let committed = db
             .write_with(options, move |tx, clock| {
-                records
-                    .iter()
-                    .map(|item| item.record.apply(tx, clock))
-                    .collect::<Result<Vec<_>, _>>()
+                let mut pending = Vec::with_capacity(records.len());
+                for item in records {
+                    match item.record.apply(tx, clock)? {
+                        Applied::Pending(value) => pending.push(value),
+                        Applied::RolledBack(error) => item
+                            .rollback
+                            .set(Arc::new(error))
+                            .expect("rolled-back jobs leave the batch before retry"),
+                    }
+                }
+                Ok(pending)
             })
             .await;
         drop(db);
+        deliver_rollbacks(&mut jobs);
         match committed {
             Ok(inserted) => {
                 for (job, value) in jobs.into_iter().zip(inserted) {
@@ -177,7 +200,7 @@ mod tests {
         }
     }
 
-    type NonceReceipt = oneshot::Receiver<Receipt<bool>>;
+    type NonceReceipt = oneshot::Receiver<Receipt<Option<i64>>>;
 
     fn job(key: &str, cutoff: Instant) -> (Job<Record>, NonceReceipt) {
         let (reply, rx) = oneshot::channel();
@@ -202,8 +225,8 @@ mod tests {
             Error::Expired
         ));
         release.send(()).unwrap();
-        assert!(live_rx.await.unwrap().unwrap());
-        assert!(!repeat_rx.await.unwrap().unwrap());
+        assert!(live_rx.await.unwrap().unwrap().is_some());
+        assert!(repeat_rx.await.unwrap().unwrap().is_none());
     }
 
     #[tokio::test]
@@ -253,10 +276,10 @@ mod tests {
             let active = queued.recv().await.unwrap();
             assert!(active.item.take());
             tokio::time::sleep_until(deadline + Duration::from_millis(20)).await;
-            active.reply.send(Ok(true)).unwrap();
+            active.reply.send(Ok(Some(123))).unwrap();
         };
         let (result, ()) = tokio::join!(request, finish);
-        assert!(result.unwrap());
+        assert_eq!(result.unwrap(), Some(123));
     }
 
     #[tokio::test]
