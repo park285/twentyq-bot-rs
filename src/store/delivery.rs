@@ -469,13 +469,14 @@ impl Publisher {
                     };
                     outcomes.push(selected.expire(tx, now, policy, &prefix)?);
                     limit.remaining -= 1;
-                    if limit.permits_claim() {
-                        for row in tx
-                            .prepare_cached(FOLLOWING)?
-                            .query_map(bounds, Candidate::read)?
-                        {
-                            candidates.insert(row?);
-                        }
+                    if !limit.permits_claim() {
+                        break;
+                    }
+                    for row in tx
+                        .prepare_cached(FOLLOWING)?
+                        .query_map(bounds, Candidate::read)?
+                    {
+                        candidates.insert(row?);
                     }
                 }
                 Ok(outcomes)
