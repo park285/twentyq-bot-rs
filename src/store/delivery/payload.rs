@@ -1,5 +1,5 @@
 use bytes::Bytes;
-use iris_client::{ReplyMeta, ReplyPayload};
+use iris_client::{ClientRequestId, ReplyMeta, ReplyPayload};
 
 use super::Attempt;
 use crate::messages::chunks::split;
@@ -100,7 +100,8 @@ impl Attempt {
             .fallback
             .map(|value| self.fallback(value, payload.thread_id.as_deref()))
             .transpose()?;
-        let mut meta = ReplyMeta::new().with_client_request_id(&self.request_id);
+        let id = ClientRequestId::new(&self.request_id).map_err(|_| Error::InvalidData)?;
+        let mut meta = ReplyMeta::new().with_client_request_id(id);
         if let Some(thread_id) = payload.thread_id {
             meta = meta.with_thread_id(thread_id);
         }

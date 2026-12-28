@@ -32,11 +32,11 @@
 
 `iris-shared-sqlitedb` 0.3.3은 연결마다 준비된 SQL 문을 256개까지 보관합니다.
 발송 커서와 영수증의 커밋 경계, 기한 만료와 커밋 결과 불명 처리는 동일합니다.
-`iris-client-rs` 0.3.5에서 전송 직전 기한이 만료되면 `is_not_sent()`가 참이므로 `classify_error`는 같은 ID로 재시도하는 `ResultKind::Retry`를 선택합니다.
+`iris-client-rs` 0.3.5에서 전송 직전 기한이 만료되면 `is_not_sent()`가 참이므로 `src/store/delivery/outcome.rs`의 `classify`는 같은 ID로 재시도하는 `ResultKind::Retry`를 선택합니다.
 이 경로는 ID를 재발급하거나 대체 문구를 발송하지 않습니다.
 하위 전송으로 넘긴 뒤의 시간 초과는 미발신의 근거가 되지 않습니다.
 
-두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정의 고유 상태 35,761개와 반례 22개를 대조합니다.
+두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정은 고유 상태 37,684개를 깊이 23까지 탐색했고 반례 23개가 각각 지정한 속성을 위반했습니다.
 
 `ReviewInlineImage`는 발송 후보를 고른 트랜잭션 안에서 구 이미지 필드를 발견해 `reply_begin.sql`을 실행하지 않고 `reply_review.sql`로 격리하는 경우입니다.
 `reviewedAt`에는 격리 직전의 시도 횟수를 기록합니다.
@@ -49,7 +49,7 @@
 - `NoFallbackOnUnknown`은 결과를 모르는 이미지 전송 뒤 HTTP 거절을 받아도 대체 텍스트를 보내지 않음을 확인한다. `FallbackOnUnknown`이 중복 답장을 만든다.
 - `LiveCursor`와 `ContiguousCursor`는 유효한 점유와 승인된 앞 조각을 요구한다. `AdvanceExpired`는 만료 후 커서를 진행한다. `SkipFirstChunk`는 한 번의 승인에 두 조각을 건너뛴다.
 
-`FailedAtLimit`은 마지막 세대까지 전송 전 실패가 확정되면 종료한다.
+`TerminalFailure`는 마지막 세대까지 전송 전 실패가 확정되거나 어느 세대에서든 방 미참여가 확인되면 종료한다.
 `RetryFailedId`가 같은 실패 ID로 돌아가면 `NoUnprovenReissue`가 실패한다.
 `Mismatch`는 이전 결과가 불확실한 충돌을 검토 대상으로 남긴다.
 `FallbackOnMismatch`와 `RefreshExpired`는 각각 불확실한 충돌과 기한 만료에 대체 발송을 추가해 `NoFallbackOnUnknown`을 깨뜨린다.
@@ -124,7 +124,7 @@
 
 기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다.
 게임 코드 `560d62e`와 검증 모델을 함께 반영한 `fc6b82bb`에서 정상 설정 4개와 반례 45개를 대조했습니다.
-분할 안내와 게시 변경 반례 3개, 구 이미지 격리 반례 1개를 더해 현재 총 49개를 검사합니다.
+분할 안내와 게시 변경 반례 3개, 구 이미지 격리 반례 1개, 방 미참여 재발송 반례 1개를 더해 현재 총 50개를 검사합니다.
 `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
 
 `src/messages/chunks.rs`의 `split`은 `src/store/delivery/payload.rs`에서 쓰던 500자 분할 규칙을 그대로 빌린 반복자로 유지합니다.
@@ -141,7 +141,8 @@
 이미 저장한 대기 안내와 답장 조각의 본문 및 요청 ID는 게시나 롤백 때 다시 만들지 않습니다.
 렌더링 오류로 격리된 본답은 발송 대상에 추가하지 않습니다.
 런타임 정리와 통계 보존의 대기 시각은 서로 독립적이며 발송 상태를 변경하지 않습니다.
-`iris-client-rs` 0.3.6(`c2edc833baba87dc41b702885a9bac5879980946`)과 `iris-shared-h3` 0.3.5에서도 전송 직전 기한 만료는 미발신이며, 전송 후의 불명확한 결과와 구분합니다. 불완전한 오류 본문은 인계 전 충돌의 근거가 아니므로 ID를 재발급하지 않습니다.
+`iris-client-rs` 0.4.0(`662531c62e609a97c5a08bbc388aac6e8cd828c1`)과 `iris-shared-h3` 0.3.5에서 전송 직전 기한 만료는 미발신입니다. `Accepted`는 SDK가 HTTP 202, 접수 성공, `queued`, 요청과 일치하는 방·종류, 유효한 요청 ID를 확인한 경우에만 적용합니다. 잘못된 영수증·미인식 사유·불완전한 오류 본문은 `LoseAck`입니다. 커서와 발송 ID를 보존하고 이미지 대체 문구를 보내지 않습니다.
+`FailedBeforeHandoff`는 별도 사유 없는 직접 409 `CLIENT_REQUEST_ID_FAILED`만 나타냅니다. `TerminalFailure`는 세대를 모두 쓴 실패와 모든 세대의 방 미참여를 ID 변경이나 대체 발송 없이 종료합니다. `RetryAbsentRoom`은 방 미참여 후에도 `due`로 되돌려 `NoUnprovenReissue`를 위반합니다. `src/runtime/tests.rs`에서 실제 H3 응답의 방 미참여와 미인식 사유를 각각 SQLite의 `dead`, `outcome_unknown`으로 확인합니다.
 SDK 내부의 인증 갱신이나 H3 재연결은 발송함에서 답장 ID를 재발급하는 전이가 아닙니다.
 
 힌트 답장은 `질문 → 답` 한 줄로 바뀌었습니다. 답장 조각, 요청 ID와 발송 커서 전이는 같습니다.
