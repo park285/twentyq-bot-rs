@@ -77,7 +77,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 개인 전적의 총 판수는 누적 완료 횟수입니다. 이관된 게임의 분류별 내역이 일부 없으면 분류별 합계와 다를 수 있습니다. 방 전적은 같은 방의 스레드를 합산하며 기간을 생략하면 최근 1년을 조회합니다. 일간·주간·월간은 각각 한국 시간 오늘, 이번 주 월요일, 이번 달 1일의 0시부터 조회 시각까지입니다. 화면에는 최근의 서로 다른 오답을 최대 10개 표시하고 생략한 개수를 덧붙입니다. 전적은 한 게임에서 한 사람이 같은 오답을 여러 번 내도 한 건으로 셉니다.
 
-`관리자 강제종료`는 현재 게임을 포기로 정산합니다. 결과를 확인하지 못한 모델 호출 기록은 검토 대상으로 남습니다. `관리자 전체삭제`는 현재 방 또는 스레드의 진행 상태와 대기열을 초기화합니다. [삭제 범위와 복구 기준](docs/sqlite.md#게임별-격리와-초기화)을 확인하십시오.
+`관리자 강제종료`는 현재 게임을 포기로 정산합니다. 결과를 확인하지 못한 모델 호출 기록은 검토 대상으로 남습니다. `관리자 전체삭제`는 현재 방 또는 스레드의 진행 상태를 초기화합니다. [삭제 범위와 복구 기준](docs/sqlite.md#게임별-격리와-초기화)을 확인하십시오.
 
 ### 주제와 정답 범위
 
@@ -118,7 +118,7 @@ Q2 아시아에 있는 장소임? → 아니오
 | `TWENTYQ_DECISION_SCOPE_MIN`, `TWENTYQ_DECISION_ANSWER_MIN`, `TWENTYQ_DECISION_ACCEPT_MIN`, `TWENTYQ_DECISION_VERDICT_MIN` | 용도별 필수 신뢰도 하한. 0 초과 1 이하 |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | `LLM_PROVIDER=vertex`일 때만 필요. 프로젝트 ID와 서비스 사용자 소유의 ADC JSON 절대 경로. 권한 0400 또는 0600 |
 | `VERTEX_MODEL`, `GOOGLE_CLOUD_LOCATION` | Vertex AI 생성·2차 심사 모델은 기본 `gemini-helium`, 위치는 `global`만 지원 |
-| `LLM_TIMEOUT_SECONDS` | 생성 요청의 기본값과 최솟값은 60초입니다. 1차 Decisions 요청은 15초로 제한합니다. 두 게임 워커의 시도 시간(`attempt_timeout`)은 이 값에 정산 제한 시간의 2배와 2차 심사 제한 시간 15초를 더한 값 이상이어야 합니다(기본 시도 85초·정산 5초 프로필에서는 60초만 허용하며, 더 큰 값을 쓰려면 워커 시도·임대 시간도 함께 늘려야 합니다). |
+| `LLM_TIMEOUT_SECONDS` | 생성 요청의 기본값과 최솟값은 60초입니다. 1차 Decisions 요청은 15초로 제한합니다. `webhook_inbox` 워커의 시도 시간(`attempt_timeout`)은 이 값에 정산 제한 시간의 2배와 2차 심사 제한 시간 15초를 더한 값 이상이어야 합니다(기본 시도 85초·정산 5초 프로필에서는 60초만 허용하며, 더 큰 값을 쓰려면 시도 시간도 함께 늘려야 합니다). |
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
 
@@ -136,7 +136,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 발송 로그와 HTTP 연결·종료 진단, 서비스 오류는 하나의 대기열을 통해 표준 오류에 비동기로 씁니다. 256건이 쌓이거나 출력 스레드를 시작할 수 없으면 새 로그를 버립니다. 서비스 종료 시에는 대기열에 여유가 있을 때만 최대 100밀리초 동안 출력을 기다립니다. 남은 로그가 유실돼도 발송 정산과 서비스 종료 코드는 유지됩니다. `event=reply_delivery`에서 `submission`은 이번 발송 시도의 Iris 응답 분류이고 `result`는 발송함 정산 결과입니다. `queued`는 Iris 큐 접수이지 채팅방 전달 확인이 아닙니다. `advanced`는 중간 조각, `accepted`는 마지막 조각의 접수 기록을 저장했다는 뜻입니다. `retry`와 `outcome_unknown`은 각각 재시도 예정과 결과 불명이며, `dead`, `permanent_conflict`, `manual_review`는 자동 발송이 끝난 상태입니다. `not_attempted`는 이번에 발송을 시도하지 않았다는 뜻입니다. `fenced`, `failed`, `commit_unknown`은 각각 소유권 상실, 처리 실패, 커밋 결과 불명으로 접수 기록을 확정하지 못한 경우입니다.
 
-대기열 깊이는 지금 점유 가능한 방별 선두 수입니다. 같은 방을 수신 작업자가 처리 중이면 해당 방의 대기 작업은 제외합니다. 수집 실패 시 `twentyq_backlog_snapshot_success`는 0이고 마지막 성공 시각은 유지합니다. 다음 성공까지 상태별 행 수는 내보내지 않습니다. 스트리밍 요청은 실패하더라도 동일 응답에서 확인한 마지막 누적 사용량을 한 번만 집계합니다.
+대기열 깊이는 지금 점유 가능한 방별 선두 수입니다. 앞선 요청을 처리 중인 방은 제외합니다. 수집 실패 시 `twentyq_backlog_snapshot_success`는 0이고 마지막 성공 시각은 유지합니다. 다음 성공까지 상태별 행 수는 내보내지 않습니다. 스트리밍 요청은 실패하더라도 동일 응답에서 확인한 마지막 누적 사용량을 한 번만 집계합니다.
 
 ## 처리량과 장애 복구
 
@@ -167,7 +167,7 @@ Q2 아시아에 있는 장소임? → 아니오
 | 명령 | 확인하는 내용 |
 |---|---|
 | `make lint` | `scripts/ci/check-shellcheck.sh`가 셸 스크립트와 Git 훅을 한 번 검사하고, actionlint·ast-grep과 SQL·TLA+ 주석 규칙을 실행합니다. |
-| `make formal` | 모델 디렉터리와 등록 목록 일치, 숨김 `.cfg` 거부, [입장](verification/tla/PendingAdmission/COVERAGE.md)·[순서](verification/tla/PendingHead/COVERAGE.md)·[판정 복구](verification/tla/DecisionRecovery/COVERAGE.md)·[전송](verification/tla/ReplyDelivery/COVERAGE.md)의 설정 봉인과 지정한 반례, 소스 대응 |
+| `make formal` | 모델 디렉터리와 등록 목록 일치, 숨김 `.cfg` 거부, [순서](verification/tla/InboxHead/COVERAGE.md)·[판정 복구](verification/tla/DecisionRecovery/COVERAGE.md)·[전송](verification/tla/ReplyDelivery/COVERAGE.md)의 설정 봉인과 지정한 반례, 소스 대응 |
 | `make rust` | rustfmt, 모든 타깃의 Clippy 경고 차단과 테스트. 선택 기능이 없어 Clippy는 한 번 실행 |
 | `make test` / `make build` | 모든 타깃 테스트 / 디버그 실행 파일 빌드 |
 | `make release` | 최적화 빌드와 릴리스 바이너리의 워커 설정 검사 |

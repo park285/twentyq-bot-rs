@@ -1,18 +1,15 @@
 use std::collections::HashSet;
 
-use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-use super::{Error, Store};
+use super::Error;
 use crate::game::literal_key;
 
-const PENDING: &str = include_str!("queries/synonym_unindexed.sql");
 const INDEX: &str = include_str!("queries/synonym_index.sql");
 const CONFLICT: &str = include_str!("queries/synonym_conflict.sql");
 const TARGET: &str = include_str!("queries/synonym_target.sql");
 const CANONICAL: &str = include_str!("queries/synonym_canonical.sql");
 const PUT: &str = include_str!("queries/api/put_synonym.sql");
-const BATCH: u16 = 256;
 
 struct Term {
     spelling: String,
@@ -89,82 +86,14 @@ impl Registration {
     }
 }
 
-struct Pending {
-    alias: Term,
-    name: Term,
-}
-
-fn pending(db: &Connection) -> Result<Vec<Pending>, Error> {
-    db.prepare_cached(PENDING)?
-        .query_map([BATCH], |r| {
-            Ok(Pending {
-                alias: Term::new(r.get(0)?),
-                name: Term::new(r.get(1)?),
-            })
-        })?
-        .collect::<Result<_, _>>()
-        .map_err(Error::stored)
-}
-
-fn index_batch(tx: &Transaction<'_>, batch: Vec<Pending>) -> Result<(), Error> {
-    let mut update = tx.prepare_cached(include_str!("queries/synonym_backfill.sql"))?;
-    for item in batch {
-        let changed = update.execute(params![
-            item.alias.spelling,
-            item.alias.key,
-            item.name.key,
-            item.name.spelling
-        ])?;
-        if changed == 0
-            && tx
-                .prepare_cached(include_str!("queries/synonym_pending.sql"))?
-                .query_one([&item.alias.spelling, &item.name.spelling], |row| {
-                    row.get::<_, bool>(0)
-                })?
-        {
-            return Err(Error::InvalidData);
-        }
-    }
-    Ok(())
-}
-
-impl Store {
-    pub(super) async fn index_synonyms(&self) -> Result<(), Error> {
-        loop {
-            let batch = self.db.read(pending).await?;
-            if batch.is_empty() {
-                return Ok(());
-            }
-            self.write(Priority::Normal, move |tx, _| index_batch(tx, batch))
-                .await?;
-        }
-    }
-}
-
-pub(super) fn validate(db: &Connection, indexed: bool) -> Result<(), Error> {
-    let sql = if indexed {
-        include_str!("queries/check_synonyms.sql")
-    } else {
-        include_str!("queries/api/all_synonyms.sql")
-    };
-    let mut stmt = db.prepare_cached(sql)?;
+pub(super) fn validate(db: &Connection) -> Result<(), Error> {
+    let mut stmt = db.prepare_cached(include_str!("queries/check_synonyms.sql"))?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let text = |index: usize| row.get_ref(index)?.as_str().map_err(|_| Error::InvalidData);
         let alias = text(0)?;
-        let name = text(1)?;
-        if !indexed {
-            continue;
-        }
-        if alias != text(2)? {
-            return Err(Error::InvalidData);
-        }
-        if matches!(row.get_ref(3)?, sqlitedb::rusqlite::types::ValueRef::Null)
-            && matches!(row.get_ref(4)?, sqlitedb::rusqlite::types::ValueRef::Null)
+        if alias != text(2)? || literal_key(alias) != text(3)? || literal_key(text(1)?) != text(4)?
         {
-            continue;
-        }
-        if literal_key(alias) != text(3)? || literal_key(name) != text(4)? {
             return Err(Error::InvalidData);
         }
     }

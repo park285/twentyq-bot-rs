@@ -2,8 +2,7 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use super::{Error, Store};
-use sqlitedb::rusqlite::fallible_iterator::FallibleIterator;
-use sqlitedb::rusqlite::{Batch, Transaction, params};
+use sqlitedb::rusqlite::{Transaction, params};
 use sqlitedb::{Priority, WriteOptions};
 use time::{OffsetDateTime, UtcOffset};
 use tokio::time::Instant;
@@ -17,7 +16,6 @@ const RUNTIME: &[&str] = &[
     include_str!("queries/expire/inbox_completed.sql"),
     include_str!("queries/expire/inbox_review.sql"),
     include_str!("queries/expire/iris_reply_outbox.sql"),
-    include_str!("queries/expire/game_pending_messages.sql"),
     include_str!("queries/expire/game_runtime_sessions.sql"),
     include_str!("queries/expire/game_runtime_categories.sql"),
     include_str!("queries/expire/game_runtime_hint_counts.sql"),
@@ -37,15 +35,6 @@ const STATISTICS: &[&str] = &[
     include_str!("queries/expire/game_completion_stats_events.sql"),
     include_str!("queries/expire/game_completion_analytics_events.sql"),
 ];
-
-pub(super) fn expire_game_scopes(tx: &Transaction<'_>, cutoff: i64) -> Result<(), Error> {
-    let limit = i64::try_from(BATCH).map_err(|_| Error::InvalidData)?;
-    let mut statements = Batch::new(tx, include_str!("queries/expire_legacy_scopes.sql"));
-    while let Some(mut remove) = statements.next()? {
-        while remove.execute([cutoff, limit])? == BATCH {}
-    }
-    Ok(())
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cleanup {
@@ -220,7 +209,7 @@ mod tests {
         assert_eq!(
             store.cleanup().await.unwrap(),
             Cleanup {
-                deleted: 20,
+                deleted: 18,
                 backlogged: 0
             }
         );
@@ -232,10 +221,6 @@ mod tests {
             tx.execute_batch("
                 WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<8017)
                 INSERT INTO iris_nonce(scope,nonce_key,expires_at,created_at) SELECT 'twentyq','nonce-'||n,1,1 FROM seq;
-                INSERT INTO game_pending_messages(game,chat_id,user_id,payload,enqueued_at,expires_at,claim_status,claim_attempts,claim_token,lease_until,continuation_token)
-                VALUES ('twentyq','room','a','{}',0,10,'claimed',1,'x',20,NULL),
-                ('twentyq','room','b','{}',0,10,'claimed',1,'y',10,'y'),
-                ('twentyq','room','c','{}',0,10,'queued',0,NULL,NULL,NULL);
                 WITH states(s) AS (VALUES ('manual_review'), ('accepted'), ('outcome_unknown'), ('retryable_pre_dispatch'))
                 INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,client_request_id,payload,payload_hash,status,available_at,created_at,updated_at,expires_at,terminal_reason)
                 SELECT 'twentyq',s,'reply',0,'room','request-'||s,'{}',format('%064x',1),s,0,0,0,1,iif(s='manual_review','review',NULL) FROM states;
@@ -248,11 +233,6 @@ mod tests {
         store
             .db
             .read(|db| -> Result<_, Error> {
-                assert_eq!(
-                    db.query_one("SELECT user_id FROM game_pending_messages", [], |r| r
-                        .get::<_, String>(0))?,
-                    "a"
-                );
                 assert_eq!(
                     db.query_one(
                         "SELECT COUNT(*) FROM iris_reply_outbox WHERE status <> 'accepted'",

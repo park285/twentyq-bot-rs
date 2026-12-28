@@ -16,7 +16,6 @@ use outcome::ResultKind;
 use payload::{Prepared, Request};
 
 use workercontract::AttemptOutcome;
-mod legacy;
 mod outcome;
 mod payload;
 #[cfg(test)]
@@ -133,27 +132,8 @@ pub enum Delivery {
     ManualReview,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum NoticeSchema {
-    Conditional,
-    SingleQuestion,
-    Published,
-    Binary,
-}
-
-impl NoticeSchema {
-    fn image(self, row: &Row<'_>) -> sqlitedb::rusqlite::Result<Option<bytes::Bytes>> {
-        if self != Self::Binary {
-            return Ok(None);
-        }
-        let data: Option<Vec<u8>> = row.get("image_bytes")?;
-        Ok(data.map(bytes::Bytes::from))
-    }
-}
-
 struct Attempt {
     admission: Option<outbox::Waiting>,
-    legacy: Option<Box<legacy::Notice>>,
     id: i64,
     message_id: String,
     phase: String,
@@ -180,7 +160,6 @@ impl Attempt {
         row: &Row<'_>,
         lease: std::ops::Range<i64>,
         tx: &Transaction<'_>,
-        schema: NoticeSchema,
     ) -> sqlitedb::rusqlite::Result<Self> {
         let history = outbox::History::read(row)?;
         let message_id: String = row.get(1)?;
@@ -190,30 +169,25 @@ impl Attempt {
         let base = outbox::request_id(&message_id, &phase, ordinal, cursor);
         let generation = history.generation(&base);
         let id = row.get(0)?;
-        let payload: String = row.get(6)?;
-        let waiting = matches!(
-            phase.as_str(),
-            "waiting" | "queued_waiting" | "chain_waiting"
-        );
-        let admission =
-            if matches!(schema, NoticeSchema::Published | NoticeSchema::Binary) && waiting {
-                outbox::Waiting::load(tx, id)?
-            } else {
-                None
-            };
-        let mut attempt = Self {
+        let admission = if payload::is_waiting(&phase) {
+            outbox::Waiting::load(tx, id)?
+        } else {
+            None
+        };
+        Ok(Self {
             id,
             admission,
-            legacy: None,
             message_id,
             phase,
             ordinal,
             room: row.get(4)?,
             uncertain: history.uncertain(),
             request_id: history.request_id,
-            payload,
+            payload: row.get(6)?,
             hash: history.hash,
-            image: schema.image(row)?,
+            image: row
+                .get::<_, Option<Vec<u8>>>("image_bytes")?
+                .map(bytes::Bytes::from),
             generation,
             number: history.attempts.checked_add(1).ok_or(
                 sqlitedb::rusqlite::Error::IntegralValueOutOfRange(9, i64::from(u32::MAX)),
@@ -225,11 +199,7 @@ impl Attempt {
             token: Uuid::new_v4().to_string(),
             began: lease.start,
             until: lease.end,
-        };
-        if waiting && attempt.admission.is_none() && generation.is_some_and(|n| n > 0) {
-            attempt.legacy = legacy::Notice::load(tx, &attempt, schema)?;
-        }
-        Ok(attempt)
+        })
     }
 }
 
@@ -266,12 +236,11 @@ impl Selected {
         tx: &Transaction<'_>,
         now: i64,
         policy: DeliveryPolicy,
-        prefix: &str,
     ) -> Result<Delivery, Error> {
         let Self::Ready(attempt) = self else {
             return Ok(Delivery::ManualReview);
         };
-        let outcome = if attempt.prepare(prefix).is_err() {
+        let outcome = if attempt.prepare().is_err() {
             ResultKind::Review("invalid_stored_payload")
         } else {
             attempt.permit(now, policy)?.ok_or(Error::InvalidData)?
@@ -327,23 +296,19 @@ fn select_next(
     let Some((id, attempt)) = tx
         .prepare_cached(query)?
         .query_row(bounds, |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                (!row.get::<_, bool>("legacy_image")?)
-                    .then(|| Attempt::load(row, now..until, tx, NoticeSchema::Binary)),
-            ))
+            Ok((row.get::<_, i64>(0)?, Attempt::load(row, now..until, tx)))
         })
         .optional()?
     else {
         return Ok(None);
     };
-    let reason = match attempt.transpose().map_err(Error::stored) {
-        Ok(None) | Err(Error::InvalidData) => "invalid_stored_payload",
-        Ok(Some(attempt)) if attempt.generation.is_some() => {
+    let reason = match attempt.map_err(Error::stored) {
+        Err(Error::InvalidData) => "invalid_stored_payload",
+        Ok(attempt) if attempt.generation.is_some() => {
             return Ok(Some(Selected::Ready(Box::new(attempt))));
         }
-        Ok(Some(attempt)) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
-        Ok(Some(_)) => "unmatched_request_id",
+        Ok(attempt) if attempt.uncertain && attempt.first.is_none() => "missing_attempt_time",
+        Ok(_) => "unmatched_request_id",
         Err(error) => return Err(error),
     };
     if tx.execute(
@@ -369,32 +334,15 @@ fn begin(tx: &Transaction<'_>, attempt: Box<Attempt>) -> Result<Selected, Error>
     Ok(Selected::Ready(attempt))
 }
 
-pub(super) fn validate_pending(
-    tx: &Transaction<'_>,
-    now: i64,
-    prefix: &str,
-    schema: NoticeSchema,
-) -> Result<(), Error> {
-    let mut query = tx.prepare(if schema == NoticeSchema::Binary {
-        include_str!("queries/check_replies.sql")
-    } else {
-        include_str!("queries/check_legacy_replies.sql")
-    })?;
+pub(super) fn validate_pending(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+    let mut query = tx.prepare(include_str!("queries/check_replies.sql"))?;
     let mut rows = query.query([])?;
     while let Some(row) = rows.next()? {
-        let mut attempt = Attempt::load(row, now..now, tx, schema).map_err(Error::stored)?;
-        if schema != NoticeSchema::Binary
-            && let Some(old) =
-                super::reply_media::convert(&attempt.payload, &attempt.room, &attempt.hash)?
-        {
-            attempt.image = Some(old.bytes);
-            attempt.payload = old.payload;
-            attempt.hash = old.hash;
-        }
+        let attempt = Attempt::load(row, now..now, tx).map_err(Error::stored)?;
         if attempt.generation.is_none() {
             return Err(Error::InvalidData);
         }
-        attempt.prepare(prefix)?;
+        attempt.prepare()?;
     }
     Ok(())
 }
@@ -403,7 +351,6 @@ fn settle_expiries(
     tx: &Transaction<'_>,
     mut time: impl FnMut() -> Result<i64, Error>,
     policy: DeliveryPolicy,
-    prefix: &str,
     mut candidates: BTreeSet<Candidate>,
     mut limit: Sweep,
     recheck_at: Option<i64>,
@@ -429,7 +376,7 @@ fn settle_expiries(
         let Some(selected) = select_next(tx, now, policy.lease, RECHECK, bounds)? else {
             continue;
         };
-        outcomes.push(selected.expire(tx, now, policy, prefix)?);
+        outcomes.push(selected.expire(tx, now, policy)?);
         limit.remaining -= 1;
         if !limit.permits_claim() {
             break;
@@ -458,7 +405,6 @@ struct Deferred {
 pub struct Publisher {
     store: Arc<Store>,
     policy: DeliveryPolicy,
-    prefix: Box<str>,
     deferred: Mutex<Option<Deferred>>,
 }
 
@@ -468,15 +414,8 @@ impl Publisher {
         Ok(Self {
             store,
             policy,
-            prefix: crate::command::DEFAULT_PREFIX.into(),
             deferred: Mutex::default(),
         })
-    }
-
-    #[must_use]
-    pub fn with_prefix(mut self, prefix: &str) -> Self {
-        self.prefix = prefix.into();
-        self
     }
 
     pub(crate) async fn has_due(&self) -> Result<bool, Error> {
@@ -581,18 +520,9 @@ impl Publisher {
         let stop = limit.stop.clone();
         let (outcomes, deferred) = if limit.permits_claim() {
             let policy = self.policy;
-            let prefix = self.prefix.clone();
             self.store
                 .write(Priority::Normal, move |tx, clock| {
-                    settle_expiries(
-                        tx,
-                        || clock.now(),
-                        policy,
-                        &prefix,
-                        candidates,
-                        limit,
-                        recheck_at,
-                    )
+                    settle_expiries(tx, || clock.now(), policy, candidates, limit, recheck_at)
                 })
                 .await?
         } else {
@@ -691,7 +621,7 @@ impl Publisher {
             request,
             more,
             fallback,
-        }) = attempt.prepare(&self.prefix)
+        }) = attempt.prepare()
         else {
             return self
                 .settle(

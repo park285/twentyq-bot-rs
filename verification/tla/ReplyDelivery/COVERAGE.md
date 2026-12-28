@@ -18,16 +18,10 @@
 준비 상태와 확인 주기는 모델 밖이며 `src/runtime/tests.rs`의 HTTP/3 중단·복구와 `src/store/delivery/tests.rs`의 다음 방 미선점 사례로 검사합니다.
 `submission`과 `result`는 각각 전송과 정산의 관측값으로 전이 판정에 쓰이지 않습니다.
 
-15번 이관은 12·13·14번 DB에서 원문과 선점 토큰으로 메시지별 대상을 정하되, 그 근거로 게임 소유자를 선택하지 않습니다.
-두 방이 같은 키를 쓸 수 있으면 별도로 확인한 방·스레드가 이전 키와 일치해야 합니다.
-`src/store/tests/upgrade.rs`는 한쪽 요청만 남거나 모두 정리된 경우, 잘못된 소유자, 겹치는 키와 임대, 롤백 및 재개를 검사합니다.
-이관은 작업자 시작 전의 초기 상태 준비 단계입니다.
-모델의 전이와 한도는 바뀌지 않습니다.
-
 이미지 답장은 본문 해시와 원본 BLOB을 한 트랜잭션에 등록합니다.
 선점 시 원본을 읽고 전송 전에 내용 해시를 확인합니다.
 본문을 비우는 정산만 BLOB을 함께 제거하며, 불확실한 결과에는 원본을 남깁니다.
-이전 이미지와 대체 문구의 복원과 손상 시 전송 거절은 `src/store/delivery/tests.rs`에서 검사합니다.
+손상된 원본의 전송 거절은 `src/store/delivery/tests.rs`에서 검사합니다.
 모델의 전이와 상태 한도는 동일합니다.
 
 `iris-shared-sqlitedb` 0.3.3은 연결마다 준비된 SQL 문을 256개까지 보관합니다.
@@ -38,10 +32,10 @@
 
 두 조각짜리 본답과 한 조각 또는 두 조각짜리 대기 안내를 검사합니다. 조각당 최대 다섯 번의 점유와 원본 ID, 재발급 두 세대를 모델링합니다. 정상 설정은 고유 상태 37,684개를 깊이 23까지 탐색했고 반례 23개가 각각 지정한 속성을 위반했습니다.
 
-`ReviewInlineImage`는 발송 후보를 고른 트랜잭션 안에서 구 이미지 필드를 발견해 `reply_begin.sql`을 실행하지 않고 `reply_review.sql`로 격리하는 경우입니다.
+`ReviewBeforeClaim`은 발송 후보를 고른 트랜잭션 안에서 이력을 읽을 수 없거나 최초 시도 시각·요청 ID가 맞지 않아 `reply_begin.sql`을 실행하지 않고 `reply_review.sql`로 격리하는 경우입니다.
 `reviewedAt`에는 격리 직전의 시도 횟수를 기록합니다.
-`src/store/delivery/tests.rs`에서 실제 최초 시각·임대·원문 보존과 미발송을 검사합니다.
-16번 이관의 잔여 본문 색인, 구 해시·원본 검증과 부분 변환 롤백은 모델 밖이며 `src/store/tests/upgrade.rs`와 `src/store/tests/plans.rs`에서 확인합니다.
+`src/store/delivery/tests.rs`에서 시도 횟수와 최초 시각 보존, 미발송과 격리 사유를 검사합니다.
+구 이미지 필드가 남은 DB는 `src/store/queries/unconverted.sql`로 기동 전에 거절하며 `src/store/tests.rs`와 `src/store/tests/plans.rs`에서 확인합니다.
 
 - `StableRetryId`와 `NoUnprovenReissue`는 결과를 모르는 요청을 같은 ID로 재시도하도록 제한한다.
   `NewIdOnTimeout`과 `ChangeIdOnRecovery`가 이 조건을 위반한다.
@@ -89,15 +83,10 @@
 
 `0012_waiting_admission.sql`과 `record_waiting.sql`은 최초 안내의 요청 ID, 방, 스레드, 본문 해시와 조각 수를 묶은 검증값을 답장과 같은 트랜잭션에 저장합니다.
 `find_reply.sql`과 `waiting_admission.sql`은 각각 재등록과 발송에서 이 값을 읽습니다.
-실제 해시 바이트, ID 길이, 이전 스키마의 누락된 근거와 원본 ID의 본문 불일치 표시는 모델 밖입니다.
-`src/store/tests/flow/templates.rs`에서 500자와 501자 경계, 부분·최종 접수, 재발급과 롤백, 11번 이관까지 적용한 DB 복구를 검사합니다.
-등록 근거가 없는 미정산 재발급 안내는 `src/store/delivery/legacy.rs`에서 수신함 또는 선점한 대기열의 원문을 조회합니다.
-검사기와 발송기는 같은 명령 해석기, 접두사, 방·스레드와 안내 키를 사용합니다.
-10번까지의 조건부 입력과 11번 이후의 `legacy_if`를 구분합니다.
-수신 작업이 먼저 복구되면 원래 안내를 확인하고 원문을 지우기 전에 검증값을 기록합니다.
-아직 재발급하지 않은 원래 ID도 포함합니다.
-이후 Iris가 전송 전 실패를 확정하면 원문을 다시 읽지 않고 같은 안내의 재발급 여부를 검증합니다.
-이 조회와 검증값 복원은 Rust에서 정상·오류 사례를 확인합니다.
+실제 해시 바이트, ID 길이, 누락된 근거와 원본 ID의 본문 불일치 표시는 모델 밖입니다.
+`src/store/tests/flow/templates.rs`에서 500자와 501자 경계, 부분·최종 접수, 재발급과 롤백을 검사합니다.
+`src/store/delivery/payload.rs`는 등록 근거가 없는 대기 안내를 보내지 않고 검토로 넘깁니다.
+`a_waiting_notice_without_its_admission_record_is_held_for_review`에서 원래 ID와 재발급 ID를 모두 확인합니다.
 `src/store/tests/flow/recovery.rs`에서 전송 전 실패가 확정된 뒤의 재발급과 접수, 이전 형식의 해시와 잘못된 ID를 검사합니다.
 `src/store/delivery/tests.rs`에서 SDK가 재발급 ID를 만들 수 없는 길이의 요청과 최대 세대를 확인합니다.
 
@@ -106,12 +95,12 @@
 `Restore`는 전송 전 실패가 확인된 이력과 결과가 미확정인 이력을 각각 복원합니다.
 재발급 1세대의 미확정 이력은 최소 두 번의 시도가 있어야 합니다.
 `src/store/outbox.rs`의 `History`는 시도 횟수와 최초 시도 시각을 검사합니다.
-미정산 본문은 발송 경로와 복구 경로 모두 `Payload::verified`로 확인합니다.
+미정산 본문은 발송 경로와 점검 경로 모두 `Payload::verified`로 확인합니다.
 
 | 불변식 | 검출하는 변경 |
 |---|---|
 | `VerifiedHistory` | `SkipEvidence`는 증거가 부족한 재발급을 허용합니다. `RejectEvidence`는 유효한 복구도 전부 막습니다. |
-| `ReviewPreservesAttempts` | `ChargeInlineImage`는 구 이미지 본문을 격리하면서 발송 시도 횟수를 늘립니다. |
+| `ReviewPreservesAttempts` | `ChargeReview`는 발송 전에 답장을 격리하면서 발송 시도 횟수를 늘립니다. |
 | `NoticeIdentity` | `ReuseReviewedNotice`는 검토 중인 안내를 정상 재등록으로 처리합니다. |
 | `ChunkBudget` | `CarryChunkAttempts`는 앞 조각의 시도 횟수를 다음 조각에 넘깁니다. |
 | `NoOvertaking` | `OvertakeFirst`는 첫 답장이 발송 대기 중이거나 미확정인데 후속 답장을 보냅니다. |
@@ -124,7 +113,7 @@
 
 기준 커밋 `03114cf`의 정상 설정 4개와 반례 26개를 먼저 실행했습니다.
 게임 코드 `560d62e`와 검증 모델을 함께 반영한 `fc6b82bb`에서 정상 설정 4개와 반례 45개를 대조했습니다.
-분할 안내와 게시 변경 반례 3개, 구 이미지 격리 반례 1개, 방 미참여 재발송 반례 1개를 더해 현재 총 50개를 검사합니다.
+분할 안내와 게시 변경 반례 3개, 발송 전 격리 반례 1개, 방 미참여 재발송 반례 1개를 더했습니다.
 `make formal`은 각 반례의 종료 코드 12와 지정한 불변식 위반을 확인하고 `seal.sha256`의 검증 대상과 해시를 검사합니다.
 
 `src/messages/chunks.rs`의 `split`은 `src/store/delivery/payload.rs`에서 쓰던 500자 분할 규칙을 그대로 빌린 반복자로 유지합니다.
@@ -134,7 +123,6 @@
 빈 줄은 한 건에 들어갈 때만 넣고, 제목을 포함해 500자를 넘기면 제목 유무에 따른 발송 건수와 줄 경계를 저장 전에 비교합니다.
 이미 저장한 본문에는 제목을 다시 붙이지 않습니다.
 `src/store/delivery/tests.rs`에서 제목에 따른 발송 횟수와 이관된 조각의 발송 위치·요청 ID를 검사합니다.
-기존 대기 안내는 `src/turn/legacy.rs`에서 이미 접수된 묶음을 복구할 때만 생성합니다.
 모델의 승인과 커서 전이는 같습니다.
 
 새 본문은 `templates.db`에서 검증한 스냅샷으로 완성한 뒤 발송 원장에 저장합니다.
@@ -156,3 +144,8 @@ SDK 내부의 인증 갱신이나 H3 재연결은 발송함에서 답장 ID를 �
 `src/bot.rs`의 힌트 선택 로직을 `src/bot/hint.rs`로 분리하고 힌트 지표를 추가했습니다.
 힌트 답장 형식, 답장 조각, 요청 ID와 발송 커서 전이는 바뀌지 않습니다.
 기준 커밋 `84a5288` 위의 작업본에서 정상 설정 4개와 반례 49개를 대조했습니다.
+
+옛 대기열의 안내를 원문에서 복원하던 코드와 구 이미지 변환을 지웠습니다.
+이미 저장된 `queued_reply`와 `chain_reply` 단계의 답장은 기존 순서와 커서로 계속 보냅니다.
+`FollowingReply`를 포함한 전이와 상태 한도는 바뀌지 않았으며 `ReviewBeforeClaim`은 이름만 바꿨습니다.
+기준 커밋 `a744a5e` 위의 작업본에서 정상 설정 3개와 반례 44개를 대조했습니다.

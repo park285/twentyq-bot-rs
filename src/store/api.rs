@@ -247,9 +247,6 @@ impl Store {
     }
 
     pub(crate) async fn update(&self, action: Write) -> Result<Updated, Error> {
-        if matches!(&action, Write::Upsert(_)) {
-            self.index_synonyms().await?;
-        }
         self.write(Priority::Normal, move |tx, clock| {
             action.execute(tx, clock.now()?)
         })

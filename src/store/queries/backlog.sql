@@ -1,14 +1,5 @@
 SELECT worker, status, total, ?1 FROM queue_counts
 UNION ALL
-SELECT 'pending_queue', CASE WHEN continuation_token = claim_token THEN 'queued' ELSE claim_status END AS state, count(*), ?1
-FROM game_pending_messages
-WHERE claim_status IN ('queued', 'claimed')
-  AND (expires_at > ?1 OR (claim_status = 'claimed' AND continuation_token IS DISTINCT FROM claim_token))
-GROUP BY state
-UNION ALL
-SELECT 'pending_queue', 'dead', count(*), ?1
-FROM game_pending_messages WHERE claim_status = 'dead' AND expires_at > ?1
-UNION ALL
 SELECT 'webhook_inbox', 'ready', count(*), coalesce(min(candidate.created_at),?1)
 FROM iris_webhook_inbox AS candidate
 WHERE candidate.status IN ('pending', 'processing') AND candidate.available_at <= ?1

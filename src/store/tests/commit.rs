@@ -4,8 +4,7 @@ use crate::command::Participation;
 use crate::game::Topic;
 use crate::game::round::{Change, Guess};
 use crate::store::{
-    Claim, CommitOutcome, Error, GameCommit, GameWriter, Incoming, Lifetime, QueueLimits, Store,
-    statistics,
+    Claim, CommitOutcome, Error, GameCommit, GameWriter, Incoming, Store, statistics,
 };
 use crate::turn::{Plan, Reply, Session, Turn};
 use http::StatusCode;
@@ -13,18 +12,7 @@ use sqlitedb::Priority;
 use std::sync::Arc;
 use std::time::Duration;
 
-const POLICY: crate::store::FailurePolicy = crate::store::FailurePolicy {
-    timeout: Duration::from_secs(5),
-    dead_retention: Duration::from_hours(192),
-};
-
-fn limits() -> QueueLimits {
-    QueueLimits {
-        capacity: 5_u32.try_into().unwrap(),
-        lifetime: Lifetime::Row,
-        ttl: Duration::from_secs(300),
-    }
-}
+const TIMEOUT: Duration = Duration::from_secs(5);
 
 async fn claim(store: &Arc<Store>, id: &str, command: &str) -> (Claim, Turn) {
     claim_thread(store, id, command, "100").await
@@ -106,15 +94,11 @@ async fn contention_after_model_reservation_retries_only_the_prepared_settlement
     let settle = async {
         entered.await.unwrap();
         let writer = GameWriter::new(&store);
-        let policy = crate::store::FailurePolicy {
-            timeout: Duration::from_millis(200),
-            ..POLICY
-        };
         let unlock = async {
             tokio::time::sleep(Duration::from_millis(250)).await;
             release.send(()).unwrap();
         };
-        let (result, ()) = tokio::join!(writer.commit(game, limits(), policy), unlock);
+        let (result, ()) = tokio::join!(writer.commit(game, Duration::from_millis(200)), unlock);
         std::assert_matches!(result, Ok(CommitOutcome::Applied));
     };
     let (result, ()) = tokio::join!(holder, settle);
@@ -135,12 +119,8 @@ async fn interrupted_settlement_reads_preserve_the_deadline_and_model_reservatio
                    SELECT max(n) FROM work) > 0",
         )
         .await;
-    let policy = crate::store::FailurePolicy {
-        timeout: Duration::from_millis(100),
-        ..POLICY
-    };
     let failure = GameWriter::new(&store)
-        .commit(game, limits(), policy)
+        .commit(game, Duration::from_millis(100))
         .await
         .unwrap_err();
     assert!(failure.is_contention(), "{failure:?}");
@@ -170,8 +150,7 @@ async fn automatic_rollback_preserves_the_first_sqlite_failure() {
                 session: Session::Absent,
                 plan: start(),
             },
-            limits(),
-            POLICY,
+            TIMEOUT,
         )
         .await;
     std::assert_matches!(result, Err(Error::Sql(error)) if error.sqlite_error().unwrap().extended_code.get() == sqlitedb::rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER);
@@ -206,8 +185,7 @@ async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
                 session: Session::Absent,
                 plan: start(),
             },
-            limits(),
-            POLICY,
+            TIMEOUT,
         )
         .await;
     assert!(matches!(result, Err(Error::Sql(_))));
@@ -246,10 +224,8 @@ async fn a_failed_thread_rolls_back_only_its_own_work_in_a_group_commit() {
         })
         .await
         .unwrap();
-    let (failed, applied) = tokio::join!(
-        writer.commit(bad, limits(), POLICY),
-        writer.commit(good, limits(), POLICY),
-    );
+    let (failed, applied) =
+        tokio::join!(writer.commit(bad, TIMEOUT), writer.commit(good, TIMEOUT),);
     assert!(matches!(failed, Err(Error::Sql(_))));
     assert_eq!(applied.unwrap(), CommitOutcome::Applied);
     store.db.read(|db| -> Result<(), Error> {
@@ -271,10 +247,7 @@ async fn completed_game_joins_stats_at_room_and_keeps_identity_per_thread() {
     let (_temp, store, game) = winning().await;
     let scope = game.turn.scope.id();
     assert_eq!(
-        GameWriter::new(&store)
-            .commit(game, limits(), POLICY)
-            .await
-            .unwrap(),
+        GameWriter::new(&store).commit(game, TIMEOUT).await.unwrap(),
         CommitOutcome::Applied
     );
     assert!(
@@ -310,8 +283,7 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
                 session: Session::Absent,
                 plan: start(),
             },
-            limits(),
-            POLICY,
+            TIMEOUT,
         )
         .await
         .unwrap();
@@ -413,10 +385,7 @@ async fn replay_keeps_one_receipt_and_preserves_unrelated_json() {
             .await
             .unwrap();
     assert_eq!(
-        GameWriter::new(&store)
-            .commit(game, limits(), POLICY)
-            .await
-            .unwrap(),
+        GameWriter::new(&store).commit(game, TIMEOUT).await.unwrap(),
         CommitOutcome::Applied
     );
     assert_win(&store, scope).await;
@@ -508,10 +477,7 @@ async fn conflicting_score_or_analytics_rolls_back_the_game_and_quarantines_only
             .await
             .unwrap();
         assert_eq!(
-            GameWriter::new(&store)
-                .commit(game, limits(), POLICY)
-                .await
-                .unwrap(),
+            GameWriter::new(&store).commit(game, TIMEOUT).await.unwrap(),
             CommitOutcome::Conflict
         );
         assert_rolled_back(&store).await;
@@ -561,7 +527,7 @@ async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
                 )],
             );
         }
-        let result = GameWriter::new(&store).commit(game, limits(), POLICY).await;
+        let result = GameWriter::new(&store).commit(game, TIMEOUT).await;
         if vote {
             assert!(matches!(result, Err(Error::Stale)));
         } else {
@@ -585,10 +551,7 @@ async fn completing_a_game_cannot_overflow_imported_aliases_or_the_player_total(
             Ok(())
         }).await.unwrap();
         store.check().await.unwrap();
-        let result = GameWriter::new(&store)
-            .commit(game, limits(), POLICY)
-            .await
-            .unwrap();
+        let result = GameWriter::new(&store).commit(game, TIMEOUT).await.unwrap();
         assert_eq!(result, CommitOutcome::Conflict);
         store.check().await.unwrap();
         store
@@ -661,10 +624,7 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
         session: Session::Absent,
         plan: start(),
     };
-    let (left, right) = tokio::join!(
-        writer.commit(bad, limits(), POLICY),
-        writer.commit(good, limits(), POLICY),
-    );
+    let (left, right) = tokio::join!(writer.commit(bad, TIMEOUT), writer.commit(good, TIMEOUT),);
     assert!(matches!(left, Err(Error::Fenced)));
     assert_eq!(right.unwrap(), CommitOutcome::Applied);
     assert!(
@@ -740,9 +700,9 @@ async fn an_unknown_group_commit_does_not_replace_a_rolled_back_games_failure() 
     let writer = GameWriter::new(&store);
     let (pending, rolled_back, quarantined) = tokio::join!(
         biased;
-        writer.commit(good, limits(), POLICY),
-        writer.commit(bad, limits(), POLICY),
-        writer.commit(review, limits(), POLICY),
+        writer.commit(good, TIMEOUT),
+        writer.commit(bad, TIMEOUT),
+        writer.commit(review, TIMEOUT),
     );
     std::assert_matches!(rolled_back, Err(Error::Fenced));
     for failure in [pending.unwrap_err(), quarantined.unwrap_err()] {
@@ -807,10 +767,8 @@ async fn conflicting_final_reply(request: &'static str, reason: &'static str) {
     let good = game("good-final", "200").await;
     insert_existing_reply(&store, request).await;
     let writer = GameWriter::new(&store);
-    let (failed, applied) = tokio::join!(
-        writer.commit(bad, limits(), POLICY),
-        writer.commit(good, limits(), POLICY),
-    );
+    let (failed, applied) =
+        tokio::join!(writer.commit(bad, TIMEOUT), writer.commit(good, TIMEOUT),);
     assert_eq!(
         (failed.unwrap(), applied.unwrap()),
         (CommitOutcome::Conflict, CommitOutcome::Applied)
@@ -863,7 +821,7 @@ async fn a_failed_final_reply_rolls_back_the_new_transcript_with_its_game() {
         .await;
     let committed = GameWriter::new(&store)
         .with_capture(true, None)
-        .commit(game, limits(), POLICY)
+        .commit(game, TIMEOUT)
         .await;
     std::assert_matches!(committed, Err(Error::Sql(_)));
     store.db.read(|db| -> Result<(), Error> {

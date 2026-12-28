@@ -61,7 +61,6 @@ struct Service {
     publisher: Publisher,
     workers: Workers,
     inbox: Notify,
-    pending: Notify,
     stop: CancellationToken,
 }
 
@@ -108,7 +107,6 @@ async fn run(env: &Env) -> Result<(), Error> {
         .budget
         .settlement
         .saturating_mul(2)
-        .max(config.workers.pending.budget.settlement.saturating_mul(2))
         .max(store::ADMISSION_TIMEOUT);
     let result = async {
         let listeners = Listeners::bind(&config).await?;
@@ -157,13 +155,11 @@ impl Service {
             game: store,
             templates,
         } = stores;
-        let bot = Bot::new(Arc::clone(&store), env, models, config.workers.queue)?
-            .with_templates(templates);
+        let bot = Bot::new(Arc::clone(&store), env, models)?.with_templates(templates);
         let webhook = store
             .webhook(bot.prefix(), &config.webhook)
             .map_err(|_| Error::Config)?;
-        let publisher = Publisher::new(Arc::clone(&store), config.workers.replies.delivery)?
-            .with_prefix(bot.prefix());
+        let publisher = Publisher::new(Arc::clone(&store), config.workers.replies.delivery)?;
         Ok(Arc::new(Self {
             monitor: monitor::Monitor::new(env, &config.workers, &store)?,
             api: config.api,
@@ -174,7 +170,6 @@ impl Service {
             publisher,
             workers: config.workers,
             inbox: Notify::new(),
-            pending: Notify::new(),
             stop: CancellationToken::new(),
         }))
     }
@@ -235,7 +230,6 @@ impl Service {
         tasks.spawn(Arc::clone(self).receive(server));
         tasks.spawn(Arc::clone(self).listen(probes, ingress::Plane::Main));
         tasks.spawn(Arc::clone(self).inbox_worker());
-        tasks.spawn(Arc::clone(self).pending_worker());
         tasks.spawn(Arc::clone(self).reply_worker());
         tasks.spawn(Arc::clone(self).cleanup_worker());
         tasks
@@ -258,14 +252,10 @@ impl Service {
 
     fn drain_budget(&self) -> Duration {
         let delivery = self.workers.replies.delivery;
-        let max = self.workers.inbox.budget.attempt
-            + self.workers.inbox.budget.settlement.saturating_mul(2);
-        max.max(
-            self.workers.pending.budget.attempt
-                + self.workers.pending.budget.settlement.saturating_mul(2),
-        )
-        .max(delivery.timeout + delivery.finish_timeout)
-        .max(Duration::from_secs(30))
+        let inbox = self.workers.inbox.budget;
+        (inbox.attempt + inbox.settlement.saturating_mul(2))
+            .max(delivery.timeout + delivery.finish_timeout)
+            .max(Duration::from_secs(30))
             + self.workers.grace
     }
 

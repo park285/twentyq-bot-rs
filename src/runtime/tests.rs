@@ -594,7 +594,7 @@ fn check_metrics(data: &str) {
         "twentyq_hint_decisions_requests_total 2\n",
         "twentyq_hint_outcomes_total{stage=\"unnarrowed\",composition=\"declined\"} 1\n",
         "twentyq_hint_outcomes_total{stage=\"unnarrowed\",composition=\"positive_negative\"} 1\n",
-        "twentyq_pending_queue_rows",
+        "twentyq_webhook_inbox_rows",
         "iris_stack_worker_",
         "twentyq_decisions_results_total{outcome=\"judged\"} 2",
     ] {
@@ -799,8 +799,8 @@ async fn verify_iris_recovery(recovery: Recovery) {
         },
     ));
     assert!(!service.publisher.has_due().await.unwrap());
-    store::tests::queue_question(&store, "paused", "/스자 현황").await;
-    let worker = tokio::spawn(Arc::clone(&service).pending_worker());
+    store::tests::ask_in_room(&store, "paused", "/스자 현황").await;
+    let worker = tokio::spawn(Arc::clone(&service).inbox_worker());
     let replies = tokio::spawn(Arc::clone(&service).reply_worker());
     timeout(Duration::from_secs(12), async {
         let db = Connection::open(dir.path().join("db/game.db")).unwrap();
@@ -877,23 +877,26 @@ async fn waiting_for_one_room_does_not_block_a_newly_due_room() {
     tls::certificate(dir.path());
     let (store, service, listener) =
         local_service(dir.path(), "127.0.0.1:1".parse().unwrap()).await;
-    store::tests::queue_question(&store, "first", "/스자 생물인가요?").await;
-    let worker = tokio::spawn(Arc::clone(&service).pending_worker());
+    store::tests::ask_in_room(&store, "first", "/스자 생물인가요?").await;
+    let worker = tokio::spawn(Arc::clone(&service).inbox_worker());
     let (mut stream, _) = timeout(Duration::from_secs(3), listener.accept())
         .await
         .unwrap()
         .unwrap();
-    store::tests::queue_question(&store, "second", "/스자 현황").await;
-    service.pending.notify_one();
+    store::tests::ask_in_room(&store, "second", "/스자 현황").await;
+    service.inbox.notify_one();
     timeout(
         Duration::from_secs(3),
         store.activity.reply_ready.notified(),
     )
     .await
     .expect("second room must finish before the model responds");
-    assert_eq!(
-        store.due_scopes("", 32).await.unwrap(),
-        Vec::<String>::new()
+    assert!(
+        store
+            .claim_inbox(Duration::from_secs(30))
+            .await
+            .unwrap()
+            .is_none()
     );
     service.stop.cancel();
     tokio::io::AsyncWriteExt::shutdown(&mut stream)
@@ -1037,11 +1040,7 @@ async fn fatal_worker_error_stops_claims_and_drains_unrelated_jobs_before_return
     pool.spawn(async { Err(bot::Error::Settings) });
     let result = timeout(
         Duration::from_secs(3),
-        service.drain_games(
-            pool,
-            Err(Error::State(store::Error::InvalidData)),
-            std::convert::identity,
-        ),
+        service.drain_games(pool, Err(Error::State(store::Error::InvalidData))),
     )
     .await
     .unwrap();

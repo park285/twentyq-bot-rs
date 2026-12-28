@@ -1,6 +1,6 @@
 use super::*;
+use crate::game::literal_key;
 use crate::store::api::{Registration, Write};
-use sqlitedb::rusqlite::Connection;
 
 fn register(name: &str, aliases: &[&str]) -> Write {
     Write::Upsert(
@@ -12,20 +12,30 @@ fn register(name: &str, aliases: &[&str]) -> Write {
     )
 }
 
-async fn legacy(path: &Path) {
-    let store = Store::connect(path).await.unwrap();
-    store.db.migrate(&MIGRATIONS[..7]).await.unwrap();
-    store.test_execute(r#"INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1);
-        INSERT INTO game_synonyms VALUES
-            ('twentyq','ＰＵＲＲ','고 양 이',7),
-            ('twentyq','p u rr','고양이',8),
-            ('twentyq','meow!','고 양 이',9),
-            ('other','cat','다른 게임',10);
-        WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<600)
-        INSERT INTO game_synonyms SELECT 'twentyq','명칭'||i,'모음'||i,i FROM ids;
-        INSERT INTO game_runtime_sessions VALUES
-            ('twentyq','room','{"target":"고양이","category":"organism","intro":""}',4102444800000,1,1)"#).await;
-    store.close().await.unwrap();
+async fn shared_keys() -> (TempDir, Arc<Store>) {
+    let (dir, store) = setup().await;
+    store
+        .write(Priority::Normal, |tx, _| {
+            tx.execute_batch(
+                r#"INSERT INTO game_synonyms VALUES
+                    ('twentyq','ＰＵＲＲ','고 양 이',7),
+                    ('twentyq','p u rr','고양이',8),
+                    ('twentyq','meow!','고 양 이',9),
+                    ('other','cat','다른 게임',10);
+                INSERT INTO game_runtime_sessions VALUES
+                    ('twentyq','room','{"target":"고양이","category":"organism","intro":""}',4102444800000,1,1)"#,
+            )?;
+            for (alias, name) in [("ＰＵＲＲ", "고 양 이"), ("p u rr", "고양이"), ("meow!", "고 양 이")] {
+                tx.execute(
+                    "UPDATE twentyq_synonym_keys SET alias_key=?2,canonical_key=?3 WHERE alias=?1",
+                    [alias, &literal_key(alias), &literal_key(name)],
+                )?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    (dir, store)
 }
 
 async fn aliases(store: &Store) -> Value {
@@ -38,17 +48,15 @@ async fn aliases(store: &Store) -> Value {
 }
 
 #[tokio::test]
-async fn newly_reserved_names_stay_out_of_legacy_aliases_after_reopening() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let path = dir.path().join("state/game.db");
-    legacy(&path).await;
-    let store = Store::open(&path).await.unwrap();
+async fn newly_reserved_names_stay_out_of_stored_aliases_after_reopening() {
+    let (dir, store) = shared_keys().await;
     store
         .update(register("고양이", &["사 과", "스 시", "오래된별명"]))
         .await
         .unwrap();
     store.update(register("파 리", &["파리시"])).await.unwrap();
     store.close().await.unwrap();
+    let path = dir.path().join("state/game.db");
     let store = Store::open(&path).await.unwrap();
     assert_eq!(
         aliases(&store).await,
@@ -74,27 +82,9 @@ async fn newly_reserved_names_stay_out_of_legacy_aliases_after_reopening() {
 }
 
 #[tokio::test]
-async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let path = dir.path().join("state/game.db");
-    legacy(&path).await;
-    assert_eq!(Store::inspect(&path).await.unwrap(), Origin::Fresh);
-    {
-        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-        assert!(!db.table_exists(None, "twentyq_synonym_keys").unwrap());
-    }
-    let store = Store::open(&path).await.unwrap();
+async fn aliases_sharing_a_key_stay_readable_and_follow_updates_across_reopening() {
+    let (dir, store) = shared_keys().await;
     assert_eq!(aliases(&store).await, json!(["meow!", "p u rr"]));
-    store.db.read(|db| -> Result<(),Error> {
-        let valid:bool=db.query_one("SELECT
-            (SELECT count(*) FROM twentyq_synonym_keys WHERE alias_key IS NOT NULL)=603
-            AND (SELECT count(*) FROM game_synonyms)=604
-            AND (SELECT count(*) FROM twentyq_synonym_keys WHERE alias_key='purr')=2
-            AND (SELECT sum(updated_at) FROM game_synonyms WHERE canonical IN ('고 양 이','고양이'))=24
-            AND (SELECT count(*) FROM sqlitedb_migrations)=?1",[i64::try_from(MIGRATIONS.len()).unwrap()],|r|r.get(0))?;
-        assert!(valid);
-        Ok(())
-    }).await.unwrap();
     assert!(matches!(
         store.update(register("새이름", &["신규", "purr"])).await,
         Err(Error::InvalidData)
@@ -107,6 +97,7 @@ async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
     );
     store.check().await.unwrap();
     store.close().await.unwrap();
+    let path = dir.path().join("state/game.db");
     let reopened = Store::open(&path).await.unwrap();
     assert_eq!(
         aliases(&reopened).await,
@@ -116,16 +107,8 @@ async fn a_legacy_dictionary_is_read_only_on_inspection_and_indexed_on_open() {
 }
 
 #[tokio::test]
-async fn interrupted_backfill_is_resumable_and_does_not_tolerate_corrupt_keys() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let path = dir.path().join("state/game.db");
-    legacy(&path).await;
-    let store = Store::connect(&path).await.unwrap();
-    store.db.migrate(MIGRATIONS).await.unwrap();
-    store.test_execute("UPDATE twentyq_synonym_keys SET alias_key='purr',canonical_key='고양이' WHERE alias='ＰＵＲＲ'").await;
-    store.close().await.unwrap();
-    let store = Store::open(&path).await.unwrap();
-    assert_eq!(aliases(&store).await, json!(["meow!", "p u rr"]));
+async fn a_corrupt_synonym_key_fails_the_check_and_the_inspection() {
+    let (dir, store) = shared_keys().await;
     store.check().await.unwrap();
     store
         .test_execute("UPDATE twentyq_synonym_keys SET canonical_key='오염' WHERE alias='meow!'")
@@ -133,7 +116,7 @@ async fn interrupted_backfill_is_resumable_and_does_not_tolerate_corrupt_keys() 
     assert!(matches!(store.check().await, Err(Error::InvalidData)));
     store.close().await.unwrap();
     assert!(matches!(
-        Store::inspect(&path).await,
+        Store::inspect(&dir.path().join("state/game.db")).await,
         Err(Error::InvalidData)
     ));
 }
@@ -183,30 +166,5 @@ async fn normalized_conflicts_are_serialized_and_overwrite_or_rollback_is_atomic
         })
         .await
         .unwrap();
-    store.check().await.unwrap();
-}
-
-#[tokio::test]
-async fn backfill_reports_unwritten_keys_and_can_resume_after_interruption() {
-    let (_temp, store) = setup().await;
-    store
-        .test_execute(
-            "INSERT INTO game_synonyms VALUES ('twentyq','미처리','기존',1);
-        CREATE TEMP TRIGGER skip_key BEFORE UPDATE ON twentyq_synonym_keys
-        WHEN NEW.alias='미처리' BEGIN SELECT RAISE(IGNORE); END;",
-        )
-        .await;
-    assert!(matches!(
-        store.index_synonyms().await,
-        Err(Error::InvalidData)
-    ));
-    store.test_execute("DROP TRIGGER skip_key").await;
-    let (a, b) = tokio::join!(store.index_synonyms(), store.index_synonyms());
-    a.unwrap();
-    b.unwrap();
-    assert!(matches!(
-        store.update(register("미처리", &["새별명"])).await,
-        Err(Error::InvalidData)
-    ));
     store.check().await.unwrap();
 }

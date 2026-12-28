@@ -1,11 +1,9 @@
 mod commit;
 mod flow;
-mod identity_preflight;
 mod plans;
 mod queue;
 mod replay;
 mod synonyms;
-mod upgrade;
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -137,11 +135,6 @@ fn scope_limits_count_unicode_scalars_in_each_component() {
 
 #[test]
 fn threadless_start_uses_log_but_ordinary_messages_keep_the_root() {
-    let restored = Scope::from_pending("roomthread:v2:4:room:100", "room", None).unwrap();
-    assert_eq!(restored.thread(), Some("100"));
-    let empty_thread = Scope::from_pending("roomthread:v2:4:room:100", "room", Some("")).unwrap();
-    assert_eq!(empty_thread.thread(), Some("100"));
-    assert!(Scope::from_pending("roomthread:v2:4:room:100", "room", Some("200")).is_none());
     let start = message("one", "/스자 시작 생물");
     let thread = scope(&start).unwrap();
     assert_eq!(thread.id(), "roomthread:v2:4:room:100");
@@ -150,6 +143,34 @@ fn threadless_start_uses_log_but_ordinary_messages_keep_the_root() {
     assert_eq!(scope(&question).unwrap().id(), "room");
     question["threadId"] = json!("100");
     assert_eq!(scope(&question).unwrap().id(), thread.id());
+}
+
+#[test]
+fn scope_keys_are_unambiguous_for_unicode_delimiters_and_reserved_room_names() {
+    let mut keys = std::collections::BTreeSet::new();
+    for (room, thread) in [
+        ("방:1", Some("1001")),
+        ("a:b", Some("c")),
+        ("a", Some("b:c")),
+        ("roomthread:v2:1:a:b", None),
+    ] {
+        let key = Scope::new(room, thread).unwrap().id();
+        assert_eq!(Scope::session_room(&key), Some(room));
+        assert!(keys.insert(key));
+    }
+    assert_ne!(
+        statistics::player_id("a:b", "c"),
+        statistics::player_id("a", "b:c")
+    );
+    for broken in [
+        "roomthread:v1:cm9vbQ:MTAw",
+        "roomthread:v2:1:방:1",
+        "roomthread:v2:01:a:b",
+        "roomthread:v2:2:a:b",
+        "roomthread:v2:1:a:",
+    ] {
+        assert!(Scope::session_room(broken).is_none());
+    }
 }
 
 #[test]
@@ -471,13 +492,12 @@ async fn fixture_admission_survives_the_runtime_nonce_deadline_under_the_same_wr
 }
 
 pub async fn imported() -> (TempDir, Arc<Store>) {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let path = dir.path().join("state/game.db");
-    let initial = upgrade::previous(&path).await;
-    initial
+    let (dir, store) = setup().await;
+    store
         .test_execute(include_str!("../../tests/fixtures/legacy_state.sql"))
         .await;
-    initial.close().await.unwrap();
+    store.close().await.unwrap();
+    let path = dir.path().join("state/game.db");
     let store = Arc::new(Store::open(&path).await.unwrap());
     store
         .clock
@@ -486,35 +506,36 @@ pub async fn imported() -> (TempDir, Arc<Store>) {
     (dir, store)
 }
 
-pub async fn queue_question(store: &Store, scope: &'static str, content: &'static str) {
+pub async fn ask_in_room(store: &Arc<Store>, room: &'static str, text: &str) {
     store
         .write(Priority::Normal, move |tx, clock| {
             let now = clock.now()?;
             let secret = json!({"target":"고양이","category":"organism","intro":"동물"});
             tx.execute(
                 include_str!("queries/save_round.sql"),
-                params![scope, secret.to_string(), now + 600_000, now],
-            )?;
-            let payload =
-                json!({"messageId":scope,"content":content,"roomId":scope,"isChainBatch":false});
-            tx.query_one(
-                include_str!("queries/pending_insert.sql"),
-                params![scope, "user", payload.to_string(), now, now + 300_000],
-                |_| Ok(()),
+                params![room, secret.to_string(), now + 600_000, now],
             )?;
             Ok(())
         })
         .await
         .unwrap();
+    admit_in_room(store, room, text).await;
+}
+
+pub async fn admit_in_room(store: &Arc<Store>, room: &str, text: &str) {
+    let mut event = message(room, text);
+    event["room"] = room.into();
+    assert_eq!(
+        handler(store).handle(signed(&event, room)).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
-async fn upgrading_an_active_database_backfills_counts_and_rollbacks_leave_them_intact() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let path = dir.path().join("db/existing.sqlite");
-    seed_before_counts(&path).await;
-    let upgraded = Store::open(&path).await.unwrap();
-    let result: Result<(), Error> = upgraded
+async fn queue_counts_follow_committed_changes_and_ignore_rollbacks() {
+    let (_dir, store) = setup().await;
+    store.write(Priority::Normal, seed_counts).await.unwrap();
+    let result: Result<(), Error> = store
         .write(Priority::Normal, |tx, _| {
             tx.execute("DELETE FROM iris_webhook_inbox", [])?;
             tx.execute("UPDATE iris_reply_outbox SET status='accepted'", [])?;
@@ -522,7 +543,7 @@ async fn upgrading_an_active_database_backfills_counts_and_rollbacks_leave_them_
         })
         .await;
     assert!(matches!(result, Err(Error::Stale)));
-    upgraded
+    store
         .write(Priority::Normal, |tx, _| {
             let total = |status: &str| -> Result<i64, Error> {
                 Ok(tx.query_one(
@@ -541,7 +562,6 @@ async fn upgrading_an_active_database_backfills_counts_and_rollbacks_leave_them_
         })
         .await
         .unwrap();
-    upgraded.close().await.unwrap();
 }
 
 #[tokio::test]
@@ -661,34 +681,123 @@ async fn inspect_handles_readonly_dir_uncheckpointed_wal_and_migration_drift() {
     std::assert_matches!(Store::inspect(&drifted).await, Err(Error::InvalidData));
 }
 
-async fn seed_before_counts(path: &Path) {
-    let original = Store::connect(path).await.unwrap();
-    original.db.migrate(&MIGRATIONS[..6]).await.unwrap();
-    original
+fn seed_counts(tx: &Transaction<'_>, _: &Clock) -> Result<(), Error> {
+    tx.execute(
+        include_str!("queries/admit.sql"),
+        params![token("one"), token("room"), "{}", 1],
+    )?;
+    tx.execute(
+        include_str!("queries/admit_reply.sql"),
+        params![
+            "one",
+            "reply",
+            0,
+            "room",
+            "twentyq:v1:one:reply:0",
+            "{}",
+            crate::scope::digest(b"{}"),
+            1,
+            100,
+            1
+        ],
+    )?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn stores_that_need_an_earlier_conversion_are_refused_and_left_unmigrated() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = dir.path().join("state/game.db");
+    pre_template_store(&path).await;
+    std::assert_matches!(Store::open(&path).await.err(), Some(Error::Unconverted));
+    std::assert_matches!(Store::inspect(&path).await, Err(Error::Unconverted));
+    let applied: i64 = Connection::open(&path)
+        .unwrap()
+        .query_one("SELECT max(version) FROM sqlitedb_migrations", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(applied, 10);
+}
+
+#[tokio::test]
+async fn unfinished_work_of_a_retired_format_is_refused_until_it_is_settled() {
+    for (retired, settled) in [
+        (
+            "UPDATE twentyq_state_origin SET binary_storage=0",
+            "UPDATE twentyq_state_origin SET binary_storage=1",
+        ),
+        (
+            "UPDATE twentyq_state_origin SET scope_keys_checked=0",
+            "UPDATE twentyq_state_origin SET scope_keys_checked=1",
+        ),
+        (
+            "INSERT INTO iris_webhook_inbox(scope,message_id,ordering_key,payload,status,available_at,created_at,updated_at,legacy_if)
+             VALUES('twentyq',printf('sha256:%064x',1),printf('sha256:%064x',2),'{}','pending',1,1,1,1)",
+            "UPDATE iris_webhook_inbox SET status='completed',terminal_at=1",
+        ),
+        (
+            "INSERT INTO game_pending_messages(game,chat_id,user_id,payload,enqueued_at,expires_at)
+             VALUES('twentyq','room','u','{}',1,4102444800000)",
+            "UPDATE game_pending_messages SET claim_status='dead',claim_attempts=1,terminal_at=1,terminal_reason='exhausted'",
+        ),
+        (
+            "INSERT INTO iris_reply_outbox(scope,message_id,phase,ordinal,room_id,client_request_id,payload,payload_hash,available_at,created_at,updated_at,expires_at)
+             VALUES('twentyq','m','reply',0,'room','twentyq:v1:m:reply:0','{\"image\":\"/wAB\"}',printf('%064x',1),1,1,1,4102444800000)",
+            "UPDATE iris_reply_outbox SET status='accepted',payload=NULL,room_id=''",
+        ),
+        (
+            "INSERT INTO game_synonyms VALUES('twentyq','별칭','이름',1)",
+            "UPDATE twentyq_synonym_keys SET alias_key='별칭',canonical_key='이름'",
+        ),
+    ] {
+        let (dir, store) = setup().await;
+        store.test_execute(retired).await;
+        store.close().await.unwrap();
+        let path = dir.path().join("state/game.db");
+        std::assert_matches!(Store::open(&path).await.err(), Some(Error::Unconverted), "{retired}");
+        std::assert_matches!(Store::inspect(&path).await, Err(Error::Unconverted), "{retired}");
+        Connection::open(&path).unwrap().execute_batch(settled).unwrap();
+        Store::open(&path).await.unwrap().close().await.unwrap();
+        assert_eq!(Store::inspect(&path).await.unwrap(), Origin::Fresh, "{settled}");
+    }
+}
+
+#[tokio::test]
+async fn new_games_skip_old_receipts_and_retention_does_not_extend_the_cutover() {
+    const NOW: i64 = 4_102_444_800_000;
+    let (_dir, store) = setup().await;
+    store
+        .clock
+        .millis
+        .store(NOW, std::sync::atomic::Ordering::Relaxed);
+    store
         .write(Priority::Normal, |tx, _| {
-            tx.execute(RECORD_ORIGIN, params!["fresh", Option::<String>::None, 1])?;
             tx.execute(
-                include_str!("queries/admit.sql"),
-                params![token("one"), token("room"), "{}", 1],
+                "UPDATE twentyq_state_origin SET legacy_receipts_through=1",
+                [],
             )?;
-            tx.execute(
-                include_str!("queries/admit_reply.sql"),
-                params![
-                    "one",
-                    "reply",
-                    0,
-                    "room",
-                    "twentyq:v1:one:reply:0",
-                    "{}",
-                    crate::scope::digest(b"{}"),
-                    1,
-                    100,
-                    1
-                ],
-            )?;
+            let applies = |start: i64| {
+                tx.query_one(include_str!("queries/legacy_receipts.sql"), [start], |r| {
+                    r.get::<_, bool>(0)
+                })
+            };
+            assert!(applies(1)?);
+            assert!(!applies(2)?);
+            for (id, recorded) in [("old", 1), ("current", NOW)] {
+                tx.execute(
+                    "INSERT INTO game_completion_stats_events VALUES(?1,'user',?2,?3)",
+                    params![id, crate::scope::digest(id.as_bytes()), recorded],
+                )?;
+            }
             Ok(())
         })
         .await
         .unwrap();
-    original.close().await.unwrap();
+    assert_eq!(store.retain_statistics().await.unwrap().deleted, 1);
+    store.db.read(|db| -> Result<(), Error> {
+        let ok: bool = db.query_one("SELECT legacy_receipts_through IS NULL AND EXISTS (SELECT 1 FROM game_completion_stats_events WHERE session_id='current') FROM twentyq_state_origin", [], |r| r.get(0))?;
+        assert!(ok);
+        Ok(())
+    }).await.unwrap();
 }

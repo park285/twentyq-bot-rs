@@ -296,7 +296,6 @@ async fn following_chain_expiring_during_settlement_is_included_in_the_same_page
     let candidates = publisher.expiry_candidates(2).await.unwrap();
     assert_eq!(candidates.len(), 1);
     let policy = publisher.policy;
-    let prefix = publisher.prefix.clone();
     publisher
         .store
         .write(Priority::Normal, move |tx, clock| {
@@ -308,7 +307,6 @@ async fn following_chain_expiring_during_settlement_is_included_in_the_same_page
                     Ok(now)
                 },
                 policy,
-                &prefix,
                 candidates,
                 sweep(2),
                 None,
@@ -345,7 +343,6 @@ async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_r
     let candidates = publisher.expiry_candidates(2).await.unwrap();
     assert_eq!(candidates.len(), 2);
     let policy = publisher.policy;
-    let prefix = publisher.prefix.clone();
     publisher
         .store
         .write(Priority::Normal, move |tx, clock| {
@@ -358,7 +355,6 @@ async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_r
                     clock.now()
                 },
                 policy,
-                &prefix,
                 candidates,
                 limit,
                 None,

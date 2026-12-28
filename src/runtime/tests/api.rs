@@ -555,10 +555,10 @@ async fn resetting_a_user_keeps_the_room_statistics() {
 }
 
 #[tokio::test]
-async fn migrated_stats_ids_round_trip_without_trimming_or_decoding_twice() {
+async fn old_stats_ids_round_trip_without_trimming_or_decoding_twice() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("state/game.db");
-    store::tests::pre_template_store(&db).await;
+    Store::create(&db).await.unwrap().close().await.unwrap();
     let users = [
         "u",
         "u ",
@@ -611,9 +611,10 @@ async fn migrated_stats_ids_round_trip_without_trimming_or_decoding_twice() {
 #[tokio::test]
 async fn active_scope_is_fenced_from_admin_cleanup_and_can_be_cleared_after_settlement() {
     let (_dir, service) = setup().await;
+    store::tests::admit_in_room(&service.store, "room", "/스자 현황").await;
     let job = service
         .store
-        .claim_pending("room", Duration::from_secs(30))
+        .claim_inbox(Duration::from_secs(30))
         .await
         .unwrap()
         .unwrap();
@@ -625,14 +626,7 @@ async fn active_scope_is_fenced_from_admin_cleanup_and_can_be_cleared_after_sett
     assert_eq!(admin(&service, path).await["target"], "고양이");
     service
         .store
-        .fail(
-            job,
-            store::Failure::CallbackTimeout,
-            store::FailurePolicy {
-                timeout: Duration::from_secs(5),
-                dead_retention: Duration::from_hours(192),
-            },
-        )
+        .fail(job, store::Failure::CallbackTimeout, Duration::from_secs(5))
         .await
         .unwrap();
     assert_eq!(
@@ -832,7 +826,9 @@ async fn synonym_batches_validate_before_updating_and_filter_before_paging() {
         .store
         .test_execute(
             "INSERT INTO game_synonyms(game,alias,canonical,updated_at) VALUES
-        ('twentyq','P u rr 2','고 양 이',1), ('twentyq','ＰＵＲＲ1','고양이',2)",
+        ('twentyq','P u rr 2','고 양 이',1), ('twentyq','ＰＵＲＲ1','고양이',2);
+        UPDATE twentyq_synonym_keys SET alias_key='purr2',canonical_key='고양이' WHERE alias='P u rr 2';
+        UPDATE twentyq_synonym_keys SET alias_key='purr1',canonical_key='고양이' WHERE alias='ＰＵＲＲ1'",
         )
         .await;
     request(&service, "POST", path, ADMIN)

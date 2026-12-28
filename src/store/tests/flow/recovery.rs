@@ -141,7 +141,7 @@ async fn reserve_start(store: &Arc<Store>, id: &str) {
         panic!()
     };
     store
-        .waiting(&claim, &turn, sample().waiting("start.waiting"))
+        .waiting(&claim, &turn, sample().fixed("start.waiting"))
         .await
         .unwrap();
 }
@@ -322,6 +322,23 @@ async fn damaged_round_is_quarantined_without_stopping_other_scopes() {
 }
 
 #[tokio::test]
+async fn an_unreadable_request_body_is_quarantined_without_blocking_the_next_request() {
+    let (_dir, store) = setup().await;
+    let (game, _) = bot(&store, &[]).await;
+    admit(&store, "broken", "/스자 모델", "a").await;
+    store
+        .test_execute(
+            "UPDATE iris_webhook_inbox SET payload = '{\"text\":\"' || CAST(x'80' AS TEXT) || '\"}'",
+        )
+        .await;
+    assert_eq!(
+        game.inbox_once(budget()).await.unwrap(),
+        Progress::Quarantined
+    );
+    local(&store, &game, "model", "/스자 모델", "a").await;
+}
+
+#[tokio::test]
 async fn independent_commands_do_not_deserialize_damaged_round_history() {
     let (_dir, store) = setup().await;
     let (game, _) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
@@ -333,49 +350,6 @@ async fn independent_commands_do_not_deserialize_damaged_round_history() {
     assert!(matches!(store.check().await, Err(Error::InvalidData)));
     local(&store, &game, "reset", "/스자 관리자 전체삭제", "admin").await;
     store.check().await.unwrap();
-}
-
-#[tokio::test]
-async fn force_end_preserves_uncertain_calls_until_retention_or_explicit_reset() {
-    for recover_first in [false, true] {
-        let (_dir, store) = setup().await;
-        store.clock.millis.store(NOW, Ordering::Relaxed);
-        let (game, listener) = bot(&store, &[("ADMIN_USER_IDS", "admin")]).await;
-        local(&store, &game, "s", "/스자 시작 생물", "a").await;
-        admit_legacy(&store, "chain", "/스자 if 생물인가요, 물에 사나요", "a").await;
-        evaluate(&game, listener, &property("yes", 0.95), false).await;
-        let claim = store
-            .claim_pending(SCOPE, budget().lease)
-            .await
-            .unwrap()
-            .unwrap();
-        store.begin_model(&claim).await.unwrap();
-        drop(claim);
-        store.advance_replay_clock();
-        if recover_first {
-            assert_eq!(
-                game.pending_once(SCOPE, budget()).await.unwrap(),
-                Progress::Quarantined
-            );
-        }
-        local(&store, &game, "end", "/스자 관리자 강제종료", "admin").await;
-        assert_eq!(
-            game.pending_once(SCOPE, budget()).await.unwrap(),
-            Progress::Idle
-        );
-        assert_eq!(uncertain_calls(&store).await, 1);
-        local(&store, &game, "reset", "/스자 관리자 전체삭제", "admin").await;
-        assert_eq!(uncertain_calls(&store).await, 0);
-    }
-}
-
-async fn uncertain_calls(store: &Store) -> i64 {
-    let expiry = store.now().unwrap() + i64::try_from(budget().dead_retention.as_millis()).unwrap();
-    store.db.read(move |db| -> Result<i64, Error> {
-        Ok(db.query_one("SELECT count(*) FROM game_pending_messages WHERE claim_status='dead' AND model_started=1
-            AND terminal_reason='callback_timeout_uncertain' AND claim_token IS NULL AND expires_at=?1",
-            [expiry], |r|r.get(0))?)
-    }).await.unwrap()
 }
 
 #[tokio::test]
@@ -394,7 +368,7 @@ async fn an_escaped_legacy_waiting_hash_is_valid_after_reissue() {
         panic!()
     };
     store
-        .waiting(&job, &turn, sample().waiting("start.waiting"))
+        .waiting(&job, &turn, sample().fixed("start.waiting"))
         .await
         .unwrap();
     store
@@ -418,29 +392,6 @@ async fn an_escaped_legacy_waiting_hash_is_valid_after_reissue() {
         Progress::Completed
     );
     check_resumed(&store, &game, true).await;
-}
-
-#[tokio::test]
-async fn an_out_of_range_imported_chain_is_quarantined_before_generating_replies() {
-    let (_dir, store) = super::super::imported().await;
-    let (game, _) = bot(&store, &[]).await;
-    store.test_execute("UPDATE game_pending_messages SET payload=json_set(payload,
-        '$.isChainBatch',json('true'),'$.chainStep',1073741824,'$.batchQuestions',json_array('정답 고양이'))").await;
-    assert_eq!(
-        game.pending_once("room", budget()).await.unwrap(),
-        Progress::Quarantined
-    );
-    assert_eq!(
-        game.pending_once("room", budget()).await.unwrap(),
-        Progress::Idle
-    );
-    assert!(
-        store
-            .round("room".into(), "u1".into())
-            .await
-            .unwrap()
-            .is_some()
-    );
 }
 
 #[tokio::test]
@@ -504,7 +455,7 @@ async fn oversized_attempts_cannot_poison_a_claim_batch_or_lose_a_paid_call() {
             .unwrap();
         assert_eq!(jobs.len(), 2);
         for job in jobs {
-            game.run(Some(job), budget()).await.unwrap();
+            game.run(job, budget()).await.unwrap();
         }
         store.db.read(move |db| -> Result<(),Error> {
             let record:bool = db.query_one("SELECT
@@ -522,7 +473,7 @@ async fn oversized_attempts_cannot_poison_a_claim_batch_or_lose_a_paid_call() {
 async fn preparation_timeouts_before_the_reservation_use_the_bounded_question_budget() {
     let (_dir, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
-    crate::store::tests::queue_question(&store, "room", "/스자 동물인가요").await;
+    crate::store::tests::ask_in_room(&store, "room", "/스자 동물인가요").await;
     let (game, _listener) = bot(&store, &[]).await;
     let limits = Budget {
         max_attempts: 4_u32.try_into().unwrap(),
@@ -531,29 +482,19 @@ async fn preparation_timeouts_before_the_reservation_use_the_bounded_question_bu
     };
     for (elapsed, delay) in [(0, 1000), (1000, 1500), (2500, 1500), (4000, 0)] {
         store.clock.millis.store(NOW + elapsed, Ordering::Relaxed);
-        let claim = store
-            .claim_pending("room", limits.lease)
-            .await
-            .unwrap()
-            .unwrap();
+        let claim = store.claim_inbox(limits.lease).await.unwrap().unwrap();
         timeout_before_reading_the_round(&store, &game, claim, limits).await;
         let due = NOW + elapsed + delay;
         store.db.read(move |db| -> Result<(),Error> {
             let valid:bool=db.query_one("SELECT model_started=0 AND NOT EXISTS(SELECT 1 FROM scope_leases)
-              AND CASE WHEN ?1=0 THEN claim_status='dead' AND terminal_reason='attempts_exhausted_uncertain'
-                    ELSE claim_status='claimed' AND lease_until=?2 END
-              FROM game_pending_messages",params![delay,due],|r|r.get(0))?;
+              AND CASE WHEN ?1=0 THEN status='manual_review' AND terminal_reason='attempts_exhausted_uncertain'
+                    ELSE status='pending' AND available_at=?2 END
+              FROM iris_webhook_inbox",params![delay,due],|r|r.get(0))?;
             assert!(valid);
             Ok(())
         }).await.unwrap();
         store.clock.millis.store(due - 1, Ordering::Relaxed);
-        assert!(
-            store
-                .claim_pending("room", limits.lease)
-                .await
-                .unwrap()
-                .is_none()
-        );
+        assert!(store.claim_inbox(limits.lease).await.unwrap().is_none());
     }
 }
 
@@ -593,7 +534,7 @@ async fn expire_attempt(
     claim: crate::store::Claim,
     limits: Budget,
 ) -> Result<Progress, crate::bot::Error> {
-    let run = game.run(Some(claim), limits);
+    let run = game.run(claim, limits);
     tokio::pin!(run);
     tokio::time::pause();
     assert!(

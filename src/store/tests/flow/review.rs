@@ -19,13 +19,8 @@ async fn bot_rejects_disabling_decision_review() {
     ]);
     let vertex = Vertex::new(&env, anonymous::Builder::new().build()).unwrap();
     let (decisions, _) = local_client().await;
-    let queue = QueueLimits {
-        capacity: 5_u32.try_into().unwrap(),
-        ttl: Duration::from_secs(300),
-        lifetime: Lifetime::Row,
-    };
     assert!(matches!(
-        Bot::new(store, &env, Models { decisions, vertex }, queue),
+        Bot::new(store, &env, Models { decisions, vertex }),
         Err(crate::bot::Error::Settings)
     ));
 }
@@ -127,7 +122,7 @@ async fn property_review_never_overrides_a_block_and_completes_valid_inputs() {
     data["answers"]["scope"] = scope("blocked");
     let command = "/스자 하늘을 날 수 있나요?";
     admit(&store, "stop", command, "b").await;
-    evaluate(&game, listener, &data, false).await;
+    evaluate(&game, listener, &data).await;
     let mut metrics = String::new();
     game.write_metrics(&mut metrics).unwrap();
     assert!(metrics.contains("twentyq_review_requests_total 0\n"));
@@ -328,12 +323,12 @@ async fn interrupted_review_is_not_reissued_by_the_next_worker() {
 }
 
 #[tokio::test]
-async fn a_question_with_no_candidate_can_open_a_chain_and_the_next_answer_can_change() {
+async fn a_question_with_no_candidate_is_decided_and_the_next_answer_can_change() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, _) = bot(&store, &[]).await;
     local(&store, &game, "start", "/스자 시작", "a").await;
-    admit_legacy(&store, "chain", "/스자 if 뿌리가 있나요, 꽃이 피나요", "b").await;
+    admit(&store, "first", "/스자 뿌리가 있나요", "b").await;
     let stats = review_admitted(
         &store,
         &property("other", 0.56),
@@ -341,11 +336,7 @@ async fn a_question_with_no_candidate_can_open_a_chain_and_the_next_answer_can_c
     )
     .await;
     assert!(stats.contains("twentyq_review_results_total{outcome=\"decided\"} 1\n"));
-    assert!(
-        reply(&store, "chain", "notice")
-            .await
-            .contains("꽃이 피나요")
-    );
+    admit(&store, "second", "/스자 꽃이 피나요", "b").await;
     let (next, primary, reviewer) = review_bot(&store).await;
     let output = serde_json::json!({"status":"play","decision":"아마도 아니오"});
     let response = serde_json::json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
@@ -353,7 +344,7 @@ async fn a_question_with_no_candidate_can_open_a_chain_and_the_next_answer_can_c
     let weak = property("yes", 0.57);
     let (input, (headers, request)) = tokio::time::timeout(Duration::from_secs(6), async {
         tokio::join!(
-            evaluate(&next, primary, &weak, true),
+            evaluate(&next, primary, &weak),
             crate::test_http::serve_json(&reviewer, 200, "text/event-stream", &message)
         )
     })
@@ -380,7 +371,7 @@ async fn guarded_uncertain_block_skips_review_and_uncertain_play_completes_via_l
     let command = "/스자 빛을 내나요?";
     value["answers"]["scope"] = crate::decisions::tests::answer("blocked", 0.6, &options);
     admit(&store, "blocked", command, "b").await;
-    evaluate(&game, listener, &value, false).await;
+    evaluate(&game, listener, &value).await;
     drop(unused);
     let mut stats = String::new();
     game.write_metrics(&mut stats).unwrap();

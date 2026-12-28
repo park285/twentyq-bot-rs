@@ -5,7 +5,6 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::{Deserialize, Serialize};
 
 use crate::category::Category;
-use crate::command::Condition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scale {
@@ -36,22 +35,6 @@ pub enum Verdict {
     Accept,
     Close,
     Reject,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    Answer(Scale),
-    Guess(Verdict),
-}
-
-impl Outcome {
-    pub const fn continues(self, condition: Condition) -> bool {
-        match self {
-            Self::Guess(Verdict::Accept) => false,
-            Self::Answer(Scale::Yes | Scale::UsuallyYes) => true,
-            _ => matches!(condition, Condition::Always),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -190,17 +173,6 @@ mod tests {
         assert!(exact_guess("선택지인가요?", "선택지"));
         assert!(exact_guess("Ａ Ｂ", "ab"));
         assert!(!exact_guess("C", "C++"));
-    }
-
-    #[test]
-    fn correct_answer_finishes_even_an_unconditional_chain() {
-        for condition in [Condition::Always, Condition::IfYes] {
-            assert!(!Outcome::Guess(Verdict::Accept).continues(condition));
-            assert!(Outcome::Answer(Scale::UsuallyYes).continues(condition));
-        }
-        assert!(!Outcome::Answer(Scale::UsuallyNo).continues(Condition::IfYes));
-        assert!(Outcome::Guess(Verdict::Close).continues(Condition::Always));
-        assert!(!Outcome::Guess(Verdict::Close).continues(Condition::IfYes));
     }
 }
 

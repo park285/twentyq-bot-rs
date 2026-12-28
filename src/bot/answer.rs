@@ -4,43 +4,27 @@ use crate::command::Question;
 use crate::decisions::{FailedJudgment, Outcome as Screened, PropertyTrace};
 use crate::game::judgment::{PropertyEvidence, Resolved};
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
-use crate::game::{Outcome, Scale, Verdict};
+use crate::game::{Scale, Verdict};
 use crate::message_templates::{Messages, Rendered};
-use crate::turn::{Lane, Plan, Reply, Turn};
+use crate::turn::{Plan, Reply, Turn};
 
 type Reviewed<'a> = (
     Result<Resolved<Scale>, crate::vertex::Error>,
     Option<&'a str>,
 );
 
-fn classify<'a>(
-    question: Question<'a>,
-    round: &Round,
-    followups: &[String],
-    known: impl Fn(&str) -> bool + Copy,
-) -> Option<(&'a str, Next)> {
-    let first = round.classify(question, known)?;
-    for text in followups {
-        round.checked_body(Question::raw(text), known)?;
-    }
-    Some(first)
-}
-
 fn rejection(
-    action: Action<'_>,
+    messages: &Messages<'_>,
     question: Question<'_>,
     round: &Round,
     body: &str,
 ) -> Option<Plan> {
-    let messages = action.messages;
-    let followups = action.turn.initial_followups();
     if matches!(question, Question::Property(_))
         && round.questions.len() >= crate::game::round::MAX_QUESTIONS
     {
         return Some(Plan::reply(messages.fixed("error.round_limit")));
     }
-    (crate::guard::blocks(body) || followups.iter().any(|q| crate::guard::blocks(q)))
-        .then(|| Plan::reply(messages.fixed("error.ai_safety_block")))
+    crate::guard::blocks(body).then(|| Plan::reply(messages.fixed("error.ai_safety_block")))
 }
 
 struct PropertyTurn<'a> {
@@ -56,13 +40,9 @@ impl PropertyTurn<'_> {
         if self.capture
             && let Some(failure) = evidence()
         {
-            plan.mutation.failed_property =
-                Some(Box::new(crate::store::replay::FailedProperty::new(
-                    self.round,
-                    self.text,
-                    self.turn.lane,
-                    failure,
-                )));
+            plan.mutation.failed_property = Some(Box::new(
+                crate::store::replay::FailedProperty::new(self.round, self.text, failure),
+            ));
         }
         plan
     }
@@ -79,12 +59,11 @@ impl PropertyTurn<'_> {
             question: self.text.to_owned(),
             answer,
             trace: self.capture.then(trace),
-            chain: matches!(self.turn.lane, Lane::Chain { .. }),
+            chain: false,
             user: Some(self.turn.user_id.clone()),
         };
-        let mut plan = Plan::new(Change::Question(item), Vec::new());
-        finish(self.messages, &mut plan, self.round, self.turn)?;
-        Ok(plan)
+        let status = self.messages.round(self.round).status(Some(&item))?;
+        Ok(Plan::new(Change::Question(item), vec![status]))
     }
 }
 
@@ -172,28 +151,19 @@ impl Bot {
             turn,
             messages,
         } = action;
-        let followups = turn.initial_followups();
-        let Some((body, next)) = classify(question, round, followups, |word| {
-            self.catalog.canonical_name(word).is_some()
-        }) else {
+        let Some((body, next)) =
+            round.classify(question, |word| self.catalog.canonical_name(word).is_some())
+        else {
             return Ok(Plan::reply(messages.fixed("error.question_length")));
         };
-        if let Some(reply) = rejection(action, question, round, body) {
+        if let Some(reply) = rejection(messages, question, round, body) {
             return Ok(reply);
         }
-        let mut plan = match next {
+        Ok(match next {
             Next::Duplicate => {
-                return Ok(Plan::reply(
-                    messages.fixed("error.invalid_question.duplicate_question"),
-                ));
+                Plan::reply(messages.fixed("error.invalid_question.duplicate_question"))
             }
-            Next::RateLimited(seconds) => {
-                let mut plan = rate_limited(messages, seconds)?;
-                if !followups.is_empty() {
-                    plan.replies.extend(messages.round(round).status(None)?);
-                }
-                return Ok(plan);
-            }
+            Next::RateLimited(seconds) => rate_limited(messages, seconds)?,
             Next::Exact => guess(action, round, body, Guess::Exact)?,
             Next::Verify => {
                 let result = self.verify_guess(claim, round, body).await?;
@@ -210,33 +180,10 @@ impl Bot {
                     text: body,
                     capture: self.writer.captures_replays()?,
                 };
-                return self.answer_property(claim, property).await;
+                self.answer_property(claim, property).await?
             }
-        };
-        finish(messages, &mut plan, round, turn)?;
-        Ok(plan)
+        })
     }
-}
-
-fn finish(messages: &Messages<'_>, plan: &mut Plan, round: &Round, turn: &Turn) -> Rendered<()> {
-    let outcome = match &plan.mutation.change {
-        Change::Question(item) => Outcome::Answer(item.answer),
-        Change::Guess { result, .. } if !plan.mutation.change.completed() => {
-            Outcome::Guess(result.verdict())
-        }
-        _ => return Ok(()),
-    };
-    let skipped = turn.resume_stored_questions(messages, plan, outcome)?;
-    if let Change::Question(item) = &plan.mutation.change {
-        plan.replies
-            .insert(0, messages.round(round).status_reply(Some(item), skipped)?);
-    } else if let Some(text) = skipped
-        && let Some(Reply::Text(first)) = plan.replies.first_mut()
-    {
-        first.push_str("\n\n");
-        first.push_str(&text);
-    }
-    Ok(())
 }
 
 fn rate_limited(messages: &Messages<'_>, seconds: u64) -> Rendered<Plan> {

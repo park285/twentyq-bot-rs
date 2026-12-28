@@ -5,11 +5,8 @@ use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Connection, Params, params};
 
 const HEADS: &str = include_str!("../queries/inbox_heads.sql");
-const PENDING: &str = include_str!("../queries/pending_claim.sql");
-const DUE: &str = include_str!("../queries/pending_due.sql");
 const HISTORY: &str = include_str!("../queries/load_history.sql");
 const RECENT: &str = include_str!("../queries/load_recent.sql");
-const CAPACITY: &str = include_str!("../queries/pending_capacity.sql");
 
 fn explain(db: &Connection, sql: &str, args: impl Params) -> Result<String, Error> {
     let mut query = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}"))?;
@@ -43,15 +40,6 @@ fn expiration(db: &Connection) -> Result<(), Error> {
 }
 
 fn game_reads(db: &Connection) -> Result<(), Error> {
-    let origin = explain(
-        db,
-        include_str!("../queries/chain_received_at.sql"),
-        params!["message", "thread", 5000],
-    )?;
-    assert!(
-        origin.contains("SEARCH iris_webhook_inbox") && origin.contains("message_id=?"),
-        "{origin}"
-    );
     let wrong = explain(
         db,
         include_str!("../queries/load_wrong.sql"),
@@ -79,22 +67,6 @@ fn waiting_plan(db: &Connection, phase: &str) -> Result<(), Error> {
     );
     let record = explain(db, include_str!("../queries/waiting_admission.sql"), [112])?;
     assert!(record.contains("USING INTEGER PRIMARY KEY"), "{record}");
-    let inbox = explain(
-        db,
-        include_str!("../queries/legacy_waiting_inbox.sql"),
-        ["sha256:token"],
-    )?;
-    let queue = explain(
-        db,
-        include_str!("../queries/legacy_waiting_queue.sql"),
-        ["room-7", "resume"],
-    )?;
-    for plan in [inbox, queue] {
-        assert!(
-            plan.contains("SEARCH ") && !plan.contains("SCAN "),
-            "{plan}"
-        );
-    }
     Ok(())
 }
 
@@ -135,46 +107,34 @@ fn hot_paths(db: &Connection, phase: &str) -> Result<(), Error> {
     expiration(db)?;
     game_reads(db)?;
     waiting_plan(db, phase)?;
-    let residual = explain(
-        db,
-        include_str!("../queries/residual_reply_image.sql"),
-        [i64::MIN],
-    )?;
+    let unconverted = explain(db, include_str!("../queries/unconverted.sql"), [])?;
+    println!("{phase} unconverted\n{unconverted}");
     assert!(
-        residual.contains("reply_legacy_image") && !residual.contains("TEMP B-TREE"),
-        "{residual}"
+        unconverted.contains("reply_legacy_image")
+            && unconverted.contains("synonym_canonical_keys")
+            && !unconverted.contains("SCAN iris_webhook_inbox USING INTEGER")
+            && !unconverted.contains("SCAN iris_reply_outbox USING INTEGER"),
+        "{unconverted}"
     );
     for cutoff in [0, 4_000, 9_000] {
         let reply = explain(db, REPLY, params![cutoff, None::<i64>, 0, 0])?;
         expiry_plans(db, phase, cutoff)?;
         let inbox = explain(db, HEADS, [cutoff, 16])?;
-        let pending = explain(
-            db,
-            PENDING,
-            params!["room-7", cutoff, "lease", cutoff + 15, "hash"],
-        )?;
-        let due = explain(db, DUE, params!["", cutoff])?;
-        let capacity = explain(db, CAPACITY, params!["room-7", "user-11"])?;
         let history = explain(db, HISTORY, params!["room-7", cutoff])?;
         let recent = explain(db, RECENT, params!["room-7", "category", "food", cutoff])?;
-        println!(
-            "{phase} {cutoff}\n{inbox}\n{reply}\n{pending}\n{due}\n{capacity}\n{history}\n{recent}"
-        );
+        println!("{phase} {cutoff}\n{inbox}\n{reply}\n{history}\n{recent}");
         for (plan, index) in [
             (&inbox, "inbox_due"),
             (&inbox, "inbox_head"),
             (&reply, "outbox_due"),
             (&reply, "INDEX"),
-            (&pending, "pending_head"),
-            (&due, "pending_head"),
-            (&capacity, "pending_head"),
             (&history, "history_order"),
             (&recent, "topic_recent"),
         ] {
             assert!(plan.contains(index), "{index} not used in {plan}");
         }
         assert!(!reply.contains("SCAN prior"), "{reply}");
-        for plan in [&reply, &inbox, &pending, &due, &capacity, &history, &recent] {
+        for plan in [&reply, &inbox, &history, &recent] {
             assert!(
                 !plan.contains("TEMP B-TREE") && !plan.contains("AUTOMATIC"),
                 "{plan}"
@@ -194,9 +154,6 @@ async fn active_fifo_and_history_queries_stay_indexed_after_backlog_changes() {
             INSERT INTO iris_webhook_inbox(scope,message_id,ordering_key,payload,status,available_at,created_at,updated_at,terminal_at)
             SELECT 'twentyq',format('sha256:%064x',i),format('sha256:%064x',i%128),'{}','completed',i,i,i,i FROM ids;
             WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 8000)
-            INSERT INTO game_pending_messages(game,chat_id,user_id,payload,enqueued_at,expires_at,claim_status,claim_attempts,terminal_at,terminal_reason)
-            SELECT 'twentyq', 'room-' || (i%128),'user-' || i,'{}',i,i+300000,'dead',5,i,'exhausted' FROM ids;
-            WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 8000)
             INSERT INTO game_runtime_history(game,chat_id,item,expires_at,created_at)
             SELECT 'twentyq','room-' || (i%128),'{}',i,i FROM ids;
             WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 2000)
@@ -210,7 +167,6 @@ async fn active_fifo_and_history_queries_stay_indexed_after_backlog_changes() {
             ANALYZE;
             UPDATE iris_reply_outbox SET status='pending' WHERE id>7500;
             UPDATE iris_webhook_inbox SET status='pending', terminal_at=NULL WHERE id>7500;
-            UPDATE game_pending_messages SET claim_status='queued', terminal_at=NULL,terminal_reason=NULL,claim_attempts=0 WHERE id>7500;
         ")?;
         hot_paths(tx, "idle statistics")?;
         tx.execute_batch("ANALYZE")?;
@@ -246,13 +202,6 @@ fn synonym_lookups(db: &Connection) -> Result<(), Error> {
             "{plan}"
         );
     }
-    let pending = explain(db, include_str!("../queries/synonym_unindexed.sql"), [256])?;
-    assert!(
-        pending.contains("synonym_canonical_keys")
-            && pending.contains("alias=?")
-            && !pending.contains("TEMP B-TREE"),
-        "{pending}"
-    );
     let target = explain(db, include_str!("../queries/synonym_target.sql"), ["단일"])?;
     assert!(target.contains("synonym_alias_keys"), "{target}");
     let conflict = explain(

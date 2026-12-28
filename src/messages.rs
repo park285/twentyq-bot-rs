@@ -196,17 +196,9 @@ impl RoundText<'_> {
         Ok(Some(lines.join("\n")))
     }
 
-    pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Rendered<Vec<Reply>> {
-        Ok(vec![self.status_reply(pending, None)?])
-    }
-
-    pub(crate) fn status_reply(
-        &self,
-        pending: Option<&QuestionRecord>,
-        skipped: Option<String>,
-    ) -> Rendered<Reply> {
+    pub(crate) fn status(&self, pending: Option<&QuestionRecord>) -> Rendered<Reply> {
         let header = self.status_header("status.chat_header")?;
-        self.chat_status(header, pending, skipped).map(Reply::Text)
+        self.chat_status(header, pending).map(Reply::Text)
     }
 
     fn status_header(&self, template: &str) -> Rendered {
@@ -249,12 +241,7 @@ impl RoundText<'_> {
         }
     }
 
-    fn chat_status(
-        &self,
-        header: String,
-        pending: Option<&QuestionRecord>,
-        skipped: Option<String>,
-    ) -> Rendered {
+    fn chat_status(&self, header: String, pending: Option<&QuestionRecord>) -> Rendered {
         let entries = self
             .round
             .questions
@@ -269,7 +256,6 @@ impl RoundText<'_> {
         let mut lines = vec![header];
         lines.extend(self.wrong_line()?);
         lines.extend(self.status_hint(pending)?);
-        lines.extend(skipped);
         chat_text(self.messages, lines, entries)
     }
 
@@ -278,7 +264,7 @@ impl RoundText<'_> {
             "start.resume_header",
             &[("header", &self.status_header("status.chat_header")?)],
         )?;
-        self.chat_status(header, None, None)
+        self.chat_status(header, None)
     }
 
     pub(crate) fn success(&self) -> Rendered {

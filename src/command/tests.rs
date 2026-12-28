@@ -145,7 +145,6 @@ fn bare_keywords_and_question_markless_meta_questions_stay_safe() {
     );
     assert_eq!(parse("/스자 정답"), Command::Unknown);
     assert_eq!(parse("/스자 질문"), Command::Unknown);
-    assert!(Command::TooManyQuestions.requires_session());
 }
 
 #[test]

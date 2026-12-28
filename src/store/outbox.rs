@@ -4,7 +4,7 @@ use workercontract::AdmissionResult;
 
 use super::{Error, deadline};
 use crate::scope::digest;
-use crate::turn::{Lane, Reply, Turn};
+use crate::turn::{Reply, Turn};
 
 const INSERT: &str = include_str!("queries/admit_reply.sql");
 const FIND: &str = include_str!("queries/find_reply.sql");
@@ -77,7 +77,7 @@ pub(super) struct Staged {
     pub payload: String,
     pub image: Option<&'static [u8]>,
     pub hash: String,
-    pub waiting: Option<(&'static str, Waiting)>,
+    pub waiting: Option<Waiting>,
 }
 
 pub(super) struct Waiting {
@@ -247,14 +247,7 @@ impl History {
     }
 }
 
-struct CheckedWaiting {
-    incoming: Payload,
-    chunks: u32,
-    recovered: Option<Waiting>,
-}
-
 struct Existing {
-    id: i64,
     history: History,
     room: String,
     body: Option<String>,
@@ -274,7 +267,6 @@ impl Existing {
             None => None,
         };
         Ok(Self {
-            id: row.get("id")?,
             history: History::read(row)?,
             room: row.get("room_id")?,
             body: row.get("payload")?,
@@ -284,98 +276,69 @@ impl Existing {
         })
     }
 
-    fn check(&self, id: &str, staged: &Staged, same: bool) -> Result<Option<Waiting>, Error> {
+    fn check(&self, id: &str, staged: &Staged, same: bool) -> Result<(), Error> {
         let live =
             self.history
                 .check_live(&self.room, self.body.as_deref(), self.image.as_deref())?;
-        if let Some((_, waiting)) = &staged.waiting {
-            let CheckedWaiting {
-                incoming,
-                chunks,
-                recovered,
-            } = self.check_waiting_id(id, staged, same)?;
-            if let Some(payload) = live
-                && (payload.chat_id != incoming.chat_id
-                    || payload.thread_id != incoming.thread_id
-                    || payload.kind != "waiting"
-                    || payload.image_sha256.is_some()
-                    || payload.fallback.is_some()
-                    || Waiting::count(&payload.text)? != chunks)
-            {
-                return Err(Error::Identity);
-            }
-            if same && chunks != waiting.chunks {
-                return Err(Error::Identity);
-            }
-            return Ok(recovered.filter(|_| self.history.active()));
-        } else if (self.history.active() && self.cursor != 0)
+        if let Some(waiting) = &staged.waiting {
+            return self.check_waiting(id, staged, waiting, live, same);
+        }
+        if (self.history.active() && self.cursor != 0)
             || self.history.generation(&staged.request_id) != Some(0)
         {
             return Err(Error::Identity);
-        } else if !same {
-            return Err(Error::CompletionConflict);
         }
-        Ok(None)
+        if same {
+            Ok(())
+        } else {
+            Err(Error::CompletionConflict)
+        }
     }
 
-    fn legacy_waiting(&self, payload: &Payload, staged: &Staged) -> Result<Option<Waiting>, Error> {
-        let (key, _) = staged.waiting.as_ref().ok_or(Error::Identity)?;
-        let original = Payload {
-            chat_id: payload.chat_id.clone(),
-            thread_id: payload.thread_id.clone(),
-            kind: "waiting".into(),
-            image_sha256: None,
-            fallback: None,
-            text: crate::message_templates::Messages::embedded(&payload.chat_id).fixed(key),
-        };
-        let raw = serde_json::to_string(&original).map_err(|_| Error::Identity)?;
-        if !super::fingerprint::matches_hash(&raw, &self.history.hash) {
-            return Ok(None);
-        }
-        Waiting::new(&staged.request_id, &original, &self.history.hash).map(Some)
-    }
-
-    fn check_waiting_id(
+    fn check_waiting(
         &self,
         id: &str,
         staged: &Staged,
+        waiting: &Waiting,
+        live: Option<Payload>,
         same: bool,
-    ) -> Result<CheckedWaiting, Error> {
+    ) -> Result<(), Error> {
+        let original = self.admission.as_ref().ok_or(Error::Identity)?;
         let incoming: Payload =
             serde_json::from_str(&staged.payload).map_err(|_| Error::Identity)?;
         let accepted = self.history.state == "accepted";
-        let chunk = match (accepted, self.cursor) {
-            (true, 0) if self.admission.is_some() => return Err(Error::Identity),
-            (true, cursor) => cursor.saturating_sub(1),
-            (false, cursor) => cursor,
+        let chunk = if accepted {
+            self.cursor.checked_sub(1).ok_or(Error::Identity)?
+        } else {
+            self.cursor
         };
         let base = request_id(id, &staged.phase, staged.ordinal, chunk);
-        let generation = self.history.generation(&base).ok_or(Error::Identity)?;
-        let (chunks, recovered) = if let Some(original) = &self.admission {
-            let hash = if same {
-                &staged.hash
-            } else {
-                &self.history.hash
-            };
-            original
-                .verify(&staged.request_id, &incoming, [&self.history.hash, hash])
-                .map_err(|_| Error::Identity)?;
-            (original.chunks, None)
-        } else if let Some(prior) = self.legacy_waiting(&incoming, staged)? {
-            (prior.chunks, Some(prior))
-        } else if generation == 0 && chunk == 0 && (same || self.history.active()) {
-            (1, None)
+        let hash = if same {
+            &staged.hash
         } else {
-            return Err(Error::Identity);
+            &self.history.hash
         };
-        if chunk >= chunks || (accepted && chunk + 1 != chunks) {
+        if self.history.generation(&base).is_none()
+            || original
+                .verify(&staged.request_id, &incoming, [&self.history.hash, hash])
+                .is_err()
+            || chunk >= original.chunks
+            || (accepted && chunk + 1 != original.chunks)
+            || (same && original.chunks != waiting.chunks)
+        {
             return Err(Error::Identity);
         }
-        Ok(CheckedWaiting {
-            incoming,
-            chunks,
-            recovered,
-        })
+        if let Some(payload) = live
+            && (payload.chat_id != incoming.chat_id
+                || payload.thread_id != incoming.thread_id
+                || payload.kind != "waiting"
+                || payload.image_sha256.is_some()
+                || payload.fallback.is_some()
+                || Waiting::count(&payload.text)? != original.chunks)
+        {
+            return Err(Error::Identity);
+        }
+        Ok(())
     }
 }
 
@@ -390,9 +353,7 @@ impl Staged {
             || super::fingerprint::matches_hash(&self.payload, &original.history.hash)
             || (original.body.is_none()
                 && super::reply_media::matches_receipt(self, &original.history.hash)?);
-        if let Some(recovered) = original.check(id, self, same)? {
-            recovered.record(tx, original.id)?;
-        }
+        original.check(id, self, same)?;
         if !same {
             tx.execute(DIVERGENCE, key)?;
         }
@@ -411,8 +372,7 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
     };
     Ok(match response {
         Reply::Text(text) => text_payload("final", text),
-        Reply::Notice(text) => text_payload("waiting", text),
-        Reply::Waiting(notice) => text_payload("waiting", &notice.text),
+        Reply::Waiting(text) => text_payload("waiting", text),
         Reply::Help { image, text } => {
             let fallback = text_payload("final", text);
             let hash = digest(&serde_json::to_vec(&fallback).map_err(|_| Error::InvalidData)?);
@@ -431,39 +391,27 @@ fn payload(turn: &Turn, response: &Reply, ordinal: u32) -> Result<Payload, Error
     })
 }
 
-pub(super) fn chain_base(step: u32) -> Result<u32, Error> {
-    step.checked_mul(4).ok_or(Error::InvalidData)
-}
-
 pub(super) fn prepare(turn: &Turn, replies: &[Reply]) -> Result<Vec<Staged>, Error> {
-    let (prefix, base) = match turn.lane {
-        Lane::Direct => ("", 0),
-        Lane::Queued => ("queued_", 0),
-        Lane::Chain { step, .. } => ("chain_", chain_base(step)?),
-    };
-    let mut replies_sent = base;
-    let mut notices_sent = base;
-    let mut waiting_sent = base;
+    let mut replies_sent = 0_u32;
+    let mut waiting_sent = 0_u32;
     let mut records = Vec::with_capacity(replies.len());
     for reply in replies {
-        let (role, counter) = match reply {
-            Reply::Notice(_) => ("notice", &mut notices_sent),
+        let (phase, counter) = match reply {
             Reply::Waiting(_) => ("waiting", &mut waiting_sent),
             Reply::Text(_) | Reply::Help { .. } => ("reply", &mut replies_sent),
         };
         let ordinal = *counter;
         *counter = counter.checked_add(1).ok_or(Error::InvalidData)?;
-        let phase = format!("{prefix}{role}");
-        let request_id = request_id(&turn.message_id, &phase, ordinal, 0);
+        let request_id = request_id(&turn.message_id, phase, ordinal, 0);
         let value = payload(turn, reply, ordinal)?;
         let payload = serde_json::to_string(&value).map_err(|_| Error::InvalidData)?;
         let hash = digest(payload.as_bytes());
         let waiting = match reply {
-            Reply::Waiting(notice) => Some((notice.key, Waiting::new(&request_id, &value, &hash)?)),
+            Reply::Waiting(_) => Some(Waiting::new(&request_id, &value, &hash)?),
             _ => None,
         };
         records.push(Staged {
-            phase,
+            phase: phase.to_owned(),
             ordinal,
             request_id,
             payload,
@@ -547,9 +495,9 @@ pub(super) fn insert(
         return reply.duplicate(tx, id);
     }
     if let Some(data) = reply.image {
-        super::reply_media::record(tx, tx.last_insert_rowid(), data, None)?;
+        super::reply_media::record(tx, tx.last_insert_rowid(), data)?;
     }
-    if let Some((_, waiting)) = &reply.waiting {
+    if let Some(waiting) = &reply.waiting {
         waiting.record(tx, tx.last_insert_rowid())?;
     }
     Ok(AdmissionResult::Accepted)
