@@ -4,7 +4,7 @@ use super::*;
 use crate::scope::Scope;
 use crate::store::tests::setup;
 use crate::turn::{Input, Lane, Reply, Turn};
-use iris_client::{self as sdk, HttpError, ReplyPayload};
+use iris_client::{self as sdk, HttpError, ReplyAcceptedResponse, ReplyPayload};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use tempfile::TempDir;
@@ -71,9 +71,9 @@ fn help() -> Reply {
     }
 }
 
-fn receipt(kind: &str) -> ReplyAcceptedResponse {
+fn response(room: &str, kind: &str) -> ReplyAcceptedResponse {
     let mut ack = ReplyAcceptedResponse::default();
-    ack.room = "room".into();
+    ack.room = room.into();
     ack.kind = kind.into();
     ack.success = true;
     ack.request_id = "accepted-id".into();
@@ -81,7 +81,11 @@ fn receipt(kind: &str) -> ReplyAcceptedResponse {
     ack
 }
 
-fn image_outcome(accepted: bool) -> Result<ReplyAcceptedResponse, sdk::Error> {
+fn receipt(kind: &str) -> ReplyReceipt {
+    ReplyReceipt::from_response(202, response("room", kind), "room", kind).unwrap()
+}
+
+fn image_outcome(accepted: bool) -> Result<ReplyReceipt, sdk::Error> {
     if accepted {
         Ok(receipt("image"))
     } else {
@@ -590,7 +594,10 @@ async fn only_confirmed_pre_handoff_conflicts_allow_a_new_generation() {
     ] {
         let result = publisher
             .deliver_using(async |message| {
-                assert_eq!(message.meta.client_request_id, Some(format!("{BASE}:r2")));
+                assert_eq!(
+                    message.meta.client_request_id.as_deref(),
+                    Some(format!("{BASE}:r2").as_str())
+                );
                 Err(failure(409, code))
             })
             .await
@@ -647,7 +654,9 @@ async fn a_conflicting_fallback_quarantines_the_image_and_does_not_interrupt_del
 #[tokio::test]
 async fn delivery_reports_distinguish_submission_from_persisted_results() {
     for (status, level, submission, result, stored) in [
-        (200, "info", "queued", "accepted", "accepted"),
+        (202, "info", "queued", "accepted", "accepted"),
+        (200, "warn", "unknown", "outcome_unknown", "outcome_unknown"),
+        (502, "warn", "unknown", "outcome_unknown", "outcome_unknown"),
         (429, "warn", "retryable", "retry", "retryable_pre_dispatch"),
         (503, "warn", "unknown", "outcome_unknown", "outcome_unknown"),
         (400, "warn", "rejected", "dead", "dead"),
@@ -659,8 +668,13 @@ async fn delivery_reports_distinguish_submission_from_persisted_results() {
             .deliver_claimed(
                 selected,
                 async |_| {
-                    if status == 200 {
-                        Ok(receipt("image"))
+                    if matches!(status, 200 | 202) {
+                        ReplyReceipt::from_response(
+                            status,
+                            response("room", "image"),
+                            "room",
+                            "image",
+                        )
                     } else {
                         Err(failure(status, "private-error-detail"))
                     }
@@ -782,17 +796,20 @@ async fn a_legacy_id_changed_payload_or_wrong_room_is_never_sent() {
 async fn mismatched_receipts_and_timeouts_preserve_the_pending_id() {
     let (_temp, mut publisher) = setup_reply(vec![help()]).await;
     publisher.policy.timeout = Duration::from_millis(10);
-    for i in 0..4 {
+    for i in 0..7 {
         let result = publisher
-            .deliver_using(async |_| {
-                let mut response = receipt("image");
+            .deliver_using(async |request| {
+                let mut ack = response("room", "image");
                 match i {
-                    0 => response.request_id.clear(),
-                    1 => response.room = "other".into(),
-                    2 => response.kind = "text".into(),
+                    0 => ack.request_id.clear(),
+                    1 => ack.room = "other".into(),
+                    2 => ack.kind = "text".into(),
+                    3 => ack.success = false,
+                    4 => ack.delivery = "handoff_completed".into(),
+                    5 => ack.request_id = "../another".into(),
                     _ => std::future::pending::<()>().await,
                 }
-                Ok(response)
+                ReplyReceipt::from_response(202, ack, &request.room, request.wire().kind_str())
             })
             .await
             .unwrap();
@@ -995,7 +1012,10 @@ async fn exhausted_pre_handoff_generations_are_terminal() {
     ] {
         let outcome = publisher
             .deliver_using(async |msg| {
-                assert_eq!(msg.meta.client_request_id, Some(format!("{BASE}{suffix}")));
+                assert_eq!(
+                    msg.meta.client_request_id.as_deref(),
+                    Some(format!("{BASE}{suffix}").as_str())
+                );
                 Err(failure(409, sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_FAILED))
             })
             .await
@@ -1333,7 +1353,7 @@ async fn a_sweep_cancelled_while_the_writer_is_busy_never_claims_or_sends() {
 impl Publisher {
     async fn deliver_using(
         &self,
-        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, sdk::Error>,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyReceipt, sdk::Error>,
     ) -> Result<Delivery, Error> {
         let mut limit = sweep(1);
         let selected = self.claim(limit.clone()).await?.expect("a due reply");
@@ -1362,9 +1382,12 @@ impl Publisher {
             .with_prefix("/스자");
         publisher
             .deliver_using(async |request| {
-                let mut ack = receipt("text");
-                ack.room = request.room;
-                Ok(ack)
+                ReplyReceipt::from_response(
+                    202,
+                    response(&request.room, "text"),
+                    &request.room,
+                    request.wire().kind_str(),
+                )
             })
             .await
             .unwrap()
@@ -1390,9 +1413,12 @@ impl Publisher {
                         request.meta.client_request_id.as_deref(),
                         Some(format!("twentyq:v1:resume:waiting:0{suffix}:r1").as_str())
                     );
-                    let mut ack = receipt("text");
-                    ack.room = request.room;
-                    Ok(ack)
+                    ReplyReceipt::from_response(
+                        202,
+                        response(&request.room, "text"),
+                        &request.room,
+                        request.wire().kind_str(),
+                    )
                 })
                 .await
                 .unwrap();
@@ -1543,7 +1569,7 @@ async fn accept_phase(publisher: &Publisher, phase: &str) {
     let result = publisher
         .deliver_using(async |msg| {
             assert_eq!(
-                msg.meta.client_request_id.unwrap(),
+                msg.meta.client_request_id.unwrap().as_str(),
                 format!("twentyq:v1:msg:{phase}:0")
             );
             Ok(receipt("text"))

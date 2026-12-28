@@ -57,21 +57,24 @@ async fn peer(
     request: Request<iris_h3::RequestBody>,
     replies: mpsc::Sender<Value>,
 ) -> Response<Full<Bytes>> {
-    let body = match request.uri().path() {
-        "/ready" => json!({"status":"ready"}),
-        "/auth/epoch" => json!({"epoch":"000102030405060708090a0b0c0d0e0f"}),
+    let (status, body) = match request.uri().path() {
+        "/ready" => (StatusCode::OK, json!({"status":"ready"})),
+        "/auth/epoch" => (
+            StatusCode::OK,
+            json!({"epoch":"000102030405060708090a0b0c0d0e0f"}),
+        ),
         "/reply" => {
             assert!(request.headers().contains_key(sdk::HEADER_IRIS_SIGNATURE));
             let bytes = request.into_body().collect().await.unwrap().to_bytes();
             let value: Value = serde_json::from_slice(&bytes).unwrap();
             let ack = json!({"success":true,"delivery":"queued","requestId":"test-iris-receipt","room":value["room"],"type":value["type"]});
             replies.send(value).await.unwrap();
-            ack
+            (StatusCode::ACCEPTED, ack)
         }
         _ => panic!("unexpected peer request"),
     };
     Response::builder()
-        .status(200)
+        .status(status)
         .header(header::CONTENT_TYPE, "application/json")
         .body(Full::new(Bytes::from(body.to_string())))
         .unwrap()
@@ -689,15 +692,95 @@ async fn a_panicked_connection_does_not_abort_the_remaining_drain() {
 
 #[tokio::test]
 async fn an_unready_iris_does_not_lease_the_pending_reply_and_recovers_without_new_ingress() {
-    verify_iris_recovery(false).await;
+    verify_iris_recovery(Recovery::Accepted).await;
 }
 
 #[tokio::test]
 async fn shutdown_during_iris_probe_does_not_lease_the_reply() {
-    verify_iris_recovery(true).await;
+    verify_iris_recovery(Recovery::Shutdown).await;
 }
 
-async fn verify_iris_recovery(cancel: bool) {
+#[tokio::test]
+async fn a_room_failure_stops_replay_but_an_unknown_reason_preserves_the_original_request() {
+    for (reason, status) in [
+        ("room_not_joined", "dead"),
+        ("future_failure", "outcome_unknown"),
+    ] {
+        verify_iris_recovery(Recovery::Conflict { reason, status }).await;
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Recovery {
+    Shutdown,
+    Accepted,
+    Conflict {
+        reason: &'static str,
+        status: &'static str,
+    },
+}
+
+async fn recovery_peer(
+    request: Request<iris_h3::RequestBody>,
+    tx: mpsc::Sender<Value>,
+    probe: mpsc::Sender<tokio::sync::oneshot::Sender<StatusCode>>,
+    recovery: Recovery,
+) -> Response<Full<Bytes>> {
+    if request.uri().path() == "/ready" {
+        let (release, wait) = tokio::sync::oneshot::channel();
+        probe.send(release).await.unwrap();
+        return ingress::response(wait.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE), "");
+    }
+    let reply = request.uri().path() == "/reply";
+    let response = peer(request, tx).await;
+    if reply && let Recovery::Conflict { reason, .. } = recovery {
+        let body =
+            json!({"code":"CLIENT_REQUEST_ID_FAILED","reason":reason,"requestId":"lost-receipt"});
+        return Response::builder()
+            .status(StatusCode::CONFLICT)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Full::new(Bytes::from(body.to_string())))
+            .unwrap();
+    }
+    response
+}
+
+async fn check_recovered_reply(
+    db: sqlitedb::rusqlite::Connection,
+    reply: &Value,
+    recovery: Recovery,
+) {
+    assert_eq!(reply["room"], "paused");
+    let id = reply["clientRequestId"].as_str().unwrap();
+    let (status, receipt) = match recovery {
+        Recovery::Shutdown => unreachable!(),
+        Recovery::Accepted => ("accepted", Some("test-iris-receipt")),
+        Recovery::Conflict { status, .. } => (status, None),
+    };
+    while !db
+        .query_row(
+            "SELECT claim_token IS NULL FROM iris_reply_outbox WHERE client_request_id=?1",
+            [id],
+            |row| row.get::<_, bool>(0),
+        )
+        .unwrap()
+    {
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        db.query_one(
+            "SELECT status=?2 AND attempts=1 AND lease_until IS NULL AND iris_request_id IS ?3
+         AND (payload IS NOT NULL)=(?2='outcome_unknown') AND NOT EXISTS
+         (SELECT 1 FROM iris_reply_outbox WHERE phase='fallback')
+         FROM iris_reply_outbox WHERE client_request_id=?1",
+            (id, status, receipt),
+            |row| row.get::<_, bool>(0),
+        )
+        .unwrap()
+    );
+}
+
+async fn verify_iris_recovery(recovery: Recovery) {
     use sqlitedb::rusqlite::Connection;
     use std::sync::atomic::Ordering;
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
@@ -709,19 +792,7 @@ async fn verify_iris_recovery(cancel: bool) {
     let (probe, mut seen) = mpsc::channel(2);
     let stop = service.stop.clone();
     let peer_task = tokio::spawn(endpoint.serve(
-        move |request| {
-            let tx = tx.clone();
-            let probe = probe.clone();
-            async move {
-                if request.uri().path() == "/ready" {
-                    let (release, wait) = tokio::sync::oneshot::channel::<StatusCode>();
-                    probe.send(release).await.unwrap();
-                    let status = wait.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
-                    return ingress::response(status, "");
-                }
-                peer(request, tx).await
-            }
-        },
+        move |request| recovery_peer(request, tx.clone(), probe.clone(), recovery),
         async move {
             stop.cancelled().await;
             Instant::now() + Duration::from_secs(3)
@@ -734,9 +805,13 @@ async fn verify_iris_recovery(cancel: bool) {
     timeout(Duration::from_secs(12), async {
         let db = Connection::open(dir.path().join("db/game.db")).unwrap();
         let first = seen.recv().await.unwrap();
-        if cancel {
+        if matches!(recovery, Recovery::Shutdown) {
             service.stop.cancel();
-            timeout(Duration::from_secs(1), replies).await.unwrap().unwrap().unwrap();
+            timeout(Duration::from_secs(1), replies)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
             drop(first);
             assert!(awaiting_first_attempt(&db));
             return;
@@ -749,30 +824,36 @@ async fn verify_iris_recovery(cancel: bool) {
              FROM iris_reply_outbox WHERE room_id='paused' LIMIT 1",
         ).await;
         first.send(StatusCode::SERVICE_UNAVAILABLE).unwrap();
-        seen.recv().await.unwrap().send(StatusCode::NO_CONTENT).unwrap();
+        seen.recv()
+            .await
+            .unwrap()
+            .send(StatusCode::NO_CONTENT)
+            .unwrap();
         let resume = seen.recv().await.unwrap();
         assert!(rx.try_recv().is_err());
         assert!(awaiting_first_attempt(&db));
-        assert_eq!(store.activity.iris_probe_failures.load(Ordering::Relaxed), 2);
-        assert!(db.query_one(
-            "SELECT status='dead' AND attempts=0 AND first_attempt_at IS NULL
+        assert_eq!(
+            store.activity.iris_probe_failures.load(Ordering::Relaxed),
+            2
+        );
+        assert!(
+            db.query_one(
+                "SELECT status='dead' AND attempts=0 AND first_attempt_at IS NULL
               AND claim_token IS NULL AND lease_until IS NULL AND payload IS NULL
-             FROM iris_reply_outbox WHERE message_id='expired'", [], |row| row.get::<_, bool>(0),
-        ).unwrap());
+             FROM iris_reply_outbox WHERE message_id='expired'",
+                [],
+                |row| row.get::<_, bool>(0),
+            )
+            .unwrap()
+        );
         resume.send(StatusCode::OK).unwrap();
         let reply = rx.recv().await.unwrap();
-        assert_eq!(reply["room"], "paused");
-        let id = reply["clientRequestId"].as_str().unwrap();
-        while !db.query_row(
-            "SELECT status='accepted' AND attempts=1 AND claim_token IS NULL AND lease_until IS NULL
-             AND iris_request_id='test-iris-receipt' FROM iris_reply_outbox WHERE client_request_id=?1",
-            [id], |row| row.get::<_, bool>(0),
-        ).unwrap() {
-            tokio::task::yield_now().await;
-        }
+        check_recovered_reply(db, &reply, recovery).await;
         service.stop.cancel();
         replies.await.unwrap().unwrap();
-    }).await.expect("recovery without new work");
+    })
+    .await
+    .expect("recovery without new work");
     worker.await.unwrap().unwrap();
     peer_task.await.unwrap();
     assert!(rx.try_recv().is_err());

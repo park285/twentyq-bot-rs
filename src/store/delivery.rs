@@ -4,7 +4,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use iris_client::{
-    Client, REPLY_ADMISSION_RETENTION, REPLY_AUTOMATIC_REPLAY_HORIZON, ReplyAcceptedResponse,
+    Client, REPLY_ADMISSION_RETENTION, REPLY_AUTOMATIC_REPLAY_HORIZON, ReplyReceipt,
 };
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{OptionalExtension, Row, Transaction, params};
@@ -640,7 +640,7 @@ impl Publisher {
     async fn sweep_using(
         &self,
         mut limit: Sweep,
-        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error> + Copy,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyReceipt, iris_client::Error> + Copy,
     ) -> Result<bool, Error> {
         if !limit.permits_claim() {
             return Ok(false);
@@ -663,7 +663,7 @@ impl Publisher {
     async fn deliver_claimed(
         &self,
         selected: Selected,
-        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyReceipt, iris_client::Error>,
         next: Sweep,
         log: impl FnOnce(String),
     ) -> Result<Step, Error> {
@@ -683,7 +683,7 @@ impl Publisher {
     async fn dispatch(
         &self,
         attempt: Attempt,
-        send: impl AsyncFnOnce(Request) -> Result<ReplyAcceptedResponse, iris_client::Error>,
+        send: impl AsyncFnOnce(Request) -> Result<ReplyReceipt, iris_client::Error>,
         next: Sweep,
         submission: &mut &'static str,
     ) -> Result<Step, Error> {
@@ -702,12 +702,11 @@ impl Publisher {
                 )
                 .await;
         };
-        let kind = request.wire().kind_str();
         let outcome = if let Some(stop) = attempt.permit(self.store.now()?, self.policy)? {
             stop
         } else {
             let disposition = match tokio::time::timeout(self.policy.timeout, send(request)).await {
-                Ok(result) => attempt.classify(result, kind, more),
+                Ok(result) => attempt.classify(result, more),
                 Err(_) => ResultKind::Unknown(None),
             };
             *submission = match disposition {

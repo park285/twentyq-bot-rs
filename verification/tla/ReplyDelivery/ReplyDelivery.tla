@@ -33,9 +33,13 @@ FailedBeforeHandoff ==
     /\ reissueSafe' = TRUE
     /\ UNCHANGED <<cursor, attempts, valid, ids, accepted, reviewSafe>>
 
-FailedAtLimit ==
-    /\ phase = "inflight" /\ generation = 2
-    /\ phase' = IF Mutation = "RetryFailedId" THEN "due" ELSE "dead"
+TerminalFailure ==
+    /\ phase = "inflight"
+    /\ \E reason \in {"room_not_joined", "failed"} :
+        /\ reason = "room_not_joined" \/ generation = 2
+        /\ phase' = IF (reason = "failed" /\ Mutation = "RetryFailedId")
+                       \/ (reason = "room_not_joined" /\ Mutation = "RetryAbsentRoom")
+                    THEN "due" ELSE "dead"
     /\ uncertain' = FALSE
     /\ reissueSafe' = (phase' = "dead")
     /\ UNCHANGED <<cursor, generation, attempts, valid, ids, accepted, reviewSafe>>
@@ -132,7 +136,7 @@ ReviewInlineImage ==
     /\ attempts' = IF Mutation = "ChargeInlineImage" THEN attempts + 1 ELSE attempts
     /\ UNCHANGED <<cursor, generation, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict>>
 
-DeliveryStep == Claim \/ LoseAck \/ FailedBeforeHandoff \/ FailedAtLimit \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
+DeliveryStep == Claim \/ LoseAck \/ FailedBeforeHandoff \/ TerminalFailure \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
 StandardStep == Restore \/ FollowingReply \/ ConflictingFallback
         \/ ((Readmit \/ (DeliveryStep /\ UNCHANGED <<notice, replay>>)) /\ UNCHANGED <<history, nextSent, conflict>>)
 Next == ReviewInlineImage \/ (StandardStep /\ UNCHANGED reviewedAt)

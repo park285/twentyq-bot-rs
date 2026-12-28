@@ -1,4 +1,4 @@
-use iris_client::{self as sdk, ReplyAcceptedResponse};
+use iris_client::{self as sdk, ReplyConflict, ReplyReceipt};
 use std::time::Duration;
 
 use super::{Attempt, Delivery, DeliveryPolicy};
@@ -50,42 +50,26 @@ impl Attempt {
 
     pub(super) fn classify(
         &self,
-        sent: Result<ReplyAcceptedResponse, sdk::Error>,
-        kind: &str,
+        sent: Result<ReplyReceipt, sdk::Error>,
         more: bool,
     ) -> ResultKind {
         match sent {
-            Ok(receipt)
-                if receipt.success
-                    && receipt.delivery == "queued"
-                    && !receipt.request_id.trim().is_empty()
-                    && receipt.room == self.room
-                    && receipt.kind == kind =>
-            {
-                ResultKind::Accepted {
-                    receipt: receipt.request_id,
-                    more,
-                }
-            }
-            Ok(_) => ResultKind::Unknown(None),
-            Err(error) => self.classify_error(&error),
-        }
-    }
-
-    fn classify_error(&self, error: &sdk::Error) -> ResultKind {
-        match error {
-            error if error.is_not_sent() => ResultKind::Retry(None),
-            error if error.is_pre_handoff_client_request_id_conflict() => self
-                .generation
-                .and_then(|n| sdk::reissued_client_request_id(&self.base(self.cursor), n + 1).ok())
-                .map_or(ResultKind::Stop, ResultKind::Reissue),
-            error
-                if error.client_request_id_conflict_code()
-                    == Some(sdk::HTTP_ERROR_CODE_CLIENT_REQUEST_ID_PAYLOAD_MISMATCH) =>
-            {
-                ResultKind::Conflict
-            }
-            _ => classify_http(error),
+            Ok(receipt) => ResultKind::Accepted {
+                receipt: receipt.into_request_id().into_string(),
+                more,
+            },
+            Err(error) if error.is_not_sent() => ResultKind::Retry(None),
+            Err(error) => match error.reply_conflict() {
+                Some(ReplyConflict::FailedBeforeHandoff) => self
+                    .generation
+                    .and_then(|n| {
+                        sdk::reissued_client_request_id(&self.base(self.cursor), n + 1).ok()
+                    })
+                    .map_or(ResultKind::Stop, ResultKind::Reissue),
+                Some(ReplyConflict::PayloadMismatch) => ResultKind::Conflict,
+                Some(ReplyConflict::RoomNotJoined) => ResultKind::Stop,
+                Some(_) | None => classify_http(&error),
+            },
         }
     }
 
