@@ -10,6 +10,7 @@ publish = false
 name = "twentyq"
 
 [dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 base64ct = { version = "1.8.3", features = ["alloc"] }
 bytes = "1.12.2"
 envutil = { package = "iris-shared-envutil", version = "0.2.2" }
@@ -34,7 +35,6 @@ rustix = { version = "1.1.7", features = ["fs", "process"] }
 zeroize = "1.9.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
-sha2 = "0.11.3"
 sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.3" }
 templates = { package = "iris-shared-templates", version = "0.1.1" }
 templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.1" }

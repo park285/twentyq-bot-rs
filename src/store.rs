@@ -551,7 +551,7 @@ struct VerifiedSchema {
 }
 
 fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
-    use sha2::{Digest, Sha256};
+    use aws_lc_rs::digest::{SHA256, digest};
 
     let exists: bool = tx.query_one(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlitedb_migrations')",
@@ -578,7 +578,7 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
     {
         if *version != expected
             || name != migration.name.as_ref()
-            || sum.as_slice() != Sha256::digest(migration.sql.as_bytes()).as_slice()
+            || sum.as_slice() != digest(&SHA256, migration.sql.as_bytes()).as_ref()
         {
             return Err(Error::InvalidData);
         }
