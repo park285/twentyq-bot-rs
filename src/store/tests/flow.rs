@@ -1782,13 +1782,17 @@ async fn a_catalog_alias_wins_locally_and_keeps_the_representative_in_history() 
 async fn a_registered_alias_with_punctuation_wins_without_an_external_decision() {
     use crate::store::api::{Registration, Write};
     let (_temp, store) = setup().await;
-    let (game, _) = bot(&store, &[]).await;
+    let (mut game, _) = bot(&store, &[]).await;
+    game.pin_replay_topic(crate::category::Category::Organism, None, vec![]);
     local(&store, &game, "start", "/스자 시작 생물", "a").await;
     let round = store
         .round(SCOPE.into(), "a".into())
         .await
         .unwrap()
         .unwrap();
+    assert!(!crate::topics::Catalog::ambiguous_target(
+        &crate::game::literal_key(&round.topic.name)
+    ));
     let registration = Registration::new(round.topic.name, vec!["Meow!".into()]).unwrap();
     store.update(Write::Upsert(registration)).await.unwrap();
     for (id, end) in [("long-punctuation", "!"), ("long-question", "！?")] {
