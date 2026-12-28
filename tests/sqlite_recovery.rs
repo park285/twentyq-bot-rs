@@ -3,7 +3,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::Duration;
 
-    use sha2::{Digest, Sha256};
+    use aws_lc_rs::digest::{SHA256, digest};
     use sqlitedb::rusqlite::{Connection, OpenFlags, params};
     use tempfile::TempDir;
     use twentyq::store::{Error, Origin, Store};
@@ -75,7 +75,10 @@ mod tests {
         let db = Connection::open(&path).unwrap();
         db.execute(
             "UPDATE iris_reply_outbox SET payload=json_set(payload,'$.text',?1),payload_hash=?2",
-            params![format!("{prefix}<&>"), hex::encode(Sha256::digest(bytes))],
+            params![
+                format!("{prefix}<&>"),
+                hex::encode(digest(&SHA256, bytes.as_bytes()))
+            ],
         )
         .unwrap();
         db.execute_batch("UPDATE game_runtime_judge_consensus SET votes='null',consensus='null'")

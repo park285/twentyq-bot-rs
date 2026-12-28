@@ -1,5 +1,5 @@
+use aws_lc_rs::digest;
 use iris_client::webhook::Message;
-use sha2::{Digest, Sha256};
 
 use crate::command::Command;
 
@@ -95,7 +95,7 @@ pub(crate) fn token(text: &str) -> String {
 }
 
 pub(crate) fn digest(bytes: &[u8]) -> String {
-    hex::encode(Sha256::digest(bytes))
+    hex::encode(digest::digest(&digest::SHA256, bytes))
 }
 
 struct Parts<'a> {
