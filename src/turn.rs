@@ -1,5 +1,5 @@
 use crate::category::Category;
-use crate::command::{Command, Condition, Participation, Question};
+use crate::command::{Command, Participation};
 use crate::decisions::FailedJudgment;
 use crate::game::Scale;
 use crate::game::round::{Change, Round};
@@ -21,12 +21,7 @@ pub struct FailedProperty {
 }
 
 impl FailedProperty {
-    pub(crate) fn new(
-        round: &Round,
-        question: &str,
-        lane: Lane,
-        failure_v1: FailedJudgment,
-    ) -> Self {
+    pub(crate) fn new(round: &Round, question: &str, failure_v1: FailedJudgment) -> Self {
         let history = round
             .questions
             .iter()
@@ -41,38 +36,24 @@ impl FailedProperty {
             after: round.questions.len(),
             history,
             question: question.into(),
-            chain: matches!(lane, Lane::Chain { .. }),
+            chain: false,
             failure_v1,
         }
     }
 }
 use crate::scope::Scope;
 
-mod legacy;
-
-#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
-pub enum Input {
-    Message(String),
-    StoredQuestion { first: String, rest: Vec<String> },
-    TooManyQuestions,
-}
-
 pub struct Turn {
     pub scope: Scope,
     pub message_id: String,
     pub user_id: String,
     pub sender: Option<String>,
-    pub input: Input,
-    pub lane: Lane,
+    pub text: String,
 }
 
 impl Turn {
     pub(crate) fn command(&self, prefix: &str) -> Option<Command<'_>> {
-        match &self.input {
-            Input::Message(text) => Command::raw(prefix, text),
-            Input::StoredQuestion { first, .. } => Some(Command::Ask(Question::raw(first))),
-            Input::TooManyQuestions => Some(Command::TooManyQuestions),
-        }
+        Command::raw(prefix, &self.text)
     }
 
     pub(crate) fn display_name(
@@ -91,22 +72,9 @@ impl Turn {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lane {
-    Direct,
-    Queued,
-    Chain { condition: Condition, step: u32 },
-}
-
-pub struct WaitingNotice {
-    pub key: &'static str,
-    pub text: String,
-}
-
 pub enum Reply {
     Text(String),
-    Notice(String),
-    Waiting(WaitingNotice),
+    Waiting(String),
     Help { image: &'static [u8], text: String },
 }
 
@@ -135,22 +103,9 @@ pub struct Mutation {
     pub participation: Participation,
 }
 
-pub struct Questions {
-    pub first: String,
-    pub rest: Vec<String>,
-    pub condition: Condition,
-}
-
-pub enum FollowUp<T> {
-    Finish,
-    Enqueue(T),
-    Continue,
-}
-
 pub struct Plan {
     pub mutation: Mutation,
     pub replies: Vec<Reply>,
-    pub follow_up: FollowUp<Questions>,
 }
 
 impl Plan {
@@ -166,7 +121,6 @@ impl Plan {
                 participation: Participation::None,
             },
             replies,
-            follow_up: FollowUp::Finish,
         }
     }
 }

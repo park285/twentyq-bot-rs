@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path("verification/tla")
-MODELS = ("PendingAdmission", "PendingHead", "DecisionRecovery", "ReplyDelivery")
+MODELS = ("InboxHead", "DecisionRecovery", "ReplyDelivery")
 START = re.compile(r"verify-tools: TLC mutation (\S+\.tla) (mutations/\S+\.cfg) ")
 VIOLATION = re.compile(r"Error: Invariant (\w+) is violated\.")
 

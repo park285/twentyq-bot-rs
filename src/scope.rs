@@ -98,18 +98,10 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
     hex::encode(digest::digest(&digest::SHA256, bytes))
 }
 
-struct Parts<'a> {
-    room: &'a str,
-    thread: Option<&'a str>,
-}
-
 impl Scope {
-    fn parts(id: &str) -> Option<Parts<'_>> {
+    pub(crate) fn session_room(id: &str) -> Option<&str> {
         let Some(suffix) = id.strip_prefix(PREFIX) else {
-            return (!id.starts_with("roomthread:") && valid_target(id, None)).then_some(Parts {
-                room: id,
-                thread: None,
-            });
+            return (!id.starts_with("roomthread:") && valid_target(id, None)).then_some(id);
         };
         let (length, rest) = suffix.split_once(':')?;
         if length.starts_with('0') || !length.bytes().all(|b| b.is_ascii_digit()) {
@@ -119,33 +111,11 @@ impl Scope {
         let value = tail.strip_prefix(':')?;
         let thread = (!value.is_empty()).then_some(value);
         (valid_target(room, thread) && (thread.is_some() || room.starts_with("roomthread:")))
-            .then_some(Parts { room, thread })
-    }
-
-    pub(crate) fn session_room(id: &str) -> Option<&str> {
-        Some(Self::parts(id)?.room)
+            .then_some(room)
     }
 
     pub(crate) fn room_id(value: &str) -> String {
         let id = value.trim();
-        Self::parts(id).map_or(id, |key| key.room).to_owned()
-    }
-
-    pub(crate) fn from_pending(id: &str, room: &str, thread: Option<&str>) -> Option<Self> {
-        let Parts {
-            room: key_room,
-            thread: key_thread,
-        } = Self::parts(id)?;
-        if nonempty(room).is_some_and(|room| room != key_room)
-            || thread
-                .and_then(nonempty)
-                .is_some_and(|thread| Some(thread) != key_thread)
-        {
-            return None;
-        }
-        Some(Self {
-            room: key_room.to_owned(),
-            thread: key_thread.map(str::to_owned),
-        })
+        Self::session_room(id).unwrap_or(id).to_owned()
     }
 }

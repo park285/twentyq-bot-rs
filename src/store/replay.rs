@@ -250,10 +250,6 @@ pub enum ExportError {
     Snapshot(#[from] Error),
     #[error("cannot write replay file: {0}")]
     File(#[from] std::io::Error),
-    #[error("this snapshot predates replay capture, use export-games for player totals")]
-    Legacy,
-    #[error("this snapshot predates failure capture")]
-    LegacyFailures,
     #[error("no eligible failed questions (skipped {0})")]
     NoFailures(usize),
     #[error("no eligible games (skipped {0})")]
@@ -347,20 +343,6 @@ impl ReplayExport {
         let tx = db.transaction().map_err(Error::from)?;
         super::read_origin(&tx)?;
         super::verify_migrations(&tx)?;
-        if matches!(self, Self::Transcripts)
-            && !tx
-                .table_exists(None, "game_replay_transcripts")
-                .map_err(Error::from)?
-        {
-            return Err(ExportError::Legacy);
-        }
-        if matches!(self, Self::Failures)
-            && !tx
-                .table_exists(None, "game_replay_failures")
-                .map_err(Error::from)?
-        {
-            return Err(ExportError::LegacyFailures);
-        }
         let temp = output.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
         let file = std::fs::OpenOptions::new()
             .write(true)

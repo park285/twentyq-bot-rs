@@ -2,17 +2,9 @@ use super::*;
 use std::sync::atomic::Ordering;
 
 #[tokio::test]
-async fn version_eight_exports_only_totals_without_migrating_or_overwriting() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+async fn totals_export_neither_changes_the_snapshot_nor_overwrites_the_output() {
+    let (dir, store) = imported().await;
     let db = dir.path().join("state/game.db");
-    let store = Store::connect(&db).await.unwrap();
-    store.db.migrate(&MIGRATIONS[..8]).await.unwrap();
-    store
-        .test_execute("INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1)")
-        .await;
-    store
-        .test_execute(include_str!("../../../tests/fixtures/legacy_state.sql"))
-        .await;
     store
         .test_execute(
             "INSERT INTO game_sessions VALUES
@@ -27,8 +19,9 @@ async fn version_eight_exports_only_totals_without_migrating_or_overwriting() {
     let output = dir.path().join("games.jsonl");
     std::assert_matches!(
         ReplayExport::Transcripts.write(&db, &output),
-        Err(ExportError::Legacy)
+        Err(ExportError::Empty(0))
     );
+    assert!(!output.exists());
     assert_eq!(ReplayExport::Totals.write(&db, &output).unwrap(), (1, 1));
     let content = std::fs::read_to_string(&output).unwrap();
     let row: Value = jsonv::from_str(&content).unwrap();
@@ -43,16 +36,6 @@ async fn version_eight_exports_only_totals_without_migrating_or_overwriting() {
     assert!(ReplayExport::Totals.write(&db, &output).is_err());
     assert_eq!(std::fs::read_to_string(&output).unwrap(), content);
     assert!(std::fs::read(&db).unwrap().eq(&before));
-    Store::open(&db).await.unwrap().close().await.unwrap();
-    assert_eq!(Store::inspect(&db).await.unwrap(), Origin::Imported);
-    let after = dir.path().join("after.jsonl");
-    std::assert_matches!(
-        ReplayExport::Transcripts.write(&db, &after),
-        Err(ExportError::Empty(0))
-    );
-    assert!(!after.exists());
-    assert_eq!(ReplayExport::Totals.write(&db, &after).unwrap(), (1, 1));
-    assert_eq!(std::fs::read_to_string(&after).unwrap(), content);
 }
 
 #[tokio::test]
@@ -98,67 +81,6 @@ async fn expired_transcripts_are_excluded_before_cleanup_without_expiring_stats(
     let copy = dir.path().join("again.jsonl");
     assert_eq!(ReplayExport::Totals.write(&path, &copy).unwrap(), (1, 0));
     assert_eq!(std::fs::read(output).unwrap(), std::fs::read(copy).unwrap());
-}
-
-async fn create_version_nine(db: &Path) {
-    let store = Store::connect(db).await.unwrap();
-    store.db.migrate(&MIGRATIONS[..9]).await.unwrap();
-    store
-        .test_execute(
-            "INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1);
-        INSERT INTO game_sessions VALUES(1,'game','room','food','사과','CORRECT',1,0,0,1,1);
-        INSERT INTO game_logs VALUES(1,'room','u','name','food',0,0,0,'CORRECT','사과',1,1,'game')",
-        )
-        .await;
-    store
-        .write(Priority::Normal, |tx, _| {
-            let data = json!({"topic_sha256":crate::scope::digest("사과".as_bytes()),
-            "transcript_v1":{"hint_after":null,"questions":[]}});
-            tx.execute(
-                include_str!("../queries/save_replay.sql"),
-                params!["game", data.to_string(), i64::MAX],
-            )?;
-            Ok(())
-        })
-        .await
-        .unwrap();
-    store.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn version_nine_replays_survive_the_failure_migration() {
-    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let db = dir.path().join("state/game.db");
-    create_version_nine(&db).await;
-    let before = dir.path().join("old.jsonl");
-    let out = dir.path().join("failures.jsonl");
-    let original = std::fs::read(&db).unwrap();
-    assert_eq!(Store::inspect(&db).await.unwrap(), Origin::Fresh);
-    std::assert_matches!(
-        ReplayExport::Failures.write(&db, &out),
-        Err(ExportError::LegacyFailures)
-    );
-    assert_eq!(
-        ReplayExport::Transcripts.write(&db, &before).unwrap(),
-        (1, 0)
-    );
-    assert!(std::fs::read(&db).unwrap().eq(&original));
-    Store::open(&db).await.unwrap().close().await.unwrap();
-    let after = dir.path().join("new.jsonl");
-    assert_eq!(
-        ReplayExport::Transcripts.write(&db, &after).unwrap(),
-        (1, 0)
-    );
-    assert!(
-        std::fs::read(before)
-            .unwrap()
-            .eq(&std::fs::read(after).unwrap())
-    );
-    std::assert_matches!(
-        ReplayExport::Failures.write(&db, &out),
-        Err(ExportError::NoFailures(0))
-    );
-    assert!(!out.exists());
 }
 
 #[tokio::test]

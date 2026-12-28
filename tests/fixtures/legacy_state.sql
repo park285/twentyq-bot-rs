@@ -5,7 +5,6 @@ INSERT INTO "audit_logs" VALUES(1,'game-100',1,'APPROVED','synthetic','admin',17
 INSERT INTO "game_completion_analytics_events" VALUES('game-100','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',1794395533000);
 INSERT INTO "game_completion_stats_events" VALUES('game-100','u1','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',1794395533000);
 INSERT INTO "game_logs" VALUES(1,'room','u1','사용자','food',17,1,0,'CORRECT','사과',1794395533000,1794395533000,'game-100');
-INSERT INTO "game_pending_messages" VALUES(1,'twentyq','room','a','{"roomId": "room", "content": "/스자 현황", "messageId": "first", "isChainBatch": false}',1794395533000,4083955200000,'queued',NULL,NULL,0,NULL,NULL,NULL,0);
 INSERT INTO "game_rate_limits" VALUES('twentyq','room','u1','twentyq:guess',1794395563000);
 INSERT INTO "game_reply_chunk_cursor" VALUES(1,1,1794395533000);
 INSERT INTO "game_runtime_categories" VALUES('twentyq','room','organism',4083955200000,1794395533000);
@@ -19,11 +18,12 @@ INSERT INTO "game_runtime_topic_history" VALUES(1,'twentyq','room','global','','
 INSERT INTO "game_runtime_wrong_guesses" VALUES('twentyq','room','u1','개',4083955200000,1794395533000);
 INSERT INTO "game_sessions" VALUES(1,'game-100','room','food','사과','CORRECT',1,17,0,1794395533012,1794395533000);
 INSERT INTO "game_synonyms" VALUES('twentyq','냥이','고양이',1794395533000);
+UPDATE twentyq_synonym_keys SET alias_key='냥이', canonical_key='고양이' WHERE alias='냥이';
 INSERT INTO "iris_nonce" VALUES('twentyq','unit-test-only',4083955200001,1794395533000);
 INSERT INTO "iris_reply_outbox" VALUES(1,'twentyq','legacy','reply',0,'room','twentyq:v1:legacy:reply:0:c1','{"text": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가남은 답변", "type": "final", "chatId": "room"}','06e0ee57a11c07c35fa0d38925ac061ce5aac19e306f0a0b5ae7bf31ac8b5343',0,'outcome_unknown',1,1794395533000,1794395533000,NULL,NULL,NULL,NULL,1794395533000,1794395533000,4083955200000);
 INSERT INTO "iris_webhook_inbox"(id,scope,message_id,ordering_key,payload,status,attempts,available_at,claim_token,lease_until,terminal_at,terminal_reason,created_at,updated_at,model_started) VALUES(1,'twentyq','sha256:1111111111111111111111111111111111111111111111111111111111111111','sha256:2222222222222222222222222222222222222222222222222222222222222222','{"ratio": 0.0123456789012345678901234567, "fixture": true}','manual_review',0,1794395533000,NULL,NULL,1794395533000,'callback_timeout_uncertain',1794395533000,1794395533000,0);
 INSERT INTO "refund_logs" VALUES(1,'game-100','u1','admin','synthetic',1794398400000);
 INSERT INTO "user_nickname_map" VALUES(1,'room','u1','사용자',1794395533000,1794395533000);
-INSERT INTO "user_stats" VALUES('room:u1','room','u1',2,1,0,0,0,0,NULL,NULL,NULL,NULL,NULL,'{"FOOD": {"hintsUsed": 1, "bestTarget": "사과", "surrenders": 0, "gamesCompleted": 1, "questionsAsked": 17}}',1794394800000,1794395533000,0);
+INSERT INTO "user_stats" VALUES('player:v3:4:room:u1','room','u1',2,1,0,0,0,0,NULL,NULL,NULL,NULL,NULL,'{"FOOD": {"hintsUsed": 1, "bestTarget": "사과", "surrenders": 0, "gamesCompleted": 1, "questionsAsked": 17}}',1794394800000,1794395533000,0);
 UPDATE sqlite_sequence SET seq=131 WHERE name='game_sessions';
 UPDATE sqlite_sequence SET seq=911 WHERE name='game_logs';

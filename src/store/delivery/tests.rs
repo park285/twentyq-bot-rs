@@ -3,7 +3,7 @@ mod expiry;
 use super::*;
 use crate::scope::Scope;
 use crate::store::tests::setup;
-use crate::turn::{Input, Lane, Reply, Turn};
+use crate::turn::{Reply, Turn};
 use iris_client::{self as sdk, HttpError, ReplyAcceptedResponse, ReplyPayload};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -28,12 +28,11 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
     let (temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
     let turn = Turn {
-        scope: Scope::from_pending("roomthread:v2:4:room:100", "room", Some("100")).unwrap(),
+        scope: Scope::new("room", Some("100")).unwrap(),
         message_id: "msg".into(),
         user_id: "user".into(),
         sender: None,
-        input: Input::Message(String::new()),
-        lane: Lane::Direct,
+        text: String::new(),
     };
     let records = outbox::prepare(&turn, &replies).unwrap();
     store
@@ -135,12 +134,11 @@ fn observatory_round() -> crate::game::round::Round {
 }
 
 async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
-    let replies = crate::message_templates::sample()
+    let reply = crate::message_templates::sample()
         .round(round)
         .status(None)
         .unwrap();
-    assert_eq!(replies.len(), 1);
-    let (_temp, publisher) = setup_reply(replies).await;
+    let (_temp, publisher) = setup_reply(vec![reply]).await;
     let mut parts = Vec::new();
     loop {
         let step = publisher
@@ -192,7 +190,7 @@ async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions(
         .unwrap();
     round.questions.push(last);
     let [text]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
-    assert!(matches!(&pending[..], [Reply::Text(reply)] if *reply == text));
+    assert!(matches!(&pending, Reply::Text(reply) if *reply == text));
     assert_eq!(text.chars().count(), 489);
     assert!(text.starts_with("[장소] 힌트 1회 남음\n\n이전 문답\n"));
     assert!(text.ends_with("\n\n▶ Q20 동식물을 위한 공간이기도함? → 아니오"));
@@ -302,7 +300,7 @@ async fn history_heading_never_ends_a_message_without_the_first_entry() {
 }
 
 #[test]
-fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
+fn a_repeated_hint_shares_the_message_of_the_latest_answer() {
     let mut round = observatory_round();
     round.questions.truncate(18);
     let last = round.questions.pop().unwrap();
@@ -311,24 +309,16 @@ fn repeated_hint_and_skipped_questions_share_the_latest_answer() {
         after: 13,
         meta: None,
     });
-    let skipped = crate::message_templates::sample()
-        .render(
-            "chain.condition_not_met",
-            &[("questions", "미국과 같은 대륙에 있는 장소인가요?")],
-        )
-        .unwrap();
     let Reply::Text(text) = crate::message_templates::sample()
         .round(&round)
-        .status_reply(Some(&last), Some(skipped))
+        .status(Some(&last))
         .unwrap()
     else {
         panic!()
     };
     assert_eq!(crate::messages::chunks::split(&text).count(), 1);
     assert!(text.ends_with("▶ Q18 한국에 있는 장소임? → 아니오"));
-    assert!(
-        text.contains("💡#1 밤하늘을 보세요.\n건너뛴 질문 · 미국과 같은 대륙에 있는 장소인가요?")
-    );
+    assert!(text.contains("💡#1 밤하늘을 보세요."));
 }
 
 #[tokio::test]
@@ -422,51 +412,6 @@ async fn accepted_chunks_resume_with_the_same_thread_and_their_own_ids() {
     assert_eq!(last, Delivery::Accepted);
 }
 
-#[tokio::test]
-async fn old_help_image_survives_reopen_and_reissue_instead_of_using_the_current_asset() {
-    use crate::store::{MIGRATIONS, Store, fingerprint};
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("store/db.sqlite");
-    let old = Store::connect(&path).await.unwrap();
-    old.db.migrate(&MIGRATIONS[..12]).await.unwrap();
-    old.test_execute("INSERT INTO twentyq_state_origin VALUES (1,'fresh',NULL,1)")
-        .await;
-    let fallback = r#"{"chatId":"room","type":"final","text":"이전 <도움말>","threadId":"100"}"#;
-    let hash = fingerprint::escaped_hash(fallback);
-    let body = format!(
-        r#"{{"chatId":"room","type":"image","text":"","threadId":"100","image":"/wAB","fallbackText":"이전 <도움말>","fallbackPhase":"fallback","fallbackClientRequestId":"twentyq:v1:msg:fallback:0","fallbackPayload":{fallback},"fallbackPayloadHash":"{hash}"}}"#
-    );
-    let recorded = fingerprint::escaped_hash(&body);
-    old.write(Priority::High, move |tx, _| {
-        tx.execute(include_str!("../queries/admit_reply.sql"), params!["msg", "reply", 0, "room", format!("{BASE}:r1"), body, recorded, NOW, NOW+86_400_000, NOW])?;
-        tx.execute("UPDATE iris_reply_outbox SET status='retryable_pre_dispatch', first_attempt_at=created_at, attempts=1", [])?;
-        Ok(())
-    }).await.unwrap();
-    old.close().await.unwrap();
-    Store::inspect(&path).await.unwrap();
-    Store::open(&path).await.unwrap().close().await.unwrap();
-    let store = Arc::new(Store::open(&path).await.unwrap());
-    store.clock.millis.store(NOW + 1, Ordering::Relaxed);
-    store.check().await.unwrap();
-    let publisher = Publisher::new(store, policy()).unwrap();
-    let outcome = publisher
-        .deliver_using(async |request| {
-            assert_eq!(
-                request.meta.client_request_id.as_deref(),
-                Some("twentyq:v1:msg:reply:0:r1")
-            );
-            assert_eq!(
-                request.wire(),
-                ReplyPayload::image(bytes::Bytes::from_static(&[255, 0, 1]), None)
-            );
-            Ok(receipt("image"))
-        })
-        .await
-        .unwrap();
-    assert_eq!(outcome, Delivery::Accepted);
-    assert_eq!(blob_count(&publisher).await, 0);
-}
-
 async fn blob_count(publisher: &Publisher) -> i64 {
     publisher
         .store
@@ -476,6 +421,31 @@ async fn blob_count(publisher: &Publisher) -> i64 {
         })
         .await
         .unwrap()
+}
+
+#[tokio::test]
+async fn a_converted_image_is_checked_and_sent_by_its_new_hash() {
+    let (_dir, publisher) = setup_reply(vec![help()]).await;
+    publisher
+        .store
+        .test_execute(
+            "UPDATE game_reply_media SET migrated_payload_hash =
+                (SELECT payload_hash FROM iris_reply_outbox WHERE id = reply_id)",
+        )
+        .await;
+    publisher
+        .store
+        .test_execute("UPDATE iris_reply_outbox SET payload_hash = printf('%064d', 0)")
+        .await;
+    publisher.store.check().await.unwrap();
+    assert_eq!(
+        publisher
+            .deliver_using(async |_| image_outcome(true))
+            .await
+            .unwrap(),
+        Delivery::Accepted
+    );
+    assert_eq!(blob_count(&publisher).await, 0);
 }
 
 #[tokio::test]
@@ -947,36 +917,6 @@ async fn a_crash_before_review_cannot_manufacture_an_uncertain_first_attempt_tim
 }
 
 #[tokio::test]
-async fn a_residual_inline_image_goes_to_review_before_claiming_a_send_attempt() {
-    let (_temp, publisher) = setup_reply(vec![help()]).await;
-    publisher.store.test_execute(r#"DELETE FROM game_reply_media;
-        UPDATE iris_reply_outbox SET payload='{"chatId":"room","type":"imagx","text":"","image":"AQ=="}'"#).await;
-    assert!(matches!(
-        publisher.store.check().await,
-        Err(Error::InvalidData)
-    ));
-    assert_eq!(
-        publisher.deliver_using(async |_| panic!()).await.unwrap(),
-        Delivery::ManualReview
-    );
-    publisher
-        .store
-        .db
-        .read(|db| -> Result<_, Error> {
-            assert!(db.query_one(
-                "SELECT status='manual_review' AND terminal_reason='invalid_stored_payload'
-            AND payload ->> 'image'='AQ==' AND attempts=0 AND first_attempt_at IS NULL
-            AND claim_token IS NULL AND lease_until IS NULL FROM iris_reply_outbox",
-                [],
-                |r| r.get::<_, bool>(0)
-            )?);
-            Ok(())
-        })
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn uncertain_image_conflict_preserves_payload_without_a_new_dispatch() {
     let (_temp, publisher) = setup_reply(vec![help()]).await;
     let unknown = publisher
@@ -1064,10 +1004,7 @@ async fn accepted_answer_supersedes_backed_off_waiting_notice() {
 
 async fn check_superseded(status: u16, expected: Delivery) {
     let (_temp, publisher) = setup_reply(vec![
-        Reply::Waiting(crate::turn::WaitingNotice {
-            key: "start.waiting",
-            text: "대기".into(),
-        }),
+        Reply::Waiting("대기".into()),
         Reply::Text("정답".into()),
     ])
     .await;
@@ -1201,13 +1138,11 @@ async fn an_unconfirmed_send_ends_the_ready_batch_before_claiming_another_room()
         .store
         .write(Priority::Normal, |tx, _| {
             let turn = Turn {
-                scope: Scope::from_pending("roomthread:v2:4:next:101", "next", Some("101"))
-                    .unwrap(),
+                scope: Scope::new("next", Some("101")).unwrap(),
                 message_id: "other".into(),
                 user_id: "user".into(),
                 sender: None,
-                input: Input::Message(String::new()),
-                lane: Lane::Direct,
+                text: String::new(),
             };
             let records = outbox::prepare(&turn, &[Reply::Text("둘째".into())])?;
             outbox::stage(tx, &turn, &records, NOW)
@@ -1363,9 +1298,7 @@ impl Publisher {
     }
 
     pub(crate) async fn review_waiting(store: &Arc<Store>) {
-        let publisher = Self::new(Arc::clone(store), policy())
-            .unwrap()
-            .with_prefix("/스자");
+        let publisher = Self::new(Arc::clone(store), policy()).unwrap();
         assert_eq!(
             publisher.deliver_using(async |_| panic!()).await.unwrap(),
             Delivery::ManualReview
@@ -1377,9 +1310,7 @@ impl Publisher {
     }
 
     pub(crate) async fn accept_waiting_chunk(store: &Arc<Store>) -> Delivery {
-        let publisher = Self::new(Arc::clone(store), policy())
-            .unwrap()
-            .with_prefix("/스자");
+        let publisher = Self::new(Arc::clone(store), policy()).unwrap();
         publisher
             .deliver_using(async |request| {
                 ReplyReceipt::from_response(

@@ -6,22 +6,21 @@ use serde::Deserialize;
 use workercontract::{CapacityMode, DurationMode, Identity, LoadedProfile, WorkerShape};
 
 use crate::bot::Budget;
-use crate::store::{DeliveryPolicy, Lifetime, QueueLimits};
+use crate::store::DeliveryPolicy;
 
 const INBOX: &str = "webhook_inbox";
-const PENDING: &str = "pending_queue";
 const REPLY: &str = "reply_outbox";
 const IDENTITY: Identity<'static> = Identity {
     service: "twentyq",
     role: "bot",
-    worker_ids: &[PENDING, REPLY, INBOX],
+    worker_ids: &[REPLY, INBOX],
 };
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("worker profile does not match the TwentyQ contract")]
     Contract(#[from] workercontract::Error),
-    #[error("invalid worker counts, timeouts or queue settings")]
+    #[error("invalid worker counts or timeouts")]
     Settings,
 }
 
@@ -50,24 +49,8 @@ struct InboxSettings {
     retry_base_ms: Millis,
     retry_max_ms: Millis,
     max_attempts: NonZeroU32,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PendingSettings {
-    max_size: NonZeroU32,
-    ttl_seconds: NonZeroU32,
-    ttl_mode: Lifetime,
     cleanup_interval_ms: Millis,
-    recovery_poll_ms: Millis,
     recovery_active_ms: Millis,
-    recovery_scope_limit: NonZeroU32,
-    claim_lease_ms: Millis,
-    settlement_timeout_ms: Millis,
-    max_attempts: NonZeroU32,
-    retry_base_ms: Millis,
-    retry_max_ms: Millis,
-    dead_retention_ms: Millis,
 }
 
 #[derive(Deserialize)]
@@ -104,10 +87,7 @@ pub struct Replies {
 #[derive(Clone, Debug)]
 pub struct Workers {
     pub inbox: Worker,
-    pub pending: Worker,
     pub replies: Replies,
-    pub queue: QueueLimits,
-    pub scope_limit: NonZeroU32,
     pub active: Duration,
     pub cleanup: Duration,
     pub grace: Duration,
@@ -120,15 +100,12 @@ impl Workers {
     }
 
     pub fn validate_llm(&self, timeout: Duration) -> Result<(), Error> {
+        let budget = self.inbox.budget;
         if timeout < crate::model::MIN_TIMEOUT
-            || [self.inbox.budget, self.pending.budget]
-                .into_iter()
-                .any(|budget| {
-                    timeout
-                        .saturating_add(crate::model::REVIEW_TIMEOUT)
-                        .saturating_add(budget.settlement.saturating_mul(2))
-                        > budget.attempt
-                })
+            || timeout
+                .saturating_add(crate::model::REVIEW_TIMEOUT)
+                .saturating_add(budget.settlement.saturating_mul(2))
+                > budget.attempt
         {
             return Err(Error::Settings);
         }
@@ -136,11 +113,10 @@ impl Workers {
     }
 
     fn build(profile: LoadedProfile) -> Result<Self, Error> {
-        let [inbox_executor, pending_executor, reply_executor] = executors(&profile)?;
-        let (inbox, pending, reply) = profile.decode_settings(|settings| {
+        let [inbox_executor, reply_executor] = executors(&profile)?;
+        let (inbox, reply) = profile.decode_settings(|settings| {
             Ok((
                 settings.decode::<InboxSettings>(INBOX)?,
-                settings.decode::<PendingSettings>(PENDING)?,
                 settings.decode::<ReplySettings>(REPLY)?,
             ))
         })?;
@@ -148,17 +124,10 @@ impl Workers {
             return Err(Error::Settings);
         }
         Ok(Self {
-            inbox: inbox.worker(inbox_executor, pending.dead_retention_ms.0)?,
-            pending: pending.worker(pending_executor)?,
+            inbox: inbox.worker(inbox_executor)?,
             replies: reply.validated(reply_executor.attempt)?,
-            queue: QueueLimits {
-                capacity: pending.max_size,
-                ttl: Duration::from_secs(pending.ttl_seconds.get().into()),
-                lifetime: pending.ttl_mode,
-            },
-            scope_limit: pending.recovery_scope_limit,
-            active: pending.recovery_active_ms.0,
-            cleanup: pending.cleanup_interval_ms.0,
+            active: inbox.recovery_active_ms.0,
+            cleanup: inbox.cleanup_interval_ms.0,
             grace: inbox.cancel_grace_ms.0,
             profile,
         })
@@ -171,7 +140,7 @@ struct Executor {
     attempt: Duration,
 }
 
-fn executors(profile: &LoadedProfile) -> Result<[Executor; 3], Error> {
+fn executors(profile: &LoadedProfile) -> Result<[Executor; 2], Error> {
     let workers = &profile.profile().workers;
     let plain = WorkerShape {
         capacity: CapacityMode::Unbounded,
@@ -182,7 +151,7 @@ fn executors(profile: &LoadedProfile) -> Result<[Executor; 3], Error> {
         max_age: DurationMode::PerJob,
         ..plain
     };
-    let shapes = [(INBOX, plain), (PENDING, jobs), (REPLY, jobs)];
+    let shapes = [(INBOX, plain), (REPLY, jobs)];
     if !workercontract::shape_problems(workers, &shapes).is_empty()
         || workers.values().any(|w| !w.executor.enabled)
     {
@@ -202,16 +171,15 @@ fn executors(profile: &LoadedProfile) -> Result<[Executor; 3], Error> {
         })
     };
 
-    Ok([executor(INBOX)?, executor(PENDING)?, executor(REPLY)?])
+    Ok([executor(INBOX)?, executor(REPLY)?])
 }
 
 impl InboxSettings {
-    fn worker(&self, executor: Executor, dead_retention: Duration) -> Result<Worker, Error> {
+    fn worker(&self, executor: Executor) -> Result<Worker, Error> {
         let budget = Budget {
             attempt: executor.attempt,
             lease: self.lease_ms.0,
             settlement: self.settle_timeout_ms.0,
-            dead_retention,
             retry_base: self.retry_base_ms.0,
             retry_max: self.retry_max_ms.0,
             max_attempts: self.max_attempts,
@@ -220,33 +188,6 @@ impl InboxSettings {
         Ok(Worker {
             count: executor.count,
             poll: self.poll_interval_ms.0,
-            budget,
-        })
-    }
-}
-
-impl PendingSettings {
-    fn worker(&self, executor: Executor) -> Result<Worker, Error> {
-        let budget = Budget {
-            attempt: executor.attempt,
-            lease: self.claim_lease_ms.0,
-            settlement: self.settlement_timeout_ms.0,
-            dead_retention: self.dead_retention_ms.0,
-            retry_base: self.retry_base_ms.0,
-            retry_max: self.retry_max_ms.0,
-            max_attempts: self.max_attempts,
-        };
-        if budget
-            .attempt
-            .saturating_add(budget.settlement.saturating_mul(2))
-            > budget.lease
-        {
-            return Err(Error::Settings);
-        }
-        budget.validate().map_err(|_| Error::Settings)?;
-        Ok(Worker {
-            count: executor.count,
-            poll: self.recovery_poll_ms.0,
             budget,
         })
     }
@@ -297,31 +238,20 @@ mod tests {
     }
 
     #[test]
-    fn existing_profile_supplies_queue_lifetimes_and_independent_budgets() {
+    fn existing_profile_supplies_worker_budgets_and_maintenance_intervals() {
         let workers =
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
         assert_eq!(workers.inbox.count.get(), 16);
         assert_eq!(workers.inbox.budget.attempt, Duration::from_secs(85));
         assert_eq!(workers.inbox.budget.lease, Duration::from_secs(30));
-        for budget in [workers.inbox.budget, workers.pending.budget] {
-            let hint = crate::model::HINT_QUESTION_TIMEOUT
-                + crate::model::DECISION_TIMEOUT
-                + crate::model::REVIEW_TIMEOUT
-                + budget.settlement * 2;
-            assert!(hint <= budget.attempt);
-        }
-        assert_queue_lifetimes(&workers);
-    }
-
-    fn assert_queue_lifetimes(workers: &Workers) {
-        assert_eq!(workers.pending.count.get(), 4);
-        assert_eq!(workers.queue.capacity.get(), 5);
-        assert_eq!(workers.queue.lifetime, Lifetime::Row);
-        assert_eq!(
-            workers.pending.budget.dead_retention,
-            Duration::from_hours(192)
-        );
+        let hint = crate::model::HINT_QUESTION_TIMEOUT
+            + crate::model::DECISION_TIMEOUT
+            + crate::model::REVIEW_TIMEOUT
+            + workers.inbox.budget.settlement * 2;
+        assert!(hint <= workers.inbox.budget.attempt);
+        assert_eq!(workers.cleanup, Duration::from_secs(60));
+        assert_eq!(workers.active, Duration::from_millis(100));
         assert_eq!(
             workers.replies.delivery.horizon,
             iris_client::REPLY_AUTOMATIC_REPLAY_HORIZON
@@ -329,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn model_deadline_fits_both_inbox_and_pending_attempts() {
+    fn model_deadline_fits_the_inbox_attempt() {
         let workers =
             Workers::from_env(&Env::from_pairs([(workercontract::PROFILE_FILE_ENV, FILE)]))
                 .unwrap();
@@ -354,13 +284,13 @@ mod tests {
             ),
             ("/workers/webhook_inbox/settings/max_attempts", json!(0)),
             ("/workers/webhook_inbox/settings/lease_ms", json!(100)),
-            ("/workers/pending_queue/settings/retry_max_ms", json!(200)),
+            ("/workers/webhook_inbox/settings/retry_max_ms", json!(200)),
             (
-                "/workers/pending_queue/settings/ttl_mode",
-                json!("unexpected"),
+                "/workers/webhook_inbox/settings/cleanup_interval_ms",
+                json!(0),
             ),
             (
-                "/workers/pending_queue/settings/recovery_poll_ms",
+                "/workers/webhook_inbox/settings/recovery_active_ms",
                 json!(-1),
             ),
             ("/workers/reply_outbox/settings/batch_limit", json!(201)),
@@ -388,32 +318,23 @@ mod tests {
     }
 
     #[test]
-    fn invalid_settlement_and_lease_headroom_are_rejected() {
-        let source: Value = serde_json::from_str(&std::fs::read_to_string(FILE).unwrap()).unwrap();
-        for (path, wrong) in [
-            (
-                "/workers/webhook_inbox/settings/settle_timeout_ms",
-                json!(10_000),
-            ),
-            (
-                "/workers/pending_queue/settings/claim_lease_ms",
-                json!(94_999),
-            ),
-        ] {
-            let mut value = source.clone();
-            *value.pointer_mut(path).unwrap() = wrong;
-            assert!(parse(&value).is_err(), "{path}");
-        }
+    fn a_settlement_that_outlives_the_lease_is_rejected() {
+        let mut value: Value =
+            serde_json::from_str(&std::fs::read_to_string(FILE).unwrap()).unwrap();
+        value["workers"][INBOX]["settings"]["settle_timeout_ms"] = 10_000.into();
+        assert!(parse(&value).is_err());
     }
 
     #[test]
-    fn unknown_workers_and_misspelled_settings_are_invalid() {
+    fn retired_workers_and_misspelled_settings_are_invalid() {
         let source: Value = serde_json::from_str(&std::fs::read_to_string(FILE).unwrap()).unwrap();
-        let mut retired = source.clone();
-        retired["workers"]["player_registration"] = source["workers"]["pending_queue"].clone();
-        assert!(parse(&retired).is_err());
+        for retired in ["pending_queue", "player_registration"] {
+            let mut value = source.clone();
+            value["workers"][retired] = source["workers"][REPLY].clone();
+            assert!(parse(&value).is_err(), "{retired}");
+        }
         let mut extra = source;
-        extra["workers"][PENDING]["settings"]["retry_Base_ms"] = 1000.into();
+        extra["workers"][INBOX]["settings"]["retry_Base_ms"] = 1000.into();
         assert!(parse(&extra).is_err());
     }
 }

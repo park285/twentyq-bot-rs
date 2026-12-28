@@ -33,28 +33,21 @@ pub(super) struct Prepared {
     pub fallback: Option<Staged>,
 }
 
+pub(super) fn is_waiting(phase: &str) -> bool {
+    matches!(phase, "waiting" | "queued_waiting" | "chain_waiting")
+}
+
 impl Attempt {
-    fn verify_waiting(&self, prefix: &str, payload: &Payload, hash: &str) -> Result<(), Error> {
-        if let Some(original) = &self.admission {
-            original.verify(
-                &request_id(&self.message_id, &self.phase, self.ordinal, 0),
-                payload,
-                [&self.hash, hash],
-            )?;
-        } else if matches!(
-            self.phase.as_str(),
-            "waiting" | "queued_waiting" | "chain_waiting"
-        ) && self.generation.is_some_and(|generation| generation > 0)
-            && (self.ordinal != 0
-                || self.cursor != 0
-                || self
-                    .legacy
-                    .as_ref()
-                    .is_none_or(|notice| !notice.matches(prefix, &self.message_id, payload)))
-        {
-            return Err(Error::InvalidData);
+    fn verify_waiting(&self, payload: &Payload, hash: &str) -> Result<(), Error> {
+        if !is_waiting(&self.phase) {
+            return Ok(());
         }
-        Ok(())
+        let original = self.admission.as_ref().ok_or(Error::InvalidData)?;
+        original.verify(
+            &request_id(&self.message_id, &self.phase, self.ordinal, 0),
+            payload,
+            [&self.hash, hash],
+        )
     }
 
     fn prepare_text(&self, text: &str) -> Result<(Content, bool), Error> {
@@ -81,10 +74,10 @@ impl Attempt {
         Ok((Content::Text(part.to_owned()), more))
     }
 
-    pub(super) fn prepare(&self, prefix: &str) -> Result<Prepared, Error> {
+    pub(super) fn prepare(&self) -> Result<Prepared, Error> {
         let (payload, hash) =
             Payload::verified(&self.payload, &self.room, &self.hash, self.image.as_deref())?;
-        self.verify_waiting(prefix, &payload, &hash)?;
+        self.verify_waiting(&payload, &hash)?;
         let (content, more) = match (payload.kind.as_str(), &self.image) {
             ("final" | "waiting", None) if payload.fallback.is_none() => {
                 self.prepare_text(&payload.text)?

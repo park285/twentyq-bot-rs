@@ -156,24 +156,19 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
 }
 
 #[tokio::test]
-async fn a_chain_without_a_sender_keeps_the_original_nickname() {
+async fn a_question_without_a_sender_keeps_the_stored_nickname() {
     let (_dir, store) = setup().await;
-    store.clock.millis.store(NOW, Ordering::Relaxed);
     let (game, listener) = bot(&store, &[]).await;
     local(&store, &game, "start", "/스자 시작 생물", "u1").await;
-    let mut event = message("chain", "/스자 if 살아있나요, 동물인가요");
+    let mut event = message("ask", "/스자 동물인가요");
     event["userId"] = "u1".into();
     event["threadId"] = "100".into();
     event.as_object_mut().unwrap().remove("sender");
     assert_eq!(
-        handler(&store).handle(signed(&event, "chain")).await,
+        handler(&store).handle(signed(&event, "ask")).await,
         StatusCode::OK
     );
-    mark_legacy(&store, "chain").await;
-    evaluate(&game, listener, &property("yes", 0.95), false).await;
-    store.advance_replay_clock();
-    let (second, listener) = bot(&store, &[]).await;
-    evaluate(&second, listener, &property("yes", 0.95), true).await;
+    evaluate(&game, listener, &property("yes", 0.95)).await;
     let round = store
         .round(SCOPE.into(), "u1".into())
         .await
@@ -203,40 +198,6 @@ async fn nickname_order_tracks_arrival_even_if_a_question_settles_late() {
     );
     local(&store, &game, "find", "/스자 전적 다른스레드", "u2").await;
     assert!(reply(&store, "find", "reply").await.contains("총 1판"));
-}
-
-#[tokio::test]
-async fn a_chain_keeps_the_nickname_timestamp_of_the_original_message() {
-    let (_dir, store) = setup().await;
-    store.clock.millis.store(NOW, Ordering::Relaxed);
-    let (game, listener) = bot(&store, &[]).await;
-    local(&store, &game, "start", "/스자 시작 생물", "u1").await;
-    admit_legacy(
-        &store,
-        "chain",
-        "/스자 if 동물인가요, 정답 테스트정답",
-        "u1",
-    )
-    .await;
-    store
-        .test_execute(
-            "UPDATE game_runtime_sessions SET secret=json_set(secret,'$.target','테스트정답');
-         INSERT INTO user_nickname_map(chat_id,user_id,last_sender,last_seen_at,created_at)
-         VALUES('room','u1','새이름',1800000000001,1800000000001)",
-        )
-        .await;
-    store.advance_replay_clock();
-    evaluate(&game, listener, &property("yes", 0.95), false).await;
-    assert_eq!(
-        game.pending_once(SCOPE, budget()).await.unwrap(),
-        Progress::Completed
-    );
-    local(&store, &game, "who", "/스자 전적 새이름", "u2").await;
-    let text = reply(&store, "who", "reply").await;
-    assert!(text.contains("새이름님의 전적 - 총 1판"), "{text}");
-    local(&store, &game, "ranking", "/스자 전적 룸", "reader").await;
-    let text = reply(&store, "ranking", "reply").await;
-    assert!(text.contains("새이름: 1판"), "{text}");
 }
 
 #[tokio::test]

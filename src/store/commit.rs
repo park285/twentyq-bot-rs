@@ -6,14 +6,14 @@ use std::time::Duration;
 use sqlitedb::rusqlite::fallible_iterator::FallibleIterator;
 use sqlitedb::rusqlite::{Batch, OptionalExtension, Transaction, params};
 
-use super::queue::{self, Admission, Conflict, Review, Settlement, Submission};
+use super::queue::{Conflict, Settlement};
 use super::snapshot::{self, HistoryItem, Secret};
-use super::{Claim, Error, FailurePolicy, QueueLimits, Store, deadline, outbox, statistics};
+use super::{Claim, Error, Store, deadline, outbox, statistics};
 use crate::command::Participation;
 use crate::game::Verdict;
 use crate::game::judgment::PrimaryGuess;
 use crate::game::round::{Change, Guess, HintMeta, Round};
-use crate::turn::{FollowUp, Mutation, Plan, Session, Turn};
+use crate::turn::{Mutation, Plan, Session, Turn};
 
 const SAVE_COMPLETION: &str = include_str!("queries/save_completion.sql");
 const RELEASE_COMPLETION: &str = include_str!("queries/release_completion.sql");
@@ -109,7 +109,6 @@ struct Apply<'a> {
     received_at: i64,
     capture: bool,
     expires: i64,
-    retention: Duration,
 }
 
 impl Apply<'_> {
@@ -249,17 +248,6 @@ impl Apply<'_> {
         Ok(())
     }
 
-    fn queue(&self, next: &FollowUp<Submission>, limits: QueueLimits) -> Result<Settlement, Error> {
-        match next {
-            FollowUp::Finish => Ok(Settlement::Complete),
-            FollowUp::Continue => Ok(Settlement::Continue),
-            FollowUp::Enqueue(item) => match queue::enqueue(self.tx, item, limits, self.now)? {
-                Admission::Queued(_) => Ok(Settlement::Complete),
-                Admission::Duplicate | Admission::Full => Err(Error::Stale),
-            },
-        }
-    }
-
     fn record(&self, history: &HistoryItem) -> Result<(), Error> {
         self.tx.execute(
             SAVE_HISTORY,
@@ -308,15 +296,7 @@ impl Apply<'_> {
         Ok(())
     }
 
-    fn try_change(
-        &self,
-        plan: &Mutation,
-        round: Option<&Round>,
-        pending_id: Option<i64>,
-    ) -> Result<CommitOutcome, Error> {
-        if pending_id.is_some() && matches!(plan.change, Change::Clear | Change::ForceEnd) {
-            return Err(Error::Identity);
-        }
+    fn try_change(&self, plan: &Mutation, round: Option<&Round>) -> Result<CommitOutcome, Error> {
         if !plan.change.completed() {
             self.change(plan, round)?;
             return Ok(CommitOutcome::Applied);
@@ -373,10 +353,8 @@ impl Apply<'_> {
             Change::Start(_) => (),
             Change::Clear => clear(self.tx, &self.id)?,
             Change::Ballot(vote) => self.ballot(vote)?,
-            Change::Surrender => self.finish(round.ok_or(Error::Stale)?, false)?,
-            Change::ForceEnd => {
+            Change::Surrender | Change::ForceEnd => {
                 self.finish(round.ok_or(Error::Stale)?, false)?;
-                queue::cancel_pending(self.tx, &self.id, self.now, self.retention)?;
             }
             Change::Guess { text, result } => {
                 self.guess(round.ok_or(Error::Stale)?, text, result)?;
@@ -439,10 +417,7 @@ struct Prepared {
     turn: Turn,
     session: Session,
     mutation: Mutation,
-    next: FollowUp<Submission>,
     replies: Vec<outbox::Staged>,
-    limits: QueueLimits,
-    retention: Duration,
     timeout: Duration,
 }
 
@@ -489,14 +464,7 @@ impl Prepared {
         reason: Conflict,
     ) -> Result<Applied<Admissions>, Error> {
         tx.execute_batch(include_str!("queries/game_revert.sql"))?;
-        match self.claim.conflict(
-            tx,
-            clock,
-            Review {
-                reason,
-                retention: self.retention,
-            },
-        ) {
+        match self.claim.conflict(tx, clock, reason) {
             Ok(()) => {
                 tx.execute_batch(include_str!("queries/game_release.sql"))?;
                 Ok(Applied::Pending(None))
@@ -527,28 +495,17 @@ impl Prepared {
             id,
             turn,
             now,
-            received_at: claim.received_at(tx)?,
+            received_at: claim.received_at,
             capture: self.capture.active(now),
             expires: deadline(now, SESSION_TTL)?,
-            retention: self.retention,
         };
         apply.verify(session, &mutation.change)?;
-        if apply.try_change(mutation, session.round(), claim.pending_id())?
-            == CommitOutcome::Conflict
-        {
-            claim.conflict(
-                tx,
-                clock,
-                Review {
-                    reason: Conflict::Payload,
-                    retention: self.retention,
-                },
-            )?;
+        if apply.try_change(mutation, session.round())? == CommitOutcome::Conflict {
+            claim.conflict(tx, clock, Conflict::Payload)?;
             return Ok(None);
         }
-        let action = apply.queue(&self.next, self.limits)?;
         let admitted = outbox::stage(tx, turn, &self.replies, now)?;
-        claim.settle(tx, clock, action)?;
+        claim.settle(tx, clock, Settlement::Complete)?;
         Ok(Some(admitted))
     }
 }
@@ -580,8 +537,7 @@ impl GameWriter {
     pub(crate) async fn commit(
         &self,
         game: GameCommit,
-        limits: QueueLimits,
-        policy: FailurePolicy,
+        timeout: Duration,
     ) -> Result<CommitOutcome, Error> {
         let GameCommit {
             claim,
@@ -590,26 +546,17 @@ impl GameWriter {
             plan,
         } = game;
         let replies = outbox::prepare(&turn, &plan.replies)?;
-        let next = match plan.follow_up {
-            FollowUp::Finish => FollowUp::Finish,
-            FollowUp::Continue => FollowUp::Continue,
-            FollowUp::Enqueue(questions) => FollowUp::Enqueue(Submission::chain(&turn, questions)?),
-        };
-        let queued = !matches!(next, FollowUp::Finish);
         let cutoff = tokio::time::Instant::now()
-            .checked_add(policy.timeout.saturating_mul(2))
+            .checked_add(timeout.saturating_mul(2))
             .ok_or(Error::Time)?;
         let request = Prepared {
             capture: self.capture,
-            timeout: policy.timeout,
+            timeout,
             claim,
             turn,
             session,
             mutation: plan.mutation,
-            next,
             replies,
-            limits,
-            retention: policy.dead_retention,
         };
         let admitted = self
             .jobs
@@ -619,21 +566,9 @@ impl GameWriter {
         let Some(admitted) = admitted else {
             return Ok(CommitOutcome::Conflict);
         };
-        self.store.record_admission(queued, admitted);
-        Ok(CommitOutcome::Applied)
-    }
-}
-
-impl Store {
-    fn record_admission(&self, queued: bool, admitted: Vec<workercontract::AdmissionResult>) {
-        if queued {
-            self.activity
-                .pending
-                .totals
-                .record_admission(workercontract::AdmissionResult::Accepted);
-        }
         for state in admitted {
-            self.activity.outbox.totals.record_admission(state);
+            self.store.activity.outbox.totals.record_admission(state);
         }
+        Ok(CommitOutcome::Applied)
     }
 }

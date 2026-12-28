@@ -276,13 +276,6 @@ impl<'a> Messages<'a> {
         self.0.render_key(name, &Arguments(replacements))
     }
 
-    pub(crate) fn waiting(&self, key: &'static str) -> crate::turn::WaitingNotice {
-        crate::turn::WaitingNotice {
-            key,
-            text: self.fixed(key),
-        }
-    }
-
     pub(crate) fn fixed(&self, name: &str) -> String {
         self.0
             .render_key(name, &())

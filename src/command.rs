@@ -1,5 +1,3 @@
-use serde::{Deserialize, Serialize};
-
 use crate::category::Category;
 
 pub const DEFAULT_PREFIX: &str = "/20q";
@@ -40,14 +38,6 @@ pub enum Participation {
     Register,
     UpdateNickname,
     None,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Condition {
-    #[default]
-    Always,
-    IfYes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -190,7 +180,6 @@ pub enum Command<'a> {
     RoomStats(Period),
     Admin(Admin),
     SingleQuestionOnly(&'a str),
-    TooManyQuestions,
     Unknown,
 }
 
@@ -270,11 +259,9 @@ impl<'a> Command<'a> {
             | Self::Model
             | Self::UserStats(_)
             | Self::RoomStats(_) => Participation::UpdateNickname,
-            Self::Admin(_)
-            | Self::Reject
-            | Self::Unknown
-            | Self::SingleQuestionOnly(_)
-            | Self::TooManyQuestions => Participation::None,
+            Self::Admin(_) | Self::Reject | Self::Unknown | Self::SingleQuestionOnly(_) => {
+                Participation::None
+            }
         }
     }
 
@@ -288,7 +275,6 @@ impl<'a> Command<'a> {
                 | Self::Reject
                 | Self::Status
                 | Self::Unknown
-                | Self::TooManyQuestions
         )
     }
 
@@ -301,7 +287,7 @@ const fn separator(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n' | '\x0c')
 }
 
-pub(crate) fn split_word(body: &str) -> (&str, Option<&str>) {
+fn split_word(body: &str) -> (&str, Option<&str>) {
     match body.split_once(separator) {
         Some((head, rest)) => (head, Some(rest.trim_start_matches(separator))),
         None => (body, None),

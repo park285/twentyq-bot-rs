@@ -116,7 +116,6 @@ pub struct Activity {
     pub contention: AtomicU64,
     pub reply_ready: tokio::sync::Notify,
     pub inbox: Arc<Meter>,
-    pub pending: Arc<Meter>,
     pub outbox: Arc<Meter>,
 }
 
@@ -182,17 +181,12 @@ impl Activity {
         read()
     }
 
-    fn queues(&self) -> [Queue; 3] {
+    fn queues(&self) -> [Queue; 2] {
         [
             Queue {
                 id: "webhook_inbox",
                 meter: Arc::clone(&self.inbox),
                 states: &["pending", "processing", "completed", "manual_review"],
-            },
-            Queue {
-                id: "pending_queue",
-                meter: Arc::clone(&self.pending),
-                states: &["queued", "claimed", "dead"],
             },
             Queue {
                 id: "reply_outbox",
@@ -211,7 +205,7 @@ impl Activity {
         ]
     }
 
-    pub fn registrations(&self) -> [Registration; 3] {
+    pub fn registrations(&self) -> [Registration; 2] {
         self.queues()
             .map(|queue| queue.meter.registration(queue.id))
     }
@@ -242,25 +236,6 @@ struct Total {
     oldest: i64,
 }
 
-impl Total {
-    fn pending(tx: &sqlitedb::rusqlite::Transaction<'_>, now: i64) -> Result<Self, Error> {
-        let mut pending = Self {
-            worker: "pending_queue".into(),
-            state: "ready".into(),
-            count: 0,
-            oldest: now,
-        };
-        super::due::visit(tx, now, "", |head| {
-            if let super::due::Head::Ready { enqueued, .. } = head {
-                pending.count += 1;
-                pending.oldest = pending.oldest.min(enqueued);
-            }
-            true
-        })?;
-        Ok(pending)
-    }
-}
-
 impl Store {
     pub(crate) fn record_contention(&self, error: &Error) -> bool {
         if !error.is_contention() {
@@ -273,8 +248,7 @@ impl Store {
     async fn totals(&self, now: i64) -> Result<Vec<Total>, Error> {
         self.db
             .read(move |db| {
-                let tx = db.unchecked_transaction()?;
-                let mut query = tx.prepare_cached(include_str!("queries/backlog.sql"))?;
+                let mut query = db.prepare_cached(include_str!("queries/backlog.sql"))?;
                 let rows = query.query_map([now], |row| {
                     Ok(Total {
                         worker: row.get(0)?,
@@ -283,11 +257,7 @@ impl Store {
                         oldest: row.get(3)?,
                     })
                 })?;
-                let mut items = rows.collect::<Result<Vec<_>, _>>()?;
-                drop(query);
-                items.push(Total::pending(&tx, now)?);
-                tx.commit()?;
-                Ok(items)
+                Ok(rows.collect::<Result<Vec<_>, _>>()?)
             })
             .await
     }

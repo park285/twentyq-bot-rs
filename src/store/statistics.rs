@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use base64ct::{Base64UrlUnpadded, Encoding as _};
 use serde::{Deserialize, Serialize};
 use sqlitedb::rusqlite::{Connection, OptionalExtension, Transaction, params};
 use time::OffsetDateTime;
@@ -9,6 +10,7 @@ use super::fingerprint::escaped_hash;
 use crate::category::Category;
 use crate::game::reports::CategoryTotals;
 use crate::game::round::Round;
+use crate::scope::Scope;
 use crate::turn::Turn;
 
 use super::{Error, snapshot};
@@ -414,6 +416,17 @@ pub(super) struct Finish<'a> {
     pub now: i64,
 }
 
+fn old_scope_id(scope: &Scope) -> String {
+    let Some(thread) = scope.thread() else {
+        return scope.room().to_owned();
+    };
+    format!(
+        "roomthread:v1:{}:{}",
+        Base64UrlUnpadded::encode_string(scope.room().as_bytes()),
+        Base64UrlUnpadded::encode_string(thread.as_bytes())
+    )
+}
+
 fn historical_scope(
     tx: &Transaction<'_>,
     turn: &Turn,
@@ -429,7 +442,7 @@ fn historical_scope(
     {
         return Ok(None);
     }
-    let old = super::upgrade::old_id(&turn.scope);
+    let old = old_scope_id(&turn.scope);
     let key = session_id(&old, category, &turn.message_id)?;
     let prior = tx.query_one(
         include_str!("queries/legacy_completion.sql"),

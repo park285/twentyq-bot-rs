@@ -73,8 +73,8 @@ async fn admit_waiting(store: &Arc<Store>, game: &Bot, body: &str) {
     let Incoming::Command(turn) = claim.decode("/스자").unwrap() else {
         panic!()
     };
-    let text = game.messages(turn.scope.room()).waiting("start.waiting");
-    assert_eq!(text.text, body);
+    let text = game.messages(turn.scope.room()).fixed("start.waiting");
+    assert_eq!(text, body);
     store.waiting(&claim, &turn, text).await.unwrap();
 }
 
@@ -113,267 +113,59 @@ async fn undo(path: &std::path::Path) {
 }
 
 #[tokio::test]
-async fn unbound_reissued_notices_are_checked_before_inspection_and_dispatch() {
-    for replacement in [
-        "hint.waiting",
-        "processing.waiting",
-        "different-thread",
-        "unrelated",
-    ] {
-        check_unbound_reissue(replacement).await;
-    }
-}
-
-fn replace_notice(raw: &str, replacement: &str) -> String {
-    let mut notice: crate::store::outbox::Payload = serde_json::from_str(raw).unwrap();
-    match replacement {
-        "different-thread" => notice.thread_id = Some("101".into()),
-        "unrelated" => notice.text = "무관한 대기 안내".into(),
-        key => notice.text = message_templates::sample().fixed(key),
-    }
-    serde_json::to_string(&notice).unwrap()
-}
-
-async fn migrated_reissue() -> (tempfile::TempDir, Arc<Store>) {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("state/game.db");
-    seed_v11_waiting(&database).await;
-    Store::inspect_with_prefix(&database, "/스자")
-        .await
-        .unwrap();
-    let store = Arc::new(Store::open(&database).await.unwrap());
-    store.clock.millis.store(NOW + 30_001, Ordering::Relaxed);
-    (dir, store)
-}
-
-async fn check_unbound_reissue(replacement: &'static str) {
-    let (_dir, store) = migrated_reissue().await;
-    rewrite_notice(&store, replacement).await;
-    std::assert_matches!(
-        store.check_with_prefix("/스자").await,
-        Err(Error::InvalidData)
-    );
-    crate::store::Publisher::review_waiting(&store).await;
-    assert_eq!(waiting_snapshot(&store).await.1, "manual_review");
-}
-
-async fn rewrite_notice(store: &Store, replacement: &'static str) {
-    store
-        .write(sqlitedb::Priority::High, move |tx, _| {
-            let raw: String =
-                tx.query_one("SELECT payload FROM iris_reply_outbox", [], |r| r.get(0))?;
-            let payload = replace_notice(&raw, replacement);
-            tx.execute(
-                "UPDATE iris_reply_outbox SET payload=?1,payload_hash=?2",
-                params![payload, crate::scope::digest(payload.as_bytes())],
-            )?;
-            Ok(())
-        })
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_pre_template_reissue_survives_the_first_room_edit() {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("state/game.db");
-    seed_v11_waiting(&database).await;
-    Store::inspect_with_prefix(&database, "/스자")
-        .await
-        .unwrap();
-    let path = database.with_file_name("templates.db");
-    install_start_notice(&path, true).await;
-    let store = Arc::new(Store::open(&database).await.unwrap());
-    let (game, _) = published_game(&store, &path).await;
-    store.clock.millis.store(NOW + 30_001, Ordering::Relaxed);
-    let before = waiting_snapshot(&store).await;
-    assert_eq!(
-        game.inbox_once(budget()).await.unwrap(),
-        Progress::Completed
-    );
-    assert_eq!(waiting_snapshot(&store).await, before);
-    store.check_with_prefix("/스자").await.unwrap();
-    assert_eq!(
-        crate::store::Publisher::accept_waiting_chunk(&store).await,
-        crate::store::Delivery::Accepted
-    );
-}
-
-#[tokio::test]
-async fn a_legacy_original_can_be_reissued_after_recovery_scrubs_the_inbox() {
-    use crate::store::{Delivery, Publisher};
-    for edited in [false, true] {
-        let (_dir, store, path) = migrated_original(edited).await;
+async fn a_waiting_notice_without_its_admission_record_is_held_for_review() {
+    for reissued in [false, true] {
+        let (_dir, store, path) = stage_waiting(20).await;
+        if reissued {
+            crate::store::Publisher::reissue_waiting(&store, false).await;
+        }
+        store
+            .test_execute("DELETE FROM game_waiting_admission")
+            .await;
+        std::assert_matches!(store.check().await, Err(Error::InvalidData));
         let (game, _) = published_game(&store, &path).await;
-        store.clock.millis.store(NOW + 30_001, Ordering::Relaxed);
+        store.advance_replay_clock();
         assert_eq!(
             game.inbox_once(budget()).await.unwrap(),
-            Progress::Completed
+            Progress::Quarantined
         );
-        Publisher::reissue_waiting(&store, false).await;
-        let reissued = waiting_snapshot(&store).await;
-        assert_eq!(reissued.0, "twentyq:v1:resume:waiting:0:r1");
-        store.check_with_prefix("/스자").await.unwrap();
+        crate::store::Publisher::review_waiting(&store).await;
+        assert_eq!(waiting_snapshot(&store).await.1, "manual_review");
+    }
+}
+
+#[tokio::test]
+async fn a_stored_notice_of_the_retired_queue_is_still_sent() {
+    use crate::store::{Delivery, Publisher, outbox};
+    for phase in ["queued_waiting", "chain_waiting"] {
+        let (_dir, store, _) = stage_waiting(20).await;
+        store
+            .write(sqlitedb::Priority::High, move |tx, _| {
+                let base = outbox::request_id("resume", phase, 0, 0);
+                let (thread, hash): (Option<String>, String) = tx.query_one(
+                    "SELECT payload ->> 'threadId', payload_hash FROM iris_reply_outbox",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )?;
+                let binding = serde_json::to_vec(&(&base, "room", &thread, &hash, 1_u32)).unwrap();
+                tx.execute(
+                    "UPDATE iris_reply_outbox SET phase = ?1, client_request_id = ?2",
+                    [phase, base.as_str()],
+                )?;
+                tx.execute(
+                    "UPDATE game_waiting_admission SET binding = ?1",
+                    [crate::scope::digest(&binding)],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        store.check().await.unwrap();
         assert_eq!(
             Publisher::accept_waiting_chunk(&store).await,
             Delivery::Accepted
         );
-        assert_eq!(waiting_snapshot(&store).await.1, "accepted");
-        assert_eq!(game.inbox_once(budget()).await.unwrap(), Progress::Idle);
     }
-}
-
-async fn migrated_original(edited: bool) -> (tempfile::TempDir, Arc<Store>, std::path::PathBuf) {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("state/game.db");
-    seed_v11_waiting(&database).await;
-    let legacy = Store::connect(&database).await.unwrap();
-    legacy
-        .test_execute(
-            "UPDATE iris_reply_outbox SET status='pending',attempts=0,
-            first_attempt_at=NULL,client_request_id='twentyq:v1:resume:waiting:0'",
-        )
-        .await;
-    legacy.close().await.unwrap();
-    let path = database.with_file_name("templates.db");
-    install_start_notice(&path, edited).await;
-    let store = Arc::new(Store::open(&database).await.unwrap());
-    (dir, store, path)
-}
-
-async fn install_start_notice(path: &std::path::Path, edited: bool) {
-    message_templates::install(path).await.unwrap();
-    if edited {
-        publish(
-            path,
-            [entry(
-                "start.waiting",
-                Scope::Room("room".into()),
-                "새 안내",
-            )],
-        )
-        .await;
-    }
-}
-
-#[tokio::test]
-async fn pre_template_reissues_require_the_original_command_and_scope() {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("state/game.db");
-    seed_v11_waiting(&database).await;
-    assert!(matches!(
-        Store::inspect_with_prefix(&database, "/other").await,
-        Err(Error::InvalidData)
-    ));
-    Store::inspect_with_prefix(&database, "/스자")
-        .await
-        .unwrap();
-    let store = Arc::new(Store::open(&database).await.unwrap());
-    store.clock.millis.store(NOW + 30_001, Ordering::Relaxed);
-    store.check_with_prefix("/스자").await.unwrap();
-    assert_eq!(
-        crate::store::Publisher::accept_waiting_chunk(&store).await,
-        crate::store::Delivery::Accepted
-    );
-}
-
-#[tokio::test]
-async fn legacy_queued_reissues_must_match_the_claimed_turn() {
-    use crate::store::{Delivery, Publisher};
-    for (command, approved) in [("/스자 시작 생물", true), ("/스자 힌트", false)] {
-        let (_dir, store) = migrated_reissue().await;
-        store.write(sqlitedb::Priority::High, move |tx, _| {
-            let pending = json!({"messageId":"resume","content":command,"roomId":"room","threadId":"100","isChainBatch":false});
-            tx.execute(
-                "INSERT INTO game_pending_messages (game,chat_id,user_id,payload,enqueued_at,expires_at,claim_status,claim_token,lease_until,claim_attempts)
-                 VALUES ('twentyq',?1,'a',?2,?3,?4,'claimed','lease',?5,1)",
-                params![SCOPE,pending.to_string(),NOW,NOW+300_000,NOW+30_000],
-            )?;
-            tx.execute(
-                "UPDATE iris_reply_outbox SET phase='queued_waiting', client_request_id='twentyq:v1:resume:queued_waiting:0:r1'",
-                [],
-            )?;
-            Ok(())
-        }).await.unwrap();
-        let check = store.check_with_prefix("/스자").await;
-        if approved {
-            check.unwrap();
-            assert_eq!(
-                Publisher::accept_waiting_chunk(&store).await,
-                Delivery::Accepted
-            );
-        } else {
-            assert!(matches!(check, Err(Error::InvalidData)));
-            Publisher::review_waiting(&store).await;
-        }
-    }
-}
-
-#[tokio::test]
-async fn restored_conditional_notices_use_the_admission_time_command_rules() {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("state/game.db");
-    crate::store::tests::pre_template_store(&database).await;
-    let store = Arc::new(Store::connect(&database).await.unwrap());
-    store.clock.millis.store(NOW, Ordering::Relaxed);
-    admit(&store, "resume", "/스자 if 동물", "a").await;
-    let payload = serde_json::to_string(&crate::store::outbox::Payload {
-        chat_id: "room".into(),
-        thread_id: Some("100".into()),
-        kind: "waiting".into(),
-        text: message_templates::sample().fixed("processing.waiting"),
-        image_sha256: None,
-        fallback: None,
-    })
-    .unwrap();
-    let hash = crate::scope::digest(payload.as_bytes());
-    insert_legacy_reissue(&store, payload, hash).await;
-    store.close().await.unwrap();
-    Store::inspect_with_prefix(&database, "/스자")
-        .await
-        .unwrap();
-    let upgraded = Store::open(&database).await.unwrap();
-    upgraded.check_with_prefix("/스자").await.unwrap();
-    upgraded
-        .test_execute("UPDATE iris_webhook_inbox SET legacy_if=0")
-        .await;
-    std::assert_matches!(
-        upgraded.check_with_prefix("/스자").await,
-        Err(Error::InvalidData)
-    );
-}
-
-async fn seed_v11_waiting(database: &std::path::Path) {
-    use crate::store::{Incoming, MIGRATIONS, outbox};
-    use crate::turn::Reply;
-    let store = Arc::new(Store::connect(database).await.unwrap());
-    store.db.migrate(&MIGRATIONS[..11]).await.unwrap();
-    store
-        .test_execute("INSERT INTO twentyq_state_origin VALUES(1,'fresh',NULL,1)")
-        .await;
-    store.clock.millis.store(NOW, Ordering::Relaxed);
-    admit(&store, "resume", "/스자 시작 생물", "a").await;
-    let claim = store.claim_inbox(budget().lease).await.unwrap().unwrap();
-    let Incoming::Command(turn) = claim.decode("/스자").unwrap() else {
-        panic!()
-    };
-    let notice = message_templates::sample().waiting("start.waiting");
-    let reply = outbox::prepare(&turn, &[Reply::Waiting(notice)])
-        .unwrap()
-        .pop()
-        .unwrap();
-    insert_legacy_reissue(&store, reply.payload, reply.hash).await;
-    store.close().await.unwrap();
-}
-
-async fn insert_legacy_reissue(store: &Store, payload: String, hash: String) {
-    store.write(sqlitedb::Priority::High,move |tx,_| {
-        tx.execute(include_str!("../../queries/admit_reply.sql"),params![
-            "resume","waiting",0,"room","twentyq:v1:resume:waiting:0:r1",payload,hash,NOW,NOW+864_000_000,NOW
-        ])?;
-        tx.execute("UPDATE iris_reply_outbox SET status='retryable_pre_dispatch', attempts=1, first_attempt_at=created_at",[])?;
-        Ok(())
-    }).await.unwrap();
 }
 
 #[tokio::test]
@@ -559,7 +351,7 @@ async fn unbound_scrubbed_waiting_row_with_mismatched_hash_is_rejected() {
         })
         .await
         .unwrap();
-    let notice = message_templates::sample().waiting("start.waiting");
+    let notice = message_templates::sample().fixed("start.waiting");
     assert!(matches!(
         store.waiting(&claim, &turn, notice).await,
         Err(Error::Identity)

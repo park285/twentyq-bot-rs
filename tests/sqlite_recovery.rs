@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::time::Duration;
 
     use aws_lc_rs::digest::{SHA256, digest};
     use sqlitedb::rusqlite::{Connection, OpenFlags, params};
@@ -26,7 +25,6 @@ mod tests {
         let (_dir, path) = existing_state().await;
         let store = Store::open(&path).await.unwrap();
         assert_eq!(store.origin().await.unwrap(), Origin::Imported);
-        assert_eq!(store.due_scopes("", 32).await.unwrap(), ["room"]);
         store.close().await.unwrap();
         assert!(matches!(Store::create(&path).await, Err(Error::NotEmpty)));
         let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
@@ -46,24 +44,6 @@ mod tests {
         AND (SELECT secret ->> 'target' FROM game_runtime_sessions) = '고양이'
         AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check)";
         assert!(db.query_one(sql, [], |r| r.get::<_, bool>(0)).unwrap());
-    }
-
-    #[tokio::test]
-    async fn settled_continuation_keeps_its_place_and_resets_attempts() {
-        let (_dir, path) = existing_state().await;
-        Connection::open(&path).unwrap().execute_batch(
-            "UPDATE game_pending_messages SET claim_status='claimed',claim_token='abandoned',
-             claim_attempts=1,lease_until=1577836800000,continuation_token='abandoned',
-             payload=json_set(payload,'$.isChainBatch',json('true'),'$.batchQuestions',json_array('높은가요'))",
-        ).unwrap();
-        let store = Store::open(&path).await.unwrap();
-        let job = store
-            .claim_pending("room", Duration::from_secs(30))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(job.attempts(), 1);
-        store.close().await.unwrap();
     }
 
     #[tokio::test]

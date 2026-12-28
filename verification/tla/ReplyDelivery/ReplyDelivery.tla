@@ -130,16 +130,16 @@ ConflictingFallback ==
     /\ conflict' = TRUE
     /\ UNCHANGED <<cursor, generation, attempts, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent>>
 
-ReviewInlineImage ==
+ReviewBeforeClaim ==
     /\ phase = "due" /\ notice = "reply" /\ cursor = 0
     /\ phase' = "review" /\ reviewedAt' = {attempts}
-    /\ attempts' = IF Mutation = "ChargeInlineImage" THEN attempts + 1 ELSE attempts
+    /\ attempts' = IF Mutation = "ChargeReview" THEN attempts + 1 ELSE attempts
     /\ UNCHANGED <<cursor, generation, uncertain, valid, ids, accepted, reissueSafe, reviewSafe, notice, replay, history, nextSent, conflict>>
 
 DeliveryStep == Claim \/ LoseAck \/ FailedBeforeHandoff \/ TerminalFailure \/ Mismatch \/ Rejected \/ Expire \/ Recover \/ Accepted \/ Horizon
 StandardStep == Restore \/ FollowingReply \/ ConflictingFallback
         \/ ((Readmit \/ (DeliveryStep /\ UNCHANGED <<notice, replay>>)) /\ UNCHANGED <<history, nextSent, conflict>>)
-Next == ReviewInlineImage \/ (StandardStep /\ UNCHANGED reviewedAt)
+Next == ReviewBeforeClaim \/ (StandardStep /\ UNCHANGED reviewedAt)
 ReviewPreservesAttempts == reviewedAt # {} => phase = "review" /\ reviewedAt = {attempts}
 VerifiedHistory ==
     /\ history.eligible = (history.source \in {"retryable","uncertain"})

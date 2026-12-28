@@ -2,6 +2,11 @@
 
 ## 미출시
 
+- 0.1.27의 변환을 마치지 않은 DB는 열지 않습니다. 서버와 `twentyq-state check`, 재현 자료 내보내기가 오류로 끝나며 게임 기록과 스키마는 바꾸지 않습니다. 먼저 0.1.27을 실행해 변환과 남은 요청의 처리를 마치십시오. 이전 `if` 요청을 이어 가던 대기열과 변환 코드는 제거했습니다.
+- 작업자 프로필에서 `pending_queue`를 없애고 `cleanup_interval_ms`와 `recovery_active_ms`를 `webhook_inbox` 설정으로 옮겼습니다. 이전 프로필로는 시작하지 않으므로 새 프로필과 함께 배포하고, 0.1.27로 되돌릴 때는 프로필도 함께 되돌리십시오.
+- `twentyq_pending_queue_*` 지표와 `pending_queue` 작업자 진단을 없앴습니다.
+- `twentyq-state check`에 `TWENTYQ_COMMAND_PREFIX`를 지정하지 않아도 됩니다.
+
 ## r0.1.27
 
 - Iris가 답장 접수를 확인한 조각만 다음으로 넘깁니다. 잘못된 영수증은 기존 요청 ID로 복구하고, 방 미참여가 확인되면 새 ID나 대체 문구로 다시 보내지 않습니다.

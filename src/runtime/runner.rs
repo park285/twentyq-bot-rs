@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -22,14 +21,9 @@ impl Service {
         match result {
             Ok(Progress::Completed) => {
                 self.store.activity.reply_ready.notify_one();
-                self.pending.notify_one();
                 Ok(true)
             }
             Ok(Progress::Quarantined) => Ok(true),
-            Ok(Progress::Deferred) => {
-                self.pending.notify_one();
-                Ok(true)
-            }
             Ok(Progress::Idle) | Err(bot::Error::Timeout) => Ok(false),
             Err(bot::Error::State(ref error))
                 if error.is_fenced_or_stale() || self.store.record_contention(error) =>
@@ -40,11 +34,10 @@ impl Service {
         }
     }
 
-    pub(super) async fn drain_games<T: 'static>(
+    pub(super) async fn drain_games(
         &self,
-        mut pool: JoinSet<T>,
+        mut pool: JoinSet<Result<Progress, bot::Error>>,
         mut result: Result<(), Error>,
-        extract: impl Fn(T) -> Result<Progress, bot::Error>,
     ) -> Result<(), Error> {
         if result.is_err() {
             self.stop.cancel();
@@ -52,7 +45,7 @@ impl Service {
         while let Some(done) = pool.join_next().await {
             let next = done
                 .map_err(|_| Error::Task)
-                .and_then(|job| self.completed(extract(job)))
+                .and_then(|job| self.completed(job))
                 .map(|_| ());
             result = result.and(next);
         }
@@ -78,7 +71,7 @@ impl Service {
         };
         for claim in claims {
             let service = Arc::clone(self);
-            pool.spawn(async move { service.bot.run(Some(claim), worker.budget).await });
+            pool.spawn(async move { service.bot.run(claim, worker.budget).await });
         }
         Ok(())
     }
@@ -118,20 +111,7 @@ impl Service {
             Ok(())
         }
         .await;
-        self.drain_games(pool, result, std::convert::identity).await
-    }
-
-    pub(super) async fn pending_worker(self: Arc<Self>) -> Result<(), Error> {
-        let worker = self.workers.pending;
-        let _running = self
-            .store
-            .activity
-            .pending
-            .tracker
-            .start_workers(worker.count.get() as u64);
-        let mut pool = ScopePool::default();
-        let result = pool.run(&self).await;
-        self.drain_games(pool.running, result, |(_, job)| job).await
+        self.drain_games(pool, result).await
     }
 
     pub(super) async fn reply_worker(self: Arc<Self>) -> Result<(), Error> {
@@ -247,102 +227,4 @@ enum ReplySweep {
     Full,
     Contended,
     IrisUnavailable,
-}
-
-type CompletedScope = (String, Result<Progress, bot::Error>);
-
-#[derive(Default)]
-struct ScopePool {
-    running: JoinSet<CompletedScope>,
-    active: HashSet<String>,
-    after: String,
-}
-
-impl ScopePool {
-    async fn run(&mut self, service: &Arc<Service>) -> Result<(), Error> {
-        let worker = service.workers.pending;
-        while !service.stop.is_cancelled() {
-            let capacity = worker.count.get();
-            if self.running.len() < capacity {
-                self.fill(service, capacity).await?;
-            }
-            let interval = if self.running.is_empty() {
-                worker.poll
-            } else {
-                service.workers.active
-            };
-            self.wait(service, capacity, interval).await?;
-        }
-        Ok(())
-    }
-
-    async fn fill(&mut self, service: &Arc<Service>, capacity: usize) -> Result<(), Error> {
-        let limit = service.workers.scope_limit.get();
-        let scopes = match service
-            .store
-            .dispatchable_scopes(
-                &self.after,
-                limit,
-                service.workers.pending.budget.failure_policy(),
-            )
-            .await
-        {
-            Err(ref err) if service.store.record_contention(err) => return Ok(()),
-            result => result?,
-        };
-        let full_page = scopes.len() == limit as usize;
-        let total = scopes.len();
-        for (index, scope) in scopes.into_iter().enumerate() {
-            if service.stop.is_cancelled() {
-                return Ok(());
-            }
-            self.after.clone_from(&scope);
-            if !self.active.insert(scope.clone()) {
-                continue;
-            }
-            let service = Arc::clone(service);
-            self.running.spawn(async move {
-                let result = service
-                    .bot
-                    .pending_once(&scope, service.workers.pending.budget)
-                    .await;
-                (scope, result)
-            });
-            if self.running.len() == capacity {
-                if !full_page && index + 1 == total {
-                    self.after.clear();
-                }
-                return Ok(());
-            }
-        }
-        if !full_page {
-            self.after.clear();
-        }
-        Ok(())
-    }
-
-    async fn wait(
-        &mut self,
-        service: &Service,
-        capacity: usize,
-        poll: Duration,
-    ) -> Result<(), Error> {
-        tokio::select! {
-            Some(done)=self.running.join_next()=>self.finish(service,done),
-            ()=service.stop.cancelled()=>Ok(()),
-            ()=service.pending.notified(),if self.running.len()<capacity=>Ok(()),
-            ()=sleep(poll),if self.running.len()<capacity=>Ok(()),
-        }
-    }
-
-    fn finish(
-        &mut self,
-        service: &Service,
-        done: Result<CompletedScope, tokio::task::JoinError>,
-    ) -> Result<(), Error> {
-        let (scope, result) = done.map_err(|_| Error::Task)?;
-        self.active.remove(&scope);
-        service.completed(result)?;
-        Ok(())
-    }
 }

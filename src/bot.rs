@@ -12,7 +12,7 @@ use crate::game::judgment::Resolved;
 use crate::game::round::{Change, Round, VoteResult};
 use crate::message_templates::{Messages, Rendered};
 use crate::messages::help;
-use crate::store::{self, Claim, Failure, FailurePolicy, GameCommit, Incoming, QueueLimits, Store};
+use crate::store::{self, Claim, Failure, GameCommit, Incoming, Store};
 use crate::topics::{self, Catalog};
 use crate::turn::{Plan, Reply, Session, Turn};
 use crate::vertex::{self, Vertex};
@@ -60,7 +60,6 @@ pub enum Error {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Progress {
     Idle,
-    Deferred,
     Completed,
     Quarantined,
 }
@@ -69,7 +68,6 @@ pub enum Progress {
 pub struct Budget {
     pub lease: Duration,
     pub settlement: Duration,
-    pub dead_retention: Duration,
     pub attempt: Duration,
     pub max_attempts: std::num::NonZeroU32,
     pub retry_base: Duration,
@@ -82,7 +80,6 @@ impl Budget {
             || self.attempt.is_zero()
             || self.settlement.as_millis() == 0
             || self.settlement.saturating_mul(3) >= self.lease
-            || self.dead_retention.as_millis() == 0
             || self.retry_base.as_millis() == 0
             || self.retry_base > self.retry_max
             || Instant::now().checked_add(self.attempt).is_none()
@@ -91,13 +88,6 @@ impl Budget {
             return Err(Error::Settings);
         }
         Ok(())
-    }
-
-    pub(crate) const fn failure_policy(self) -> FailurePolicy {
-        FailurePolicy {
-            timeout: self.settlement,
-            dead_retention: self.dead_retention,
-        }
     }
 
     const fn ineligible(self, claim: &Claim) -> Option<Failure> {
@@ -135,7 +125,6 @@ pub struct Bot {
     decisions: Decisions,
     vertex: Vertex,
     hints: hint::HintMetrics,
-    queue: QueueLimits,
 }
 
 fn capture_deadline(env: &Env) -> Result<Option<i64>, Error> {
@@ -152,17 +141,9 @@ fn capture_deadline(env: &Env) -> Result<Option<i64>, Error> {
 }
 
 impl Bot {
-    pub fn new(
-        store: Arc<Store>,
-        env: &Env,
-        models: Models,
-        queue: QueueLimits,
-    ) -> Result<Self, Error> {
+    pub fn new(store: Arc<Store>, env: &Env, models: Models) -> Result<Self, Error> {
         let prefix = crate::command::configured_prefix(env)?;
-        if prefix.trim().is_empty()
-            || queue.ttl.as_millis() == 0
-            || env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")? == Some(false)
-        {
+        if prefix.trim().is_empty() || env.bool("TWENTYQ_DECISION_REVIEW_ENABLED")? == Some(false) {
             return Err(Error::Settings);
         }
         Ok(Self {
@@ -178,7 +159,6 @@ impl Bot {
             decisions: models.decisions,
             vertex: models.vertex,
             hints: hint::HintMetrics::default(),
-            queue,
         })
     }
 
@@ -216,14 +196,10 @@ impl Bot {
     #[cfg(test)]
     pub(crate) async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
         budget.validate()?;
-        let claim = self.store.claim_inbox(budget.lease).await?;
-        self.run(claim, budget).await
-    }
-
-    pub async fn pending_once(&self, scope: &str, budget: Budget) -> Result<Progress, Error> {
-        budget.validate()?;
-        let claim = self.store.claim_pending(scope, budget.lease).await?;
-        self.run(claim, budget).await
+        match self.store.claim_inbox(budget.lease).await? {
+            Some(claim) => self.run(claim, budget).await,
+            None => Ok(Progress::Idle),
+        }
     }
 
     pub(crate) fn write_metrics(&self, text: &mut String) -> std::fmt::Result {
@@ -232,15 +208,8 @@ impl Bot {
         self.hints.render(text)
     }
 
-    pub(crate) async fn run(&self, job: Option<Claim>, budget: Budget) -> Result<Progress, Error> {
-        let Some(claim) = job else {
-            return Ok(Progress::Idle);
-        };
-        let meter = if claim.pending_id().is_some() {
-            &self.store.activity.pending
-        } else {
-            &self.store.activity.inbox
-        };
+    pub(crate) async fn run(&self, claim: Claim, budget: Budget) -> Result<Progress, Error> {
+        let meter = &self.store.activity.inbox;
         let _attempt = meter.tracker.begin_attempt(std::time::Instant::now());
         let result = self.process(claim, budget).await;
         let outcome = match &result {
@@ -257,19 +226,13 @@ impl Bot {
 
     async fn process(&self, claim: Claim, budget: Budget) -> Result<Progress, Error> {
         if let Some(failure) = budget.ineligible(&claim) {
-            self.store
-                .fail(claim, failure, budget.failure_policy())
-                .await?;
+            self.store.fail(claim, failure, budget.settlement).await?;
             return Ok(Progress::Quarantined);
         }
         let turn = match claim.decode(&self.prefix) {
             Err(store::Error::Identity | store::Error::InvalidData) => {
                 self.store
-                    .fail(
-                        claim,
-                        Failure::InconsistentIdentity,
-                        budget.failure_policy(),
-                    )
+                    .fail(claim, Failure::InconsistentIdentity, budget.settlement)
                     .await?;
                 return Ok(Progress::Quarantined);
             }
@@ -286,10 +249,6 @@ impl Bot {
             return self.ignore(claim, None).await;
         };
         let denial = self.access.denial(&turn, &command);
-        let priority = matches!(command, Command::Admin(_)) && denial.is_none();
-        if !priority && self.store.defer_behind_pending(&claim, &turn).await? {
-            return Ok(Progress::Deferred);
-        }
         let messages = self.messages(turn.scope.room());
         let action = Action {
             messages: &messages,
@@ -312,10 +271,7 @@ impl Bot {
             session,
             plan,
         };
-        let result = self
-            .writer
-            .commit(game, self.queue, budget.failure_policy())
-            .await?;
+        let result = self.writer.commit(game, budget.settlement).await?;
         Ok(match result {
             store::CommitOutcome::Applied => Progress::Completed,
             store::CommitOutcome::Conflict => Progress::Quarantined,
@@ -328,16 +284,17 @@ impl Bot {
         error: Error,
         budget: Budget,
     ) -> Result<Progress, Error> {
-        let policy = budget.failure_policy();
         let failure = match error {
             Error::Template(_)
             | Error::State(store::Error::CompletionConflict | store::Error::InvalidData) => {
-                self.store.quarantine_conflict(claim, policy).await?;
+                self.store
+                    .quarantine_conflict(claim, budget.settlement)
+                    .await?;
                 return Ok(Progress::Quarantined);
             }
             Error::State(store::Error::Identity) => {
                 self.store
-                    .fail(claim, Failure::InconsistentIdentity, policy)
+                    .fail(claim, Failure::InconsistentIdentity, budget.settlement)
                     .await?;
                 return Ok(Progress::Quarantined);
             }
@@ -353,7 +310,7 @@ impl Bot {
             | Error::CaptureDeadline
             | Error::Settings => return Err(error),
         };
-        self.store.fail(claim, failure, policy).await?;
+        self.store.fail(claim, failure, budget.settlement).await?;
         Err(error)
     }
 
@@ -431,12 +388,6 @@ impl Bot {
             (Change::None, Participation::Register) => Participation::UpdateNickname,
             (_, participation) => participation,
         };
-        if matches!(turn.lane, crate::turn::Lane::Chain { .. })
-            && matches!(plan.mutation.change, Change::None)
-            && let Some(active) = round
-        {
-            plan.replies.extend(messages.round(active).status(None)?);
-        }
         Ok((session, plan))
     }
 
@@ -502,19 +453,14 @@ impl Bot {
     ) -> Result<Plan, Error> {
         let waiting = |key| {
             self.store
-                .waiting(action.claim, action.turn, action.messages.waiting(key))
+                .waiting(action.claim, action.turn, action.messages.fixed(key))
         };
         match command {
             Command::Start(_) if round.is_none() => waiting("start.waiting").await?,
             Command::Hint if round.is_some_and(|game| game.hints.is_empty()) => {
                 waiting("hint.waiting").await?;
             }
-            Command::Ask(_)
-                if action.claim.pending_id().is_none()
-                    && action.turn.initial_followups().is_empty() =>
-            {
-                return self.slow_question(action, command, round).await;
-            }
+            Command::Ask(_) => return self.slow_question(action, command, round).await,
             _ => (),
         }
         self.dispatch(action, command, round).await
@@ -534,7 +480,7 @@ impl Bot {
         let notice = self.store.waiting(
             action.claim,
             action.turn,
-            action.messages.waiting("processing.waiting"),
+            action.messages.fixed("processing.waiting"),
         );
         if let Err(error) = notice.await
             && !self.store.record_contention(&error)
@@ -559,7 +505,9 @@ impl Bot {
         Ok(match command {
             Command::Help => Plan::new(Change::None, vec![help(&self.prefix)]),
             Command::Start(categories) => self.start(action, round, categories).await?,
-            Command::Status => Plan::new(Change::None, messages.round(active()?).status(None)?),
+            Command::Status => {
+                Plan::new(Change::None, vec![messages.round(active()?).status(None)?])
+            }
             Command::Hint => self.hint(messages, claim, active()?).await?,
             Command::Ask(question) => self.answer(action, active()?, *question).await?,
             Command::Agree => self.vote(messages, active()?, active()?.approve(&turn.user_id))?,
@@ -573,7 +521,6 @@ impl Bot {
             Command::SingleQuestionOnly(_) => {
                 Plan::reply(self.with_prefix(messages, "error.single_question")?)
             }
-            Command::TooManyQuestions => Plan::reply(messages.fixed("error.chain_limit")),
             Command::Admin(command) => admin_plan(messages, *command, round)?,
             Command::RoomStats(period) => Plan::reply(
                 messages.room(self.store.room_stats(turn.scope.room(), *period).await?)?,

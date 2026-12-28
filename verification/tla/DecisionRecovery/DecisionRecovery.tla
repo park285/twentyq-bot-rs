@@ -107,11 +107,6 @@ Settle ==
     /\ replies' = replies + 1
     /\ UNCHANGED <<reviews, checkResult, owner, marker, calls, response>>
 
-ForceEnd ==
-    /\ phase = "due" /\ ~live
-    /\ phase' = IF marker /\ Mutation # "EraseUncertainCall" THEN "review" ELSE "cancelled"
-    /\ UNCHANGED <<owner, live, marker, calls, response, awarded, replies, valid, reviews, checkResult>>
-
 ReplyConflict ==
     /\ live /\ phase = "result" /\ response \notin Tentative
     /\ phase' = "review" /\ live' = FALSE
@@ -119,7 +114,7 @@ ReplyConflict ==
     /\ UNCHANGED <<owner, marker, calls, response, replies, valid, reviews, checkResult>>
 
 Next == Claim \/ Reserve \/ Invoke \/ Return \/ ReviewLease \/ ReviewInvoke \/ ReviewReturn
-        \/ Expire \/ Recover \/ Settle \/ PreparationFailure \/ BackoffElapsed \/ SettlementRollback \/ RetrySettlement \/ ForceEnd \/ ReplyConflict
+        \/ Expire \/ Recover \/ Settle \/ PreparationFailure \/ BackoffElapsed \/ SettlementRollback \/ RetrySettlement \/ ReplyConflict
 ReviewOnlyEligible == phase \in {"checked", "checking"} => marker /\ owner \in calls /\ response \in Tentative
 AtMostOneReview == reviews <= 1
 OnlyAgreedReview == reviews > 0 /\ checkResult = "conflict" => response # "accept"
@@ -129,7 +124,6 @@ AtMostOneDecision == Cardinality(calls) <= 1
 DecisionReserved == calls # {} => marker
 LiveSettlement == valid
 OnlyVerifiedWin == awarded => response = "accept" /\ replies = 1
-PreserveUncertainCall == phase = "cancelled" => ~marker
 OnlyUnreservedRetries == phase = "deferred" => ~marker /\ calls = {} /\ ~live
 BoundedRetries ==
     /\ (phase = "deferred" => owner < 3)

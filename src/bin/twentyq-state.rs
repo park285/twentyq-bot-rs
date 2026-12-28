@@ -25,8 +25,7 @@ async fn main() -> ResultBox<()> {
             println!("fresh");
         }
         [action, path] if action == "check" => {
-            let prefix = twentyq::command::configured_prefix(&envutil::Env::from_process())?;
-            let origin = Store::inspect_with_prefix(Path::new(path), &prefix).await?;
+            let origin = Store::inspect(Path::new(path)).await?;
             println!("{origin:?}");
         }
         [action, path, output] => {

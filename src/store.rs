@@ -13,7 +13,6 @@ pub use cleanup::Cleanup;
 mod commit;
 pub(crate) use commit::{CommitOutcome, GameCommit, GameWriter};
 mod delivery;
-mod due;
 mod fingerprint;
 pub(crate) use delivery::Sweep;
 pub use delivery::{Delivery, DeliveryPolicy, Publisher};
@@ -28,11 +27,10 @@ mod reports;
 mod snapshot;
 mod statistics;
 mod synonyms;
-mod upgrade;
 pub(crate) const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
 pub use inbox::Inbox;
 pub(crate) use message::Incoming;
-pub use queue::{Claim, Failure, FailurePolicy, Lifetime, QueueLimits};
+pub use queue::{Claim, Failure};
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -103,6 +101,7 @@ const MIGRATIONS: &[Migration] = &[
     ),
 ];
 
+const CONVERTED_SCHEMA: i64 = 16;
 const EMPTY: &str = include_str!("store/queries/empty.sql");
 const READ_ORIGIN: &str = include_str!("store/queries/read_origin.sql");
 const RECORD_ORIGIN: &str = include_str!("store/queries/record_origin.sql");
@@ -117,6 +116,10 @@ pub enum Error {
     },
     #[error("cannot open a missing or uninitialized TwentyQ store")]
     MissingOrigin,
+    #[error(
+        "this store needs a conversion that ended with TwentyQ 0.1.27, start that version first"
+    )]
+    Unconverted,
     #[error("a fresh install requires a new database path")]
     NotEmpty,
     #[error("game database requires an absolute path outside the templates.db file family")]
@@ -368,9 +371,8 @@ impl Store {
         let store = Self::connect(path).await?;
         let result = async {
             store.origin().await?;
+            store.db.read(require_converted).await?;
             store.db.migrate(MIGRATIONS).await?;
-            store.write(Priority::Normal, upgrade::apply).await?;
-            store.index_synonyms().await?;
             Ok(())
         }
         .await;
@@ -407,10 +409,6 @@ impl Store {
     }
 
     pub async fn inspect(path: &Path) -> Result<Origin, Error> {
-        Self::inspect_with_prefix(path, crate::command::DEFAULT_PREFIX).await
-    }
-
-    pub async fn inspect_with_prefix(path: &Path, prefix: &str) -> Result<Origin, Error> {
         if !crate::message_templates::independent_files(path) {
             return Err(Error::InvalidPath);
         }
@@ -418,18 +416,17 @@ impl Store {
             return Err(Error::MissingOrigin);
         }
         let path = path.to_owned();
-        let prefix = prefix.to_owned();
         let now = Clock::system().now()?;
         tokio::task::spawn_blocking(move || {
             let has_sidecar =
                 sidecar_non_empty(&path, "-wal") || sidecar_non_empty(&path, "-journal");
-            match open_inspect(&path, false, now, &prefix) {
+            match open_inspect(&path, false, now) {
                 Ok(origin) => Ok(origin),
                 Err(Error::Sql(err)) if is_readonly_open(&err) && has_sidecar => {
                     Err(Error::WalRecoveryRequired)
                 }
                 Err(Error::Sql(err)) if is_readonly_open(&err) && !has_sidecar => {
-                    open_inspect(&path, true, now, &prefix)
+                    open_inspect(&path, true, now)
                 }
                 Err(err) => Err(err),
             }
@@ -439,15 +436,8 @@ impl Store {
     }
 
     pub async fn check(&self) -> Result<Origin, Error> {
-        self.check_with_prefix(crate::command::DEFAULT_PREFIX).await
-    }
-
-    pub async fn check_with_prefix(&self, prefix: &str) -> Result<Origin, Error> {
-        let prefix = prefix.to_owned();
         let now = self.now()?;
-        self.db
-            .read(move |db| check_connection(db, now, &prefix))
-            .await
+        self.db.read(move |db| check_connection(db, now)).await
     }
 
     pub async fn close(&self) -> Result<(), Error> {
@@ -526,8 +516,8 @@ fn immutable_uri(path: &Path) -> Result<String, Error> {
     Ok(format!("file:{encoded}?mode=ro&immutable=1"))
 }
 
-fn open_inspect(path: &Path, immutable: bool, now: i64, prefix: &str) -> Result<Origin, Error> {
-    check_connection(&read_only(path, immutable)?, now, prefix)
+fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error> {
+    check_connection(&read_only(path, immutable)?, now)
 }
 
 fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
@@ -545,22 +535,29 @@ fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
     Ok(conn)
 }
 
-struct VerifiedSchema {
-    indexed: bool,
-    notices: delivery::NoticeSchema,
-}
-
-fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
-    use aws_lc_rs::digest::{SHA256, digest};
-
-    let exists: bool = tx.query_one(
-        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlitedb_migrations')",
+fn require_converted(db: &Connection) -> Result<(), Error> {
+    if !db.table_exists(None, "sqlitedb_migrations")? {
+        return Err(Error::InvalidData);
+    }
+    let version: i64 = db.query_one(
+        "SELECT coalesce(max(version), 0) FROM sqlitedb_migrations",
         [],
         |row| row.get(0),
     )?;
-    if !exists {
-        return Err(Error::InvalidData);
+    if version < CONVERTED_SCHEMA
+        || db.query_one(include_str!("store/queries/unconverted.sql"), [], |row| {
+            row.get(0)
+        })?
+    {
+        return Err(Error::Unconverted);
     }
+    Ok(())
+}
+
+fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
+    use aws_lc_rs::digest::{SHA256, digest};
+
+    require_converted(tx)?;
     let mut stmt =
         tx.prepare("SELECT version, name, sha256 FROM sqlitedb_migrations ORDER BY version")?;
     let applied = stmt
@@ -572,7 +569,9 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let schema = verify_schema(tx, applied.len())?;
+    if applied.len() > MIGRATIONS.len() {
+        return Err(Error::InvalidData);
+    }
     for ((version, name, sum), (expected, migration)) in
         applied.iter().zip((1_i64..).zip(MIGRATIONS))
     {
@@ -583,47 +582,7 @@ fn verify_migrations(tx: &Transaction<'_>) -> Result<VerifiedSchema, Error> {
             return Err(Error::InvalidData);
         }
     }
-    Ok(schema)
-}
-
-fn verify_schema(tx: &Transaction<'_>, version: usize) -> Result<VerifiedSchema, Error> {
-    let indexed = tx.table_exists(None, "twentyq_synonym_keys")?;
-    let replay = tx.table_exists(None, "game_replay_transcripts")?;
-    let failures = tx.table_exists(None, "game_replay_failures")?;
-    let legacy_if: bool = tx.query_one(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('iris_webhook_inbox') WHERE name = 'legacy_if')",
-        [],
-        |row| row.get(0),
-    )?;
-    let waiting = tx.table_exists(None, "game_waiting_admission")?;
-    let binary = tx.table_exists(None, "game_reply_media")?;
-    if waiting != (version >= 12)
-        || binary != (version >= 13)
-        || (binary && !upgrade::ready(tx)?)
-        || (version >= 14 && !upgrade::keys_checked(tx)?)
-        || tx.table_exists(None, "game_runtime_scope_owners")? != (version >= 15)
-        || !matches!(
-            (version, indexed, replay, failures, legacy_if),
-            (7, false, false, false, false)
-                | (8, true, false, false, false)
-                | (9, true, true, false, false)
-                | (10, true, true, true, false)
-                | (11..=16, true, true, true, true)
-        )
-    {
-        return Err(Error::InvalidData);
-    }
-    let notices = if binary {
-        reply_media::ensure_converted(tx)?;
-        delivery::NoticeSchema::Binary
-    } else if waiting {
-        delivery::NoticeSchema::Published
-    } else if legacy_if {
-        delivery::NoticeSchema::SingleQuestion
-    } else {
-        delivery::NoticeSchema::Conditional
-    };
-    Ok(VerifiedSchema { indexed, notices })
+    Ok(())
 }
 
 fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
@@ -634,7 +593,7 @@ fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
     Ok(rows.len() == 1 && rows[0] == "ok")
 }
 
-fn validate_games(tx: &Transaction<'_>, now: i64, binary: bool) -> Result<(), Error> {
+fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
     if tx.query_one(
         include_str!("store/queries/check_attempts.sql"),
         [i64::from(u32::MAX)],
@@ -648,27 +607,13 @@ fn validate_games(tx: &Transaction<'_>, now: i64, binary: bool) -> Result<(), Er
         let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
         snapshot::state(tx, scope, "", now)?.ok_or(Error::InvalidData)?;
     }
-    let mut pending = tx.prepare(include_str!("store/queries/check_pending.sql"))?;
-    let mut rows = pending.query([])?;
-    while let Some(row) = rows.next()? {
-        let scope = row.get_ref(0)?.as_str().map_err(|_| Error::InvalidData)?;
-        let payload = row.get_ref(2)?.as_str().map_err(|_| Error::InvalidData)?;
-        let converted;
-        let scope = if binary {
-            scope
-        } else {
-            converted = upgrade::pending_id(scope, payload)?;
-            &converted
-        };
-        queue::Pending::decode(scope, row.get(1).map_err(Error::stored)?, payload)?;
-    }
     Ok(())
 }
 
-fn check_connection(db: &Connection, now: i64, prefix: &str) -> Result<Origin, Error> {
+fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
     let tx = db.unchecked_transaction()?;
     let origin = read_origin(&tx)?;
-    let schema = verify_migrations(&tx)?;
+    verify_migrations(&tx)?;
     if !quick_check_ok(&tx)?
         || tx.prepare("PRAGMA foreign_key_check")?.exists([])?
         || !tx.query_one(
@@ -680,9 +625,9 @@ fn check_connection(db: &Connection, now: i64, prefix: &str) -> Result<Origin, E
         return Err(Error::InvalidData);
     }
     statistics::validate(&tx)?;
-    delivery::validate_pending(&tx, now, prefix, schema.notices)?;
-    synonyms::validate(&tx, schema.indexed)?;
-    validate_games(&tx, now, schema.notices == delivery::NoticeSchema::Binary)?;
+    delivery::validate_pending(&tx, now)?;
+    synonyms::validate(&tx)?;
+    validate_games(&tx, now)?;
     tx.commit()?;
     Ok(origin)
 }
