@@ -377,7 +377,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -943,7 +943,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.4.0"
-source = "git+https://github.com/park285/iris-client-rs.git?rev=662531c62e609a97c5a08bbc388aac6e8cd828c1#662531c62e609a97c5a08bbc388aac6e8cd828c1"
+source = "git+https://github.com/park285/iris-client-rs.git?rev=9fe8ce5022011f0c2faaac604016e9e5b6bdcd7d#9fe8ce5022011f0c2faaac604016e9e5b6bdcd7d"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -965,9 +965,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-envutil"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7f993b0966e333c6d447ae236e0656bb2a0eb610c9cfea68b16de8b2bef370"
+checksum = "6b310cc19fed6718cd8010f1a27b81e377421e28e1c99ecf804f3e454d35b4df"
 dependencies = [
  "rustix",
  "thiserror",
@@ -975,10 +975,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "iris-shared-h3"
-version = "0.3.5"
+name = "iris-shared-gemini"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51ee45cd7c71c1e198c19280ddd2844fb695650bb721043ab252376cc20482ff"
+checksum = "a242a0eaafa0b7abf65d846caf6ddb1e68b2df17c06aa05313121493968181fe"
+dependencies = [
+ "http",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "iris-shared-h3"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b57a28da1825ed9cae551177cd35112d2ebc6bbf542cf0408be498085fa088dc"
 dependencies = [
  "bytes",
  "h3",
@@ -1063,16 +1075,15 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-workercontract"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b35fef158a4a61d0b127c668ac96570dbf7f6fa6cfdedb9a694e982d7508cf4"
+checksum = "7a667d8c2ac4ff034c700a3e6f74a4bcc609f4a98e71b9d8e4b231f31df97759"
 dependencies = [
  "aws-lc-rs",
  "bytes",
  "http",
  "iris-shared-envutil",
  "iris-shared-jsonv",
- "itoa",
  "rustix",
  "serde",
  "serde_json",
@@ -1544,7 +1555,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1731,7 +1742,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1789,7 +1800,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2125,7 +2136,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2344,6 +2355,7 @@ dependencies = [
  "ipnet",
  "iris-client-rs",
  "iris-shared-envutil",
+ "iris-shared-gemini",
  "iris-shared-h3",
  "iris-shared-httputil",
  "iris-shared-jsonv",

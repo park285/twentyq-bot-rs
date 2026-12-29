@@ -1,4 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -8,6 +9,8 @@ use crate::workers::{self, Workers};
 use envutil::{Env, SecretString};
 use iris_client::{Client, TransportKind};
 use iris_h3::ServerOptions;
+
+const H3_MAX_CONNECTIONS: NonZeroUsize = NonZeroUsize::new(256).expect("non-zero");
 
 pub(super) struct Config {
     pub api: super::api::Api,
@@ -75,15 +78,10 @@ fn ingress(env: &Env, default: SocketAddr) -> Result<ServerOptions, Error> {
     if !cert_file.is_absolute() || !key_file.is_absolute() || address.port() == 0 {
         return Err(Error::Config);
     }
-    Ok(ServerOptions {
-        address,
-        cert_file,
-        key_file,
-        reload_interval: iris_h3::DEFAULT_RELOAD_INTERVAL,
-        header_read_timeout: Duration::from_secs(5),
-        body_read_timeout: Some(Duration::from_secs(10)),
-        max_connections: std::num::NonZeroUsize::new(256),
-    })
+    let mut options = ServerOptions::new(address, cert_file, key_file, H3_MAX_CONNECTIONS);
+    options.header_read_timeout = Duration::from_secs(5);
+    options.body_read_timeout = Some(Duration::from_secs(10));
+    Ok(options)
 }
 
 fn client(env: &Env) -> Result<Client, Error> {

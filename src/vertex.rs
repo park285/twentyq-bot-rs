@@ -152,7 +152,9 @@ impl Backend {
         request: reqwest::RequestBuilder,
     ) -> Result<reqwest::RequestBuilder, Error> {
         match self {
-            Self::Developer(key) => Ok(request.header("x-goog-api-key", key.clone())),
+            Self::Developer(key) => {
+                Ok(request.header(gemini::endpoint::API_KEY_HEADER, key.clone()))
+            }
             Self::Vertex(credentials) => {
                 let CacheableResource::New {
                     data: mut headers, ..

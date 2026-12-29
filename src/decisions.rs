@@ -3,6 +3,7 @@ use std::time::Duration;
 use crate::model::Timeout;
 
 use envutil::{Env, SecretString};
+use gemini::endpoint::{API_KEY_HEADER, api_key_value};
 use reqwest::header::{CONTENT_TYPE, HeaderValue};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -260,8 +261,7 @@ impl Decisions {
         if key.is_empty() || key.expose().chars().any(char::is_whitespace) {
             return Err(Error::ApiKey);
         }
-        let mut key = HeaderValue::from_str(key.expose()).map_err(|_| Error::ApiKey)?;
-        key.set_sensitive(true);
+        let key = api_key_value(key.expose()).map_err(|_| Error::ApiKey)?;
         Ok(Self {
             totals: metrics::Totals::default(),
             hint_totals: metrics::HintTotals::default(),
@@ -387,7 +387,7 @@ impl Decisions {
             .client
             .post(endpoint)
             .timeout(self.decision_timeout)
-            .header("x-goog-api-key", self.key.clone())
+            .header(API_KEY_HEADER, self.key.clone())
             .header(CONTENT_TYPE, "application/json")
             .body(payload)
             .send()
