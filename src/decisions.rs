@@ -393,44 +393,34 @@ impl Decisions {
             .send()
             .await?;
         let status = response.status();
-        if status != StatusCode::OK && status != StatusCode::BAD_REQUEST {
+        if status == StatusCode::BAD_REQUEST {
+            let bytes = read_body(response).await.unwrap_or_default();
+            return Err(response::bad_request(&bytes));
+        }
+        if status != StatusCode::OK {
             return Err(Error::Http(status));
         }
+        let json = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"));
         let bytes = read_body(response).await?;
-        if status == StatusCode::BAD_REQUEST {
-            return Err(response::bad_request(&bytes));
+        if !json {
+            return Err(Error::InvalidResponse);
         }
         response::validate(&batch.questions, &bytes)
     }
 }
 
-async fn read_body(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
-    if response
-        .content_length()
-        .is_some_and(|size| size > MAX_RESPONSE as u64)
-    {
-        return Err(Error::TooLarge);
-    }
-    if !response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
+async fn read_body(response: reqwest::Response) -> Result<bytes::Bytes, Error> {
+    httputil::read_limited(reqwest::Body::from(response), MAX_RESPONSE as u64)
+        .await
+        .map_err(|error| match error {
+            httputil::ReadError::TooLarge { .. } => Error::TooLarge,
+            httputil::ReadError::Body(error) => error.into(),
         })
-    {
-        return Err(Error::InvalidResponse);
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await? {
-        if chunk.len() > MAX_RESPONSE - bytes.len() {
-            return Err(Error::TooLarge);
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
 }
 
 type HintResolution = (Assessment<Scale>, HintOutcome);

@@ -63,10 +63,12 @@ impl FailedJudgment {
             vertex::Error::Transport => Cause::Transport,
             vertex::Error::Http(status) => Cause::Http(status.as_u16()),
             vertex::Error::TooLarge => Cause::TooLarge,
-            vertex::Error::InvalidStream => Cause::InvalidStream,
+            vertex::Error::InvalidStream | vertex::Error::Truncated => Cause::InvalidStream,
             vertex::Error::InvalidOutput => Cause::InvalidOutput,
             vertex::Error::Auth => Cause::Authentication,
-            vertex::Error::Config | vertex::Error::Exhausted => return None,
+            vertex::Error::Blocked | vertex::Error::Config | vertex::Error::Exhausted => {
+                return None;
+            }
         };
         Some(Self::Review { cause, trace })
     }

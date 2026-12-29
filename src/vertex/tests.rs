@@ -753,6 +753,34 @@ async fn review_declines_quota_errors_without_retry_or_provider_switch() {
 }
 
 #[tokio::test]
+async fn provider_safety_blocks_end_a_review_as_a_policy_violation() {
+    for event in [
+        json!({"promptFeedback":{"blockReason":"PROHIBITED_CONTENT"}}),
+        json!({"candidates":[{"finishReason":"SAFETY"}]}),
+        json!({"candidates":[{"finishReason":"PROHIBITED_CONTENT"}]}),
+        json!({"candidates":[{"finishReason":"BLOCKLIST"}]}),
+        json!({"candidates":[{"finishReason":"SPII"}]}),
+    ] {
+        let (decisions, listener) = crate::decisions::tests::local_client().await;
+        let generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
+        let check = crate::game::judgment::PropertyEvidence { candidate: None };
+        let data = format!("data: {event}\n\n");
+        let (reviewed, _) = tokio::join!(
+            generator.review_property(check, Category::Organism, "{}"),
+            serve_json(&listener, 200, "text/event-stream", &data)
+        );
+        std::assert_matches!(
+            reviewed,
+            Ok(crate::game::judgment::Resolved::PolicyViolation),
+            "{event}"
+        );
+        let mut stats = String::new();
+        generator.write_metrics(&mut stats).unwrap();
+        assert!(stats.contains("twentyq_review_results_total{outcome=\"blocked\"} 1\n"));
+    }
+}
+
+#[tokio::test]
 async fn review_times_out_before_the_model_deadline() {
     let (decisions, listener) = crate::decisions::tests::local_client().await;
     let mut generator = Vertex::local_gemini(&Env::default(), &decisions, &listener);
@@ -878,22 +906,26 @@ async fn hint_question_is_one_request_capped_by_the_hint_deadline() {
 
 #[tokio::test]
 async fn failed_responses_count_reported_usage_only_for_the_same_response() {
-    for (event, expected) in [
+    for (event, expected, failure) in [
         (
             json!({"responseId":"one","promptFeedback":{"blockReason":"SAFETY"},"usageMetadata":{"totalTokenCount":8}}),
             8,
+            Error::Blocked,
         ),
         (
             json!({"responseId":"one","candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"totalTokenCount":9}}),
             9,
+            Error::Truncated,
         ),
         (
             json!({"responseId":"other","usageMetadata":{"totalTokenCount":10}}),
             7,
+            Error::InvalidStream,
         ),
         (
             json!({"responseId":"one","usageMetadata":{"totalTokenCount":11}}),
             11,
+            Error::InvalidStream,
         ),
     ] {
         let (client, listener) = local().await;
@@ -903,7 +935,10 @@ async fn failed_responses_count_reported_usage_only_for_the_same_response() {
             client.send(json!({})),
             serve_json(&listener, 200, "text/event-stream", &data)
         );
-        assert!(matches!(result, Err(Error::InvalidStream)));
+        assert_eq!(
+            result.expect_err("failed response").to_string(),
+            failure.to_string()
+        );
         let mut text = String::new();
         client.totals.render(&mut text, "vertex").unwrap();
         assert!(text.contains("twentyq_vertex_observed_usage_total 1\n"));

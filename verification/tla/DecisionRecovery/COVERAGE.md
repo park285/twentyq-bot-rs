@@ -125,3 +125,7 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 ## 옛 대기열 제거
 
 `game_pending_messages`를 처리하던 작업자와 이전 형식의 변환 코드를 지웠습니다. `src/bot.rs`와 `src/bot/answer.rs`는 수신함 요청만 처리하며 요청 하나에서 질문 하나만 판정합니다. `Claim`, `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. 이전 형식의 요청이 끝나지 않은 DB는 `src/store/queries/unconverted.sql`로 기동 전에 거절합니다. 만료 정리와 복구 간격은 `webhook_inbox` 설정에서 읽습니다. 기준 커밋 `a744a5e` 위의 작업본에서 정상 설정 3개와 반례 44개를 대조했습니다.
+
+## 제공자의 차단과 잘린 응답
+
+2차 심사에서 Google이 안전 정책으로 응답을 막으면 `src/vertex/review.rs`가 오류 대신 정책 차단으로 완결합니다. `ReviewReturn`의 `error`에서 `notPlayable`로 옮긴 것이며, 두 결과 모두 점수를 주지 않고 다시 요청하지 않습니다. 출력 토큰 상한에서 잘린 응답은 계속 `error`이고 지표만 `truncated`로 나눕니다. `src/decisions.rs`는 400 응답의 본문을 읽지 못해도 상태 코드를 유지합니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. `src/vertex/tests.rs`에서 차단 사유별 결과를, `src/decisions/tests/transport.rs`에서 상태 코드를 확인합니다. 기준 커밋 `246f8d1` 위의 작업본에서 정상 설정과 반례를 대조했습니다.
