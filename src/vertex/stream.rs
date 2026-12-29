@@ -80,7 +80,9 @@ impl Stream {
     pub fn feed(&mut self, bytes: &[u8]) -> Result<(), Error> {
         self.decoder.feed(bytes).map_err(|_| Error::TooLarge)?;
         while let Some(event) = self.decoder.next_event().map_err(|_| Error::TooLarge)? {
-            if let Some(data) = event.data().map_err(|_| Error::InvalidStream)? {
+            if let Some(data) = event.data().map_err(|_| Error::InvalidStream)?
+                && !data.is_empty()
+            {
                 let event = jsonv::from_bytes(&data).map_err(|_| Error::InvalidStream)?;
                 self.push(&event)?;
             }
@@ -170,6 +172,18 @@ mod tests {
 
     fn event(value: &Value) -> String {
         format!("data: {value}\r\n\r\n")
+    }
+
+    #[test]
+    fn events_with_empty_data_are_skipped() {
+        let answer = event(
+            &json!({"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"ok"}]}}]}),
+        );
+        let mut stream = Stream::default();
+        for part in ["data:\n\n", &answer, "data: \r\n\r\n"] {
+            stream.feed(part.as_bytes()).unwrap();
+        }
+        assert_eq!(stream.finish().unwrap(), "ok");
     }
 
     #[test]
