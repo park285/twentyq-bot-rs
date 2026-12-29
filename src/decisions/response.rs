@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use gemini::decisions::BadRequest;
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -356,21 +357,7 @@ fn route_guess(play: bool, evidence: GuessEvidence) -> Route<PrimaryGuess, Guess
 }
 
 pub(super) fn bad_request(bytes: &[u8]) -> Error {
-    #[derive(Deserialize)]
-    struct Body {
-        error: Detail,
-    }
-    #[derive(Deserialize)]
-    struct Detail {
-        code: String,
-    }
-
-    if let Ok(body) = jsonv::from_bytes::<Body>(bytes)
-        && matches!(
-            body.error.code.as_str(),
-            "safety" | "prohibited_content" | "blocklist" | "image_safety" | "content_blocked"
-        )
-    {
+    if BadRequest::from_body(bytes).safety_code.is_some() {
         Error::Blocked
     } else {
         Error::Http(StatusCode::BAD_REQUEST)

@@ -1,9 +1,14 @@
+use gemini::sse::{Decoder, Limits};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::Error;
 
 const MAX_WIRE: usize = 1 << 20;
+const LIMITS: Limits = Limits {
+    event_bytes: MAX_WIRE,
+    stream_bytes: MAX_WIRE,
+};
 const MAX_VISIBLE: usize = 32 * 1024;
 
 #[derive(Deserialize)]
@@ -50,51 +55,35 @@ struct Part {
 struct Feedback {
     block_reason: Option<String>,
 }
-#[derive(Default)]
+
 pub(super) struct Stream {
-    wire: usize,
-    line: Vec<u8>,
-    event: String,
+    decoder: Decoder,
     text: String,
     id: Option<String>,
     stopped: bool,
     pub usage: Option<super::metrics::Usage>,
 }
 
+impl Default for Stream {
+    fn default() -> Self {
+        Self {
+            decoder: Decoder::new(LIMITS),
+            text: String::new(),
+            id: None,
+            stopped: false,
+            usage: None,
+        }
+    }
+}
+
 impl Stream {
     pub fn feed(&mut self, bytes: &[u8]) -> Result<(), Error> {
-        if bytes.len() > MAX_WIRE - self.wire {
-            return Err(Error::TooLarge);
-        }
-        self.wire += bytes.len();
-        for &byte in bytes {
-            if byte == b'\n' {
-                self.line()?;
-                self.line.clear();
-            } else {
-                self.line.push(byte);
-            }
-        }
-        Ok(())
-    }
-
-    fn line(&mut self) -> Result<(), Error> {
-        let line = std::str::from_utf8(&self.line)
-            .map_err(|_| Error::InvalidStream)?
-            .trim_suffix('\r');
-        if line.is_empty() {
-            if !self.event.is_empty() {
-                let event = jsonv::from_str(&self.event).map_err(|_| Error::InvalidStream)?;
+        self.decoder.feed(bytes).map_err(|_| Error::TooLarge)?;
+        while let Some(event) = self.decoder.next_event().map_err(|_| Error::TooLarge)? {
+            if let Some(data) = event.data().map_err(|_| Error::InvalidStream)? {
+                let event = jsonv::from_bytes(&data).map_err(|_| Error::InvalidStream)?;
                 self.push(&event)?;
-                self.event.clear();
             }
-        } else if let Some(data) = line.strip_prefix("data:") {
-            if !self.event.is_empty() {
-                self.event.push('\n');
-            }
-            self.event.push_str(data.trim_prefix(' '));
-        } else if !line.starts_with(':') {
-            return Err(Error::InvalidStream);
         }
         Ok(())
     }
@@ -162,8 +151,9 @@ impl Stream {
     }
 
     pub fn finish(&mut self) -> Result<String, Error> {
-        if !self.line.is_empty()
-            || !self.event.is_empty()
+        self.decoder.finish();
+        let tail = self.decoder.next_event().map_err(|_| Error::TooLarge)?;
+        if tail.is_some_and(|event| event.data() != Ok(None))
             || !self.stopped
             || self.text.trim().is_empty()
         {

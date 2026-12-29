@@ -5,6 +5,7 @@ use rcgen::{
 };
 use std::fs;
 use std::net::SocketAddr;
+use std::num::NonZeroUsize;
 use std::path::Path;
 use std::time::Duration;
 
@@ -34,27 +35,22 @@ pub fn certificate(directory: &Path) {
 }
 
 pub fn server(dir: &Path) -> Server {
-    Server::bind(&ServerOptions {
-        address: "127.0.0.1:0".parse().unwrap(),
-        cert_file: dir.join("cert.pem"),
-        key_file: dir.join("key.pem"),
-        reload_interval: iris_h3::DEFAULT_RELOAD_INTERVAL,
-        header_read_timeout: Duration::from_secs(5),
-        body_read_timeout: Some(Duration::from_secs(5)),
-        max_connections: None,
-    })
-    .unwrap()
+    let mut options = ServerOptions::new(
+        "127.0.0.1:0".parse().unwrap(),
+        dir.join("cert.pem"),
+        dir.join("key.pem"),
+        NonZeroUsize::new(64).unwrap(),
+    );
+    options.header_read_timeout = Duration::from_secs(5);
+    options.body_read_timeout = Some(Duration::from_secs(5));
+    Server::bind(&options).unwrap()
 }
 
 pub fn client(directory: &Path, address: SocketAddr) -> Client {
     let trust = iris_h3::load_trust_anchors(&directory.join("ca.pem")).unwrap();
-    let options = ClientOptions {
-        host: address.ip().to_string(),
-        port: address.port(),
-        server_name: Some("localhost".to_owned()),
-        guard: None,
-        handshake_timeout: Some(Duration::from_secs(3)),
-    };
+    let mut options = ClientOptions::new(address.ip().to_string(), address.port());
+    options.server_name = Some("localhost".to_owned());
+    options.handshake_timeout = Some(Duration::from_secs(3));
     Client::new(
         iris_h3::client_config(&trust, QuicSettings::STACK).unwrap(),
         options,
