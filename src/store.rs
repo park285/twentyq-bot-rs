@@ -420,15 +420,15 @@ impl Store {
         tokio::task::spawn_blocking(move || {
             let has_sidecar =
                 sidecar_non_empty(&path, "-wal") || sidecar_non_empty(&path, "-journal");
-            match open_inspect(&path, false, now) {
-                Ok(origin) => Ok(origin),
-                Err(Error::Sql(err)) if is_readonly_open(&err) && has_sidecar => {
-                    Err(Error::WalRecoveryRequired)
+            match read_only(&path).and_then(|db| check_connection(&db, now)) {
+                Err(Error::Sql(err)) if is_readonly_open(&err) => {
+                    if has_sidecar {
+                        Err(Error::WalRecoveryRequired)
+                    } else {
+                        check_connection(&sqlitedb::open_immutable(&path)?, now)
+                    }
                 }
-                Err(Error::Sql(err)) if is_readonly_open(&err) && !has_sidecar => {
-                    open_inspect(&path, true, now)
-                }
-                Err(err) => Err(err),
+                result => result,
             }
         })
         .await
@@ -507,29 +507,9 @@ fn is_readonly_open(error: &rusqlite::Error) -> bool {
     )
 }
 
-fn immutable_uri(path: &Path) -> Result<String, Error> {
-    let raw = path.to_str().ok_or(Error::InvalidData)?;
-    let encoded = raw
-        .replace('%', "%25")
-        .replace('?', "%3F")
-        .replace('#', "%23");
-    Ok(format!("file:{encoded}?mode=ro&immutable=1"))
-}
-
-fn open_inspect(path: &Path, immutable: bool, now: i64) -> Result<Origin, Error> {
-    check_connection(&read_only(path, immutable)?, now)
-}
-
-fn read_only(path: &Path, immutable: bool) -> Result<Connection, Error> {
-    let conn = if immutable {
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-            | OpenFlags::SQLITE_OPEN_NO_MUTEX
-            | OpenFlags::SQLITE_OPEN_URI;
-        Connection::open_with_flags(immutable_uri(path)?, flags)?
-    } else {
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        Connection::open_with_flags(path, flags)?
-    };
+fn read_only(path: &Path) -> Result<Connection, Error> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = Connection::open_with_flags(path, flags)?;
     conn.busy_timeout(Duration::from_secs(5))?;
     conn.execute_batch("PRAGMA query_only = 1; PRAGMA temp_store = memory;")?;
     Ok(conn)
@@ -555,33 +535,13 @@ fn require_converted(db: &Connection) -> Result<(), Error> {
 }
 
 fn verify_migrations(tx: &Transaction<'_>) -> Result<(), Error> {
-    use aws_lc_rs::digest::{SHA256, digest};
-
     require_converted(tx)?;
-    let mut stmt =
-        tx.prepare("SELECT version, name, sha256 FROM sqlitedb_migrations ORDER BY version")?;
-    let applied = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Vec<u8>>(2)?,
-            ))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    if applied.len() > MIGRATIONS.len() {
-        return Err(Error::InvalidData);
-    }
-    for ((version, name, sum), (expected, migration)) in
-        applied.iter().zip((1_i64..).zip(MIGRATIONS))
-    {
-        if *version != expected
-            || name != migration.name.as_ref()
-            || sum.as_slice() != digest(&SHA256, migration.sql.as_bytes()).as_ref()
-        {
-            return Err(Error::InvalidData);
+    sqlitedb::verify_migrations(tx, MIGRATIONS).map_err(|error| match error {
+        sqlitedb::Error::MigrationDrift { .. } | sqlitedb::Error::UnknownMigration { .. } => {
+            Error::InvalidData
         }
-    }
+        other => other.into(),
+    })?;
     Ok(())
 }
 

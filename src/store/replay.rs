@@ -339,7 +339,7 @@ impl ReplayExport {
         {
             return Err(Error::WalRecoveryRequired.into());
         }
-        let mut db = super::read_only(snapshot, true)?;
+        let mut db = sqlitedb::open_immutable(snapshot).map_err(Error::from)?;
         let tx = db.transaction().map_err(Error::from)?;
         super::read_origin(&tx)?;
         super::verify_migrations(&tx)?;

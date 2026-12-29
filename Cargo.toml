@@ -13,7 +13,7 @@ name = "twentyq"
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 base64ct = { version = "1.8.3", features = ["alloc"] }
 bytes = "1.12.2"
-envutil = { package = "iris-shared-envutil", version = "0.2.2" }
+envutil = { package = "iris-shared-envutil", version = "0.2.3" }
 form_urlencoded = "1.2.3"
 hex = "0.4.3"
 http = "1.6.0"
@@ -31,13 +31,11 @@ jsonv = { package = "iris-shared-jsonv", version = "0.2.2" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
-rustix = { version = "1.1.7", features = ["fs", "process"] }
-zeroize = "1.9.2"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
-sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.3" }
+sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.4" }
 templates = { package = "iris-shared-templates", version = "0.1.1" }
-templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.1" }
+templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.2" }
 thiserror = "2.0.27"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
