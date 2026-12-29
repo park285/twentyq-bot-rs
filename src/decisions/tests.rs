@@ -7,6 +7,8 @@ use super::*;
 use crate::category::Category;
 use crate::game::judgment::ReviewVotes;
 
+mod transport;
+
 fn topic() -> Topic {
     Topic {
         name: "고양이".into(),
@@ -376,34 +378,6 @@ async fn verify_returns_definite_reject_consistent_with_judged_metrics() {
     let mut metrics = String::new();
     client.write_metrics(&mut metrics).unwrap();
     assert!(metrics.contains("twentyq_decisions_results_total{outcome=\"judged\"} 1"));
-}
-
-#[tokio::test]
-async fn provider_failures_are_not_game_outcomes() {
-    for (status, body) in [
-        (
-            400,
-            r#"{"error":{"code":"safety","message":"private"}}"#.to_owned(),
-        ),
-        (400, r#"{"error":{"code":"invalid_argument"}}"#.to_owned()),
-        (200, "a".repeat(MAX_RESPONSE + 1)),
-        (429, "too many requests".to_owned()),
-        (503, "unavailable".to_owned()),
-    ] {
-        let (client, listener) = local_client().await;
-        let topic = topic();
-        let (result, _) = tokio::join!(
-            client.screen_property(&topic, "동물인가요", &[]),
-            serve(listener, status, &body)
-        );
-        let Err(error) = result else { panic!() };
-        assert!(!error.to_string().contains("private"));
-        match status {
-            400 if body.contains("safety") => assert!(matches!(error, Error::Blocked)),
-            200 => assert!(matches!(error, Error::TooLarge)),
-            _ => assert!(matches!(error, Error::Http(s) if s.as_u16() == status)),
-        }
-    }
 }
 
 #[test]

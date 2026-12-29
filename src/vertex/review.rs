@@ -39,6 +39,7 @@ pub(super) struct Totals {
     research: AtomicU64,
     failed: AtomicU64,
     timed_out: AtomicU64,
+    truncated: AtomicU64,
 }
 
 impl Totals {
@@ -56,6 +57,7 @@ impl Totals {
             ("research_required", &self.research),
             ("failed", &self.failed),
             ("timeout", &self.timed_out),
+            ("truncated", &self.truncated),
         ] {
             writeln!(
                 text,
@@ -174,9 +176,12 @@ impl Totals {
             Ok(Resolution::Confirmed(value)) => (&self.confirmed, Ok(Resolved::Judged(value))),
             Ok(Resolution::Decided(value)) => (&self.decided, Ok(Resolved::Judged(value))),
             Ok(Resolution::Invalid) => (&self.invalid, Ok(Resolved::Invalid)),
-            Ok(Resolution::Blocked) => (&self.blocked, Ok(Resolved::PolicyViolation)),
+            Ok(Resolution::Blocked) | Err(Error::Blocked) => {
+                (&self.blocked, Ok(Resolved::PolicyViolation))
+            }
             Ok(Resolution::Research) => (&self.research, Ok(Resolved::ResearchRequired)),
             Err(error @ Error::Timeout) => (&self.timed_out, Err(error)),
+            Err(error @ Error::Truncated) => (&self.truncated, Err(error)),
             Err(error) => (&self.failed, Err(error)),
         };
         counter.fetch_add(1, Relaxed);

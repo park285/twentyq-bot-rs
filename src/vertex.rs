@@ -46,6 +46,10 @@ pub enum Error {
     Http(reqwest::StatusCode),
     #[error("incomplete or invalid Google generation stream")]
     InvalidStream,
+    #[error("Google generation was blocked by the provider policy")]
+    Blocked,
+    #[error("Google generation stopped at the output token limit")]
+    Truncated,
     #[error("Google generation response exceeds the bound")]
     TooLarge,
     #[error("Google generation output did not meet the task contract")]

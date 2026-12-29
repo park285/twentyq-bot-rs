@@ -156,7 +156,8 @@ Gemini 판정에 임의의 신뢰도 수치를 붙이지 않습니다.
 중단으로 결과가 불명확해지면 다음 작업자가 수동 검토 대상으로 분리하고 두 요청 모두 재전송하지 않습니다.
 
 `twentyq_decisions_results_total`은 1차 결과를 유지합니다(`abstained`는 2차 심사로 넘긴 1차 건수).
-`twentyq_review_requests_total`과 `twentyq_review_results_total`은 추가 심사 수와 `confirmed`·`decided`·`invalid`·`blocked`·`research_required`·`failed`·`timeout`을 구분합니다.
+`twentyq_review_requests_total`과 `twentyq_review_results_total`은 추가 심사 수와 `confirmed`·`decided`·`invalid`·`blocked`·`research_required`·`failed`·`timeout`·`truncated`를 구분합니다.
+Google이 안전 정책으로 응답을 막으면 `blocked`, 출력 토큰 상한에서 응답이 잘리면 `truncated`입니다.
 생성 토큰은 `twentyq_gemini_` 또는 `twentyq_vertex_` 합계에 포함됩니다.
 아래 오프라인 채점 명령은 1차 결과만 집계합니다.
 

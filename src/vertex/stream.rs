@@ -30,6 +30,7 @@ struct Candidate {
 
 #[derive(Deserialize)]
 struct Content {
+    #[serde(default)]
     parts: Vec<Part>,
 }
 
@@ -110,15 +111,16 @@ impl Stream {
         if let Some(usage) = event.usage_metadata {
             self.usage = Some(usage);
         }
-        if event.error.is_some()
-            || event.prompt_feedback.as_ref().is_some_and(|feedback| {
-                feedback
-                    .block_reason
-                    .as_deref()
-                    .is_some_and(|v| !matches!(v, "" | "BLOCK_REASON_UNSPECIFIED"))
-            })
-        {
+        if event.error.is_some() {
             return Err(Error::InvalidStream);
+        }
+        if event.prompt_feedback.as_ref().is_some_and(|feedback| {
+            feedback
+                .block_reason
+                .as_deref()
+                .is_some_and(|v| !matches!(v, "" | "BLOCK_REASON_UNSPECIFIED"))
+        }) {
+            return Err(Error::Blocked);
         }
         let candidate = match event.candidates.as_slice() {
             [] if event.usage_metadata.is_some()
@@ -137,6 +139,10 @@ impl Stream {
         match candidate.finish_reason.as_deref() {
             Some("STOP") => self.stopped = true,
             None | Some("" | "FINISH_REASON_UNSPECIFIED") => (),
+            Some("SAFETY" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII") => {
+                return Err(Error::Blocked);
+            }
+            Some("MAX_TOKENS") => return Err(Error::Truncated),
             _ => return Err(Error::InvalidStream),
         }
         if let Some(content) = &candidate.content {
@@ -216,6 +222,18 @@ mod tests {
         stream
             .feed(event(&json!({"candidates":[{"finishReason":"STOP"}]})).as_bytes())
             .unwrap();
+        assert_eq!(stream.finish().unwrap(), "{}");
+    }
+
+    #[test]
+    fn a_final_chunk_may_carry_content_without_parts() {
+        let mut stream = Stream::default();
+        for value in [
+            json!({"candidates":[{"content":{"role":"model","parts":[{"text":"{}"}]}}]}),
+            json!({"candidates":[{"content":{"role":"model"},"finishReason":"STOP"}]}),
+        ] {
+            stream.feed(event(&value).as_bytes()).unwrap();
+        }
         assert_eq!(stream.finish().unwrap(), "{}");
     }
 
