@@ -21,7 +21,16 @@ confidence-threshold = 0.8
 
 [bans]
 deny = [
+    { crate = "aes", reason = "aws-lc-rs is the only cryptography implementation" },
+    { crate = "cbc", reason = "aws-lc-rs is the only cryptography implementation" },
     { crate = "chrono", reason = "The dormant serde_with option must stay out of every compiled TwentyQ dependency graph" },
+    { crate = "hmac", wrappers = ["google-cloud-auth"], reason = "direct cryptography uses aws-lc-rs; google-cloud-auth signs with RustCrypto" },
+    { crate = "native-tls", reason = "aws-lc-rs is the only TLS crypto provider" },
+    { crate = "openssl", reason = "aws-lc-rs is the only TLS crypto provider" },
+    { crate = "openssl-sys", reason = "aws-lc-rs is the only TLS crypto provider" },
+    { crate = "ring", reason = "aws-lc-rs is the only cryptography implementation" },
+    { crate = "sha1", reason = "aws-lc-rs is the only cryptography implementation" },
+    { crate = "sha2", wrappers = ["google-cloud-auth"], reason = "direct cryptography uses aws-lc-rs; google-cloud-auth signs with RustCrypto" },
 ]
 multiple-versions = "deny"
 wildcards = "deny"
