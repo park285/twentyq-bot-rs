@@ -1,15 +1,11 @@
-use std::fs::File;
-use std::io::Read;
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
+use envutil::{FileAccess, read_protected};
 use google_cloud_auth::credentials::{
     Credentials, external_account, external_account_authorized_user, impersonated, service_account,
     user_account,
 };
-use rustix::fs::{Mode, OFlags};
 use serde_json::Value;
-use zeroize::Zeroizing;
 
 use super::Error;
 
@@ -20,24 +16,7 @@ fn read(path: &Path) -> Result<Value, Error> {
     if !path.is_absolute() {
         return Err(Error::Auth);
     }
-    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let file = File::from(rustix::fs::open(path, flags, Mode::empty()).map_err(|_| Error::Auth)?);
-    let metadata = file.metadata().map_err(|_| Error::Auth)?;
-    if !metadata.is_file()
-        || metadata.uid() != rustix::process::geteuid().as_raw()
-        || !matches!(metadata.mode() & 0o7777, 0o400 | 0o600)
-        || metadata.len() > MAX_BYTES
-    {
-        return Err(Error::Auth);
-    }
-    let mut data = Zeroizing::new(Vec::new());
-    let size = file
-        .take(MAX_BYTES + 1)
-        .read_to_end(&mut data)
-        .map_err(|_| Error::Auth)?;
-    if size as u64 > MAX_BYTES {
-        return Err(Error::Auth);
-    }
+    let data = read_protected(path, MAX_BYTES, FileAccess::OwnerOnly).map_err(|_| Error::Auth)?;
     jsonv::from_bytes(&data).map_err(|_| Error::Auth)
 }
 
