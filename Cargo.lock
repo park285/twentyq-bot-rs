@@ -943,7 +943,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.4.0"
-source = "git+https://github.com/park285/iris-client-rs.git?rev=9fe8ce5022011f0c2faaac604016e9e5b6bdcd7d#9fe8ce5022011f0c2faaac604016e9e5b6bdcd7d"
+source = "git+https://github.com/park285/iris-client-rs.git?rev=821b2bcf42f1f49acef0f6b29704dfa0d4e25af9#821b2bcf42f1f49acef0f6b29704dfa0d4e25af9"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -976,9 +976,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-gemini"
-version = "0.1.0"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a242a0eaafa0b7abf65d846caf6ddb1e68b2df17c06aa05313121493968181fe"
+checksum = "0ab757661c9b6c0e5bb2455c93b4481fd1fd68eddfde923fcb18d4d26644d6fd"
 dependencies = [
  "http",
  "serde",
@@ -988,9 +988,9 @@ dependencies = [
 
 [[package]]
 name = "iris-shared-h3"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b57a28da1825ed9cae551177cd35112d2ebc6bbf542cf0408be498085fa088dc"
+checksum = "a68f956dd7f2c15acd25bcab296e8ac8db8e0a99ace9565c870273e01f2f5d0d"
 dependencies = [
  "bytes",
  "h3",
@@ -998,6 +998,7 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
+ "iris-shared-envutil",
  "quinn",
  "rustix",
  "rustls",

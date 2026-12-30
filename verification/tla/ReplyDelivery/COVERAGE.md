@@ -129,7 +129,7 @@
 이미 저장한 대기 안내와 답장 조각의 본문 및 요청 ID는 게시나 롤백 때 다시 만들지 않습니다.
 렌더링 오류로 격리된 본답은 발송 대상에 추가하지 않습니다.
 런타임 정리와 통계 보존의 대기 시각은 서로 독립적이며 발송 상태를 변경하지 않습니다.
-`iris-client-rs` 0.4.0(`9fe8ce5022011f0c2faaac604016e9e5b6bdcd7d`)과 `iris-shared-h3` 0.4.0에서 전송 직전 기한 만료는 미발신입니다. `Accepted`는 SDK가 HTTP 202, 접수 성공, `queued`, 요청과 일치하는 방·종류, 유효한 요청 ID를 확인한 경우에만 적용합니다. 잘못된 영수증·미인식 사유·불완전한 오류 본문은 `LoseAck`입니다. 커서와 발송 ID를 보존하고 이미지 대체 문구를 보내지 않습니다.
+`iris-client-rs` 0.4.0(`821b2bcf42f1f49acef0f6b29704dfa0d4e25af9`)과 `iris-shared-h3` 0.4.1에서 전송 직전 기한 만료는 미발신입니다. `Accepted`는 SDK가 HTTP 202, 접수 성공, `queued`, 요청과 일치하는 방·종류, 유효한 요청 ID를 확인한 경우에만 적용합니다. 잘못된 영수증·미인식 사유·불완전한 오류 본문은 `LoseAck`입니다. 커서와 발송 ID를 보존하고 이미지 대체 문구를 보내지 않습니다.
 `FailedBeforeHandoff`는 별도 사유 없는 직접 409 `CLIENT_REQUEST_ID_FAILED`만 나타냅니다. `TerminalFailure`는 세대를 모두 쓴 실패와 모든 세대의 방 미참여를 ID 변경이나 대체 발송 없이 종료합니다. `RetryAbsentRoom`은 방 미참여 후에도 `due`로 되돌려 `NoUnprovenReissue`를 위반합니다. `src/runtime/tests.rs`에서 실제 H3 응답의 방 미참여와 미인식 사유를 각각 SQLite의 `dead`, `outcome_unknown`으로 확인합니다.
 SDK 내부의 인증 갱신이나 H3 재연결은 발송함에서 답장 ID를 재발급하는 전이가 아닙니다.
 
