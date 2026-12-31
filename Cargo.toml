@@ -22,18 +22,18 @@ http-body = "1.1.0"
 http-body-util = "0.1.5"
 httputil = { package = "iris-shared-httputil", version = "0.2.3" }
 hyper = { version = "1.13.1", default-features = false, features = ["server", "http1"] }
-hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
+hyper-util = { version = "0.1.23", default-features = false, features = ["tokio"] }
 ipnet = "2.12.3"
 iris-h3 = { package = "iris-shared-h3", version = "0.4.1" }
 google-cloud-auth = { version = "1.20.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "821b2bcf42f1f49acef0f6b29704dfa0d4e25af9" }
+iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "399cf4974c84525d0da5912206d6c1a6b65d64ff" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.2" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.158", features = ["float_roundtrip"] }
 sqlitedb = { package = "iris-shared-sqlitedb", version = "0.3.4" }
 templates = { package = "iris-shared-templates", version = "0.1.1" }
 templates-sqlite = { package = "iris-shared-templates-sqlite", version = "0.1.2" }
@@ -41,7 +41,7 @@ thiserror = "2.0.27"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
-workercontract = { package = "iris-shared-workercontract", version = "0.2.4" }
+workercontract = { package = "iris-shared-workercontract", version = "0.2.6" }
 uuid = { version = "1.30.0", features = ["v4"] }
 yaml_serde = "0.10.7"
 
