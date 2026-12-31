@@ -79,7 +79,7 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 
 ## 주제 선택과 분류 단서
 
-`src/bot.rs`의 게임 시작은 최근 기록을 읽은 뒤 로컬 문제를 고릅니다. 세부 분류를 지정했는데 후보가 없으면 외부 호출 전에 끝냅니다. 일반 게임의 후보 생성은 기존처럼 `begin_model` 이후에만 실행합니다. `src/model.rs`는 화면에 표시한 세부 분류를 판정 입력에 포함하고 `src/vertex.rs`는 같은 이름을 힌트 질문 생성 입력에 넣습니다. 호출 표식과 임대 확인, 호출 횟수, 정산 순서는 유지합니다.
+`src/bot.rs`의 게임 시작은 최근 기록을 읽은 뒤 기본 설정에서는 로컬 문제를 먼저 고릅니다. 세부 분류를 지정했는데 후보가 없으면 외부 호출 전에 끝냅니다. 일반 게임의 후보 생성은 기존처럼 `begin_model` 이후에만 실행합니다. `src/model.rs`는 화면에 표시한 세부 분류를 판정 입력에 포함하고 `src/vertex.rs`는 같은 이름을 힌트 질문 생성 입력에 넣습니다. 호출 표식과 임대 확인, 정산 순서는 유지합니다.
 
 분류별 후보 수와 추첨, 표시 문구는 상태 모델의 범위 밖입니다. `src/topics/tests.rs`에서 후보 소진과 단서 범위를, `src/store/tests/flow.rs`에서 새 게임과 재개의 단서 일치를 확인합니다.
 
@@ -133,3 +133,11 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 2차 심사에서 Google이 안전 정책으로 응답을 막으면 `src/vertex/review.rs`가 오류 대신 정책 차단으로 완결합니다. `ReviewReturn`의 `error`에서 `notPlayable`로 옮긴 것이며, 두 결과 모두 점수를 주지 않고 다시 요청하지 않습니다. 출력 토큰 상한에서 잘린 응답은 계속 `error`이고 지표만 `truncated`로 나눕니다. `src/decisions.rs`는 400 응답의 본문을 읽지 못해도 상태 코드를 유지합니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. `src/vertex/tests.rs`에서 차단 사유별 결과를, `src/decisions/tests/transport.rs`에서 상태 코드를 확인합니다. 기준 커밋 `246f8d1` 위의 작업본에서 정상 설정과 반례를 대조했습니다.
 
 `src/vertex/stream.rs`는 스트림 분리를, `src/decisions/response.rs`는 400 본문 해석을 `iris-shared-gemini` 0.1.2에 맡깁니다. 스트림의 `event`·`id`·`retry` 줄과 데이터가 빈 이벤트는 오류로 처리하지 않고 건너뜁니다. 끝이 잘린 이벤트와 1MiB 초과는 전처럼 오류입니다. 400 본문에 안전 차단 코드가 있으면 다른 필드의 형식이 달라도 정책 차단으로 봅니다. 정책 차단과 오류는 모두 점수를 주지 않고 다시 요청하지 않습니다. `src/runtime/config.rs`는 HTTP/3 연결 256개 가운데 한 주소에 64개까지만 허용하며, 초과한 연결은 요청을 받기 전에 거절합니다. `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. 기준 커밋 `631f5f0` 위의 작업본에서 정상 설정과 반례를 대조했습니다.
+
+`iris-shared-llm`으로 옮긴 뒤에도 Gemini 스트림과 400 응답의 처리 기준은 위와 같습니다. `TOPIC_PROVIDER=openai|anthropic`을 명시하면 내장 후보가 남아 있어도 일반·대분류 새 게임은 `Reserve` 이후 `src/vertex/topic.rs`에서 해당 공급자에 한 번 요청합니다. 게임 재개와 중분류 지정에는 요청하지 않습니다. 주제 선택 방식과 사용량 집계는 모델 밖입니다. `src/store/tests/flow/topics.rs`에서 서명한 시작 명령부터 결과 저장, 호출 중단 후 인수 시 재호출 없이 격리하는 경로를 확인합니다. `src/vertex/topic/tests.rs`에서 기한 만료, 거절, 잘린 응답, 잘못된 후보가 다른 호출로 이어지지 않는지 대조합니다. 판정·힌트·2차 심사는 공급자를 바꾸지 않습니다.
+
+`src/topics/groups.rs`는 잘못된 분류가 섞인 외부 출제 요청을 `Reserve` 전에 걸러 냅니다. `src/topics/generated.rs`의 후보 검증 실패는 재호출 없이 끝납니다. 목록 밖 주제의 이름과 장소 구분은 기존 완료 문답·실패 기록의 저장점에 함께 쓰며 별도 쓰기나 재시도를 추가하지 않습니다. `src/store/tests/flow/generated.rs`와 `src/store/tests/flow/failed_properties/playback.rs`에서 정답과 포기, 실패의 저장·내보내기·재생을 확인합니다. 별칭과 재현 자료의 내용은 모델 밖이며 호출 표식·임대·정산의 순서는 같습니다.
+
+`src/game.rs`와 `src/topics/generated.rs`는 같은 어미 규칙으로 기존 정답·최근 주제와 새 주제의 충돌을 검사합니다. `src/store/synonyms.rs`는 내장 추첨 전에 최근 주제에 연결된 대표명을, 생성 응답을 받은 뒤에는 후보와 최근 주제에 해당하는 동의어를 `src/store/queries/alias_candidates.sql`로 조회합니다. 생성 응답의 검사가 중단돼도 이미 기록한 호출 표식이 재호출을 막습니다. `Reserve`·`Invoke`·`Settle`의 순서와 임대 조건은 바뀌지 않습니다. `src/store/tests/flow/generated.rs`는 DB를 다시 열거나 요청 중에 동의어를 등록했을 때 중복을 거부하는지 확인합니다.
+
+`src/topics/replay.rs`는 재개한 판의 장소 구분이 목록과 충돌하면 완료 문답과 실패의 수집만 생략합니다. `src/store/tests/flow/failed_properties/playback.rs`는 오류 답장과 정상 승리 전적이 남는지 검사합니다. `src/runtime/tests/replay/collisions.rs`는 정답과 재현 문구의 충돌, 혼합 표기의 음절 수, 장소 구분 및 긴 이름의 실제 심사 횟수를 검사합니다. 수집 여부, 어미·동의어·장소 의미와 사용량의 누적 한도는 상태 모델 밖입니다.

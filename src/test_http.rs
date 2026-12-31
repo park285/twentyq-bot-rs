@@ -19,14 +19,22 @@ pub async fn serve_json_with(
 ) -> (String, Value) {
     let (mut stream, _) = listener.accept().await.unwrap();
     let (header, value) = read_request(&mut stream).await;
-    let body = reply(&value);
+    write_response(&mut stream, status, media, &reply(&value)).await;
+    (header, value)
+}
+
+pub async fn write_response(
+    stream: &mut tokio::net::TcpStream,
+    status: u16,
+    media: &str,
+    body: &str,
+) {
     let head = format!(
         "HTTP/1.1 {status} Mock\r\nContent-Type: {media}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(head.as_bytes()).await.unwrap();
     let _ = stream.write_all(body.as_bytes()).await;
-    (header, value)
 }
 
 pub async fn read_request(stream: &mut tokio::net::TcpStream) -> (String, Value) {

@@ -26,7 +26,7 @@ impl FailedProperty {
     }
 
     pub(in crate::store) fn read(data: &str) -> Result<Self, Error> {
-        let entry: Self = jsonv::from_str(data).map_err(|_| Error::InvalidData)?;
+        let mut entry: Self = jsonv::from_str(data).map_err(|_| Error::InvalidData)?;
         if !valid_hash(&entry.topic_sha256)
             || !playable(&entry.question)
             || entry.after >= crate::game::round::MAX_QUESTIONS
@@ -34,6 +34,11 @@ impl FailedProperty {
             || !entry.failure_v1.valid()
         {
             return Err(Error::InvalidData);
+        }
+        if let Some(topic) = entry.generated_topic_v1 {
+            entry.generated_topic_v1 = topic
+                .validated(entry.category, &entry.topic_sha256, true)
+                .map_err(|_| Error::InvalidData)?;
         }
         Ok(entry)
     }

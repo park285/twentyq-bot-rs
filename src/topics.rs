@@ -7,7 +7,10 @@ use crate::category::Category;
 use crate::command::TopicRequest;
 use crate::game::{PlaceKind, Topic, literal_key};
 
+mod generated;
 mod groups;
+pub(crate) mod replay;
+pub(crate) use generated::{playable_name, resolve_generated};
 pub(crate) use groups::selection;
 
 const SOURCES: [&str; 7] = [
@@ -177,10 +180,9 @@ impl Topic {
     }
 }
 
-#[derive(Clone)]
-struct AnswerOwner {
-    category: Category,
-    target: String,
+enum AnswerOwner {
+    Unique { index: usize, target: String },
+    Ambiguous(Vec<usize>),
 }
 
 #[derive(Default)]
@@ -188,23 +190,32 @@ struct Archive {
     active: Vec<Topic>,
     by_hash: BTreeMap<Category, BTreeMap<String, Topic>>,
     excluded: HashSet<(Category, String)>,
-    owners: HashMap<String, Option<AnswerOwner>>,
+    owners: HashMap<String, AnswerOwner>,
+    retired: HashSet<String>,
+    protected_prefixes: HashSet<String>,
 }
 
 static ARCHIVE: LazyLock<Archive> = LazyLock::new(archive);
 
 impl Archive {
     fn index_answers(&mut self, topic: &Topic) {
-        let owner = AnswerOwner {
-            category: topic.category,
-            target: literal_key(&topic.name),
-        };
+        let index = self.active.len();
+        let target = literal_key(&topic.name);
         for name in answer_names(topic) {
             self.owners
                 .entry(literal_key(name))
-                .and_modify(|entry| *entry = None)
-                .or_insert_with(|| Some(owner.clone()));
+                .and_modify(|entry| match entry {
+                    AnswerOwner::Unique { index: first, .. } => {
+                        *entry = AnswerOwner::Ambiguous(vec![*first, index]);
+                    }
+                    AnswerOwner::Ambiguous(indices) => indices.push(index),
+                })
+                .or_insert_with(|| AnswerOwner::Unique {
+                    index,
+                    target: target.clone(),
+                });
         }
+        self.active.push(topic.clone());
     }
 
     fn insert(&mut self, topic: Topic) {
@@ -222,9 +233,8 @@ fn archive() -> Archive {
     for source in SOURCES {
         for topic in read_topics(source).expect("embedded topic catalog must be valid") {
             if has_clear_scope(&topic) {
-                archive.active.push(topic.clone());
+                archive.index_answers(&topic);
             }
-            archive.index_answers(&topic);
             archive
                 .excluded
                 .extend(aliases(&topic).map(|name| (topic.category, literal_key(name))));
@@ -233,16 +243,36 @@ fn archive() -> Archive {
     }
     for topic in read_topics(RETIRED).expect("embedded topic archive must be valid") {
         archive
+            .retired
+            .extend(answer_names(&topic).map(literal_key));
+        archive
             .excluded
             .insert((topic.category, literal_key(&topic.name)));
         archive.insert(topic);
+    }
+    for key in archive.owners.keys().chain(&archive.retired) {
+        archive
+            .protected_prefixes
+            .extend(crate::game::literal_target_prefixes(key).map(str::to_owned));
     }
     archive
 }
 
 impl Catalog {
+    pub(crate) fn unlisted(key: &str) -> bool {
+        !ARCHIVE.owners.contains_key(key)
+    }
+
+    pub(crate) fn unlisted_keys(names: &[String]) -> HashSet<String> {
+        names
+            .iter()
+            .map(|name| literal_key(name))
+            .filter(|key| Self::unlisted(key))
+            .collect()
+    }
+
     pub(crate) fn ambiguous_target(key: &str) -> bool {
-        matches!(ARCHIVE.owners.get(key), Some(None))
+        matches!(ARCHIVE.owners.get(key), Some(AnswerOwner::Ambiguous(_)))
     }
 
     pub(crate) fn accepts_alias(category: Category, target: &str, alias: &str) -> bool {
@@ -251,8 +281,10 @@ impl Catalog {
         }
         match ARCHIVE.owners.get(alias) {
             None => true,
-            Some(Some(owner)) => owner.category == category && owner.target == target,
-            Some(None) => false,
+            Some(AnswerOwner::Unique { index, target: key }) => {
+                ARCHIVE.active[*index].category == category && key == target
+            }
+            Some(AnswerOwner::Ambiguous(_)) => false,
         }
     }
 

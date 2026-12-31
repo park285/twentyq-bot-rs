@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use gemini::decisions::BadRequest;
+use llm::gemini::decisions::BadRequest;
 use serde::{Deserialize, Serialize};
 
 use super::{

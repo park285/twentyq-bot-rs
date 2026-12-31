@@ -204,6 +204,15 @@ fn synonym_lookups(db: &Connection) -> Result<(), Error> {
     }
     let target = explain(db, include_str!("../queries/synonym_target.sql"), ["단일"])?;
     assert!(target.contains("synonym_alias_keys"), "{target}");
+    for key in ["a", "a4021", "별칭", "힣"] {
+        let plan = explain(db, include_str!("../queries/alias_candidates.sql"), [key])?;
+        assert!(
+            plan.contains("SEARCH")
+                && plan.contains("synonym_alias_keys")
+                && !plan.contains("TEMP B-TREE"),
+            "{plan}"
+        );
+    }
     let conflict = explain(
         db,
         include_str!("../queries/synonym_conflict.sql"),

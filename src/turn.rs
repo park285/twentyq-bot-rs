@@ -4,6 +4,7 @@ use crate::decisions::FailedJudgment;
 use crate::game::Scale;
 use crate::game::round::{Change, Round};
 use crate::scope::digest;
+use crate::topics::replay::GeneratedTopic;
 use serde::{Deserialize, Serialize};
 
 type FailedHistory = Vec<(String, Scale)>;
@@ -13,6 +14,8 @@ type FailedHistory = Vec<(String, Scale)>;
 pub struct FailedProperty {
     pub(crate) category: Category,
     pub(crate) topic_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) generated_topic_v1: Option<GeneratedTopic>,
     pub(crate) after: usize,
     pub(crate) history: Option<FailedHistory>,
     pub(crate) question: String,
@@ -21,7 +24,9 @@ pub struct FailedProperty {
 }
 
 impl FailedProperty {
-    pub(crate) fn new(round: &Round, question: &str, failure_v1: FailedJudgment) -> Self {
+    pub(crate) fn new(round: &Round, question: &str, failure_v1: FailedJudgment) -> Option<Self> {
+        let topic_sha256 = digest(round.topic.name.trim().as_bytes());
+        let generated_topic_v1 = GeneratedTopic::capture(&round.topic, &topic_sha256).ok()?;
         let history = round
             .questions
             .iter()
@@ -30,15 +35,16 @@ impl FailedProperty {
                 Some((q.question.clone(), q.answer))
             })
             .collect();
-        Self {
+        Some(Self {
             category: round.topic.category,
-            topic_sha256: digest(round.topic.name.trim().as_bytes()),
+            generated_topic_v1,
+            topic_sha256,
             after: round.questions.len(),
             history,
             question: question.into(),
             chain: false,
             failure_v1,
-        }
+        })
     }
 }
 use crate::scope::Scope;

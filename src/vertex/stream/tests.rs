@@ -71,6 +71,22 @@ fn a_final_chunk_may_carry_content_without_parts() {
 }
 
 #[test]
+fn google_token_counters_saturate_independently() {
+    let totals = super::super::metrics::Totals::default();
+    for total in [u64::MAX, 1] {
+        let mut stream = Stream::default();
+        let usage = json!({"usageMetadata":{"promptTokenCount":7,"totalTokenCount":total}});
+        stream.feed(event(&usage).as_bytes()).unwrap();
+        totals.record(stream.usage);
+    }
+    let mut text = String::new();
+    totals.render(&mut text, "vertex").unwrap();
+    assert!(text.contains("twentyq_vertex_tokens_total 18446744073709551615\n"));
+    assert!(text.contains("twentyq_vertex_input_tokens_total 14\n"));
+    assert!(text.contains("twentyq_vertex_observed_usage_total 2\n"));
+}
+
+#[test]
 fn cumulative_usage_counts_only_the_latest_observation_per_request() {
     let totals = super::super::metrics::Totals::default();
     totals.start();

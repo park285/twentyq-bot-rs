@@ -1,6 +1,10 @@
 use super::*;
+use crate::command::Question;
 use crate::decisions::tests::{answer, guess};
+use crate::game::round::{Next, Round};
 use crate::test_http::serve_json;
+use crate::topics::replay::GeneratedTopic;
+use crate::vertex::question_from;
 
 pub(super) struct Driver<'a> {
     client: WebhookClient,
@@ -9,6 +13,7 @@ pub(super) struct Driver<'a> {
     store: &'a Store,
     step: usize,
     checks: Option<&'a checks::Checks>,
+    generated: Option<&'a GeneratedTopic>,
     calls: Calls,
 }
 
@@ -26,6 +31,7 @@ impl<'a> Driver<'a> {
             store,
             step: 0,
             checks: None,
+            generated: None,
             calls: Calls::default(),
         }
     }
@@ -111,13 +117,25 @@ impl<'a> Driver<'a> {
         self.calls.properties += 1;
     }
 
-    async fn wrong(&mut self, actor: usize, index: usize, target: &str) {
-        let name = self.checks.map_or_else(
-            || format!("연습용 오답 {actor}-{index}"),
-            |c| c.wrong.clone(),
-        );
+    async fn round(&self) -> Round {
+        let id = crate::scope::Scope::new("room", Some("100")).unwrap().id();
+        self.store
+            .round(id, "observer".into())
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    async fn wrong(&mut self, actor: usize, index: usize, target: &str, round: &Round) {
+        let synthetic;
+        let name = if let Some(checks) = self.checks {
+            &checks.wrong
+        } else {
+            synthetic = wrong_name(round, actor, index);
+            &synthetic
+        };
         let id = self.send(actor, &format!("정답 {name}")).await;
-        self.reject(&name, index, target).await;
+        self.reject(name, index, target).await;
         assert!(self.receive(&id).await.contains("정답이 아닙니다"));
         if index == 0 {
             self.check_cooldown(actor).await;
@@ -154,7 +172,7 @@ impl<'a> Driver<'a> {
         assert_eq!(request["model"], decisions::MODEL);
         let input: Value = jsonv::from_str(request["input"].as_str().unwrap()).unwrap();
         if let Some(answer) = request["questions"].get("answer") {
-            verify_place_rules(&answer["instructions"], &input);
+            verify_place_rules(&answer["instructions"], &input, self.generated);
         }
         input
     }
@@ -184,7 +202,11 @@ impl<'a> Driver<'a> {
             data.eq(input),
             "review must receive only the original input"
         );
-        verify_place_rules(&request["systemInstruction"]["parts"][0]["text"], input);
+        verify_place_rules(
+            &request["systemInstruction"]["parts"][0]["text"],
+            input,
+            self.generated,
+        );
         self.calls.reviews += 1;
     }
 
@@ -204,7 +226,7 @@ impl<'a> Driver<'a> {
 
     async fn finish(&mut self, game: &Game, target: &str) {
         if let Some(winner) = game.players.iter().position(|p| p.won) {
-            let id = if game.players[winner].wrong > 0 {
+            let id = if game.reviewed_win() {
                 self.quoted_answer(winner, target).await
             } else {
                 self.send(winner, &format!("정답 {target}")).await
@@ -288,9 +310,13 @@ impl<'a> Driver<'a> {
     }
 
     async fn wrong_guesses(&mut self, game: &Game, target: &str) {
+        if game.wrong() == 0 {
+            return;
+        }
+        let round = self.round().await;
         for (index, players) in game.guess_rounds().enumerate() {
             for actor in players {
-                self.wrong(actor, index, target).await;
+                self.wrong(actor, index, target, &round).await;
             }
             self.store.advance_replay_clock();
         }
@@ -307,12 +333,14 @@ impl<'a> Driver<'a> {
     }
 
     async fn hint(&mut self, actor: usize) -> String {
+        let candidates = hint_candidates(&self.round().await);
         let id = self.send(actor, "힌트").await;
-        serve_hint_question(&self.models).await;
+        let expected = serve_hint_candidates(&self.models, &candidates).await;
         let exhausted = self.calls.properties == crate::game::round::MAX_QUESTIONS;
         let (headers, request) =
             crate::test_http::serve_json_with(&self.models, 200, "application/json", |request| {
                 let count = request["questions"].as_object().unwrap().len() / 2;
+                assert_eq!(count, expected);
                 let other = if exhausted { "other" } else { "no" };
                 let mut choices = [("play", other, 1.0); 4];
                 choices[0].1 = "yes";
@@ -324,18 +352,20 @@ impl<'a> Driver<'a> {
         let first = judged
             .get("question")
             .unwrap_or_else(|| &judged["candidates"]["q1"]);
-        let hint = format!("{} → 예", first.as_str().unwrap());
+        assert_eq!(first, &candidates[0]);
+        let hint = format!("{} → 예", candidates[0]);
         check_wait_and_reply(&mut self.replies, "100", &id, &hint).await;
         hint
     }
 
     pub(super) async fn run(
         mut self,
-        game: &Game,
+        game: &'a Game,
         target: &str,
         checks: Option<&'a checks::Checks>,
     ) -> Calls {
         self.checks = checks;
+        self.generated = game.generated_topic_v1.as_ref();
         let (starter, hint) = game.roles().unwrap();
         self.start(game, starter).await;
         self.turns(game, target, hint).await;
@@ -344,6 +374,39 @@ impl<'a> Driver<'a> {
         assert!(self.replies.try_recv().is_err());
         self.calls
     }
+}
+
+pub(super) fn requires_verification(round: &Round, name: &str) -> bool {
+    matches!(
+        round.classify(Question::Guess(name), |_| false),
+        Some((body, Next::Verify)) if body == name && !crate::guard::blocks(body)
+    )
+}
+
+fn wrong_name(round: &Round, actor: usize, index: usize) -> String {
+    let mut name = format!("연습용 오답 {actor}-{index}");
+    for _ in 0..=crate::topics::answer_names(&round.topic).count() {
+        if requires_verification(round, &name) {
+            return name;
+        }
+        name.push_str("-0");
+    }
+    panic!("no distinct replay guess")
+}
+
+fn hint_candidates(round: &Round) -> [String; HINT_CANDIDATES.len()] {
+    let history = round.recent();
+    let alternatives = (1..=history.len() + HINT_CANDIDATES.len()).flat_map(|n| {
+        [
+            format!("{n}킬로그램보다 무겁나요?"),
+            format!("{n}미터를 넘습니까?"),
+        ]
+    });
+    let mut candidates = HINT_CANDIDATES
+        .iter()
+        .filter_map(|q| question_from(q, round, &history).ok())
+        .chain(alternatives.filter_map(|q| question_from(&q, round, &history).ok()));
+    std::array::from_fn(|_| candidates.next().expect("no distinct replay hint"))
 }
 
 fn continuation<'a>(piece: &'a Value, id: &str, chunk: usize) -> &'a str {
@@ -388,7 +451,7 @@ fn verify_recorded_status(script: &Transcript, i: usize, text: &str, shown_hint:
     );
 }
 
-fn verify_place_rules(instructions: &Value, input: &Value) {
+fn verify_place_rules(instructions: &Value, input: &Value, generated: Option<&GeneratedTopic>) {
     let applies = input["category"] == "place" && input.get("question").is_some();
     assert_eq!(
         instructions
@@ -397,7 +460,11 @@ fn verify_place_rules(instructions: &Value, input: &Value) {
             .contains(include_str!("../../../game/place_rules.txt")),
         applies
     );
-    if applies {
+    if applies && let Some(topic) = generated {
+        assert_eq!(input["target"], topic.name);
+        assert_eq!(input["place_kind"], json!(topic.place_kind));
+        assert!(input.get("details").is_none());
+    } else if applies {
         let hash = crate::scope::digest(input["target"].as_str().unwrap().as_bytes());
         let topic = crate::topics::Catalog::archived_topic(Category::Place, &hash).unwrap();
         assert_eq!(input["place_kind"], topic.details["place_kind"]);

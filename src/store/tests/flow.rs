@@ -747,6 +747,7 @@ async fn room_report_groups_accounts_and_uses_their_latest_display_name() {
 }
 
 mod failed_properties;
+mod generated;
 mod review;
 
 async fn review_bot(store: &Arc<Store>) -> (Bot, TcpListener, TcpListener) {
@@ -917,6 +918,7 @@ async fn legacy_three_player_ballot_with_two_approvals_loads_and_finishes_cleanl
 mod recovery;
 mod reports;
 mod templates;
+mod topics;
 
 #[tokio::test]
 async fn repeated_guesses_use_one_body_for_scoring_and_the_provider() {
@@ -1132,7 +1134,7 @@ async fn a_catalog_alias_wins_locally_and_keeps_the_representative_in_history() 
     let (_temp, store) = setup().await;
     let (mut game, _, _) = review_bot(&store).await;
     let hash = crate::scope::digest("초밥".as_bytes());
-    game.pin_replay_topic(Category::Food, Some(&hash), vec![]);
+    game.pin_replay_topic(Category::Food, Some(&hash), None, vec![]);
     local(&store, &game, "start", "/스자 시작 음식", "a").await;
     let round = store
         .round(SCOPE.into(), "a".into())
@@ -1170,7 +1172,7 @@ async fn a_registered_alias_with_punctuation_wins_without_an_external_decision()
     use crate::store::api::{Registration, Write};
     let (_temp, store) = setup().await;
     let (mut game, _) = bot(&store, &[]).await;
-    game.pin_replay_topic(crate::category::Category::Organism, None, vec![]);
+    game.pin_replay_topic(crate::category::Category::Organism, None, None, vec![]);
     local(&store, &game, "start", "/스자 시작 생물", "a").await;
     let round = store
         .round(SCOPE.into(), "a".into())

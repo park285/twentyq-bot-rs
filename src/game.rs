@@ -65,6 +65,37 @@ pub(crate) fn literal_key(value: &str) -> String {
     key
 }
 
+fn unpunctuated(key: &str) -> &str {
+    key.trim_end_matches(['?', '!'])
+}
+
+fn matching_suffix(target: &str, ending: &str) -> bool {
+    matches!(
+        ending,
+        "" | "인가요" | "입니까" | "이에요" | "예요" | "이야"
+    ) || (ending == "야" && crate::command::ends_in_vowel(target))
+}
+
+pub(crate) fn literal_collision(left: &str, right: &str) -> bool {
+    let (target, guess) = if left.len() <= right.len() {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    guess
+        .strip_prefix(target)
+        .is_some_and(|suffix| matching_suffix(target, unpunctuated(suffix)))
+}
+
+pub(crate) fn literal_target_prefixes(key: &str) -> impl Iterator<Item = &str> {
+    let stem = unpunctuated(key);
+    key.char_indices().skip(1).filter_map(move |(end, _)| {
+        let target = &key[..end];
+        let ending = stem.get(end..).unwrap_or_default();
+        matching_suffix(target, ending).then_some(target)
+    })
+}
+
 struct LiteralGuess<'a> {
     raw: &'a str,
     key: String,
@@ -91,13 +122,7 @@ impl<'a> LiteralGuess<'a> {
         if suffix.is_empty() {
             return Some(self.raw);
         }
-        let ending = suffix.trim_end_matches(['?', '!']);
-        if self.separated
-            || !(matches!(
-                ending,
-                "" | "인가요" | "입니까" | "이에요" | "예요" | "이야"
-            ) || (ending == "야" && crate::command::ends_in_vowel(&target)))
-        {
+        if self.separated || !matching_suffix(&target, unpunctuated(suffix)) {
             return None;
         }
         let boundary = self

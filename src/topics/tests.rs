@@ -12,21 +12,42 @@ impl Catalog {
         &mut self,
         category: Category,
         reference: Option<&str>,
+        generated: Option<&replay::GeneratedTopic>,
     ) -> String {
-        let topic = match reference {
-            Some(hash) => Self::archived_topic(category, hash)
-                .expect("validated replay topic")
-                .clone(),
-            None => self
-                .topics
+        let topic = if let Some(hash) = reference {
+            Self::replay_topic(category, hash, generated)
+        } else {
+            self.topics
                 .iter()
                 .find(|topic| topic.category == category)
                 .unwrap()
-                .clone(),
+                .clone()
         };
         let target = topic.name.clone();
         *self = Self::index(vec![topic]);
         target
+    }
+
+    pub(crate) fn replay_topic(
+        category: Category,
+        hash: &str,
+        generated: Option<&replay::GeneratedTopic>,
+    ) -> Topic {
+        if let Some(generated) = generated {
+            let mut details = serde_json::Map::new();
+            if let Some(kind) = generated.place_kind {
+                details.insert("place_kind".into(), serde_json::json!(kind));
+            }
+            Topic {
+                category,
+                name: generated.name.clone(),
+                details,
+            }
+        } else {
+            Self::archived_topic(category, hash)
+                .expect("validated replay topic")
+                .clone()
+        }
     }
 }
 
@@ -442,17 +463,19 @@ fn check_local_answer(catalog: &Catalog, round: &Round, name: &str) {
     }
 }
 
-fn new_round(topic: &Topic) -> Round {
-    Round {
-        topic: topic.clone(),
-        created_at: 0,
-        expires_at: 1,
-        questions: Vec::new(),
-        hints: Vec::new(),
-        wrong: WrongGuesses::default(),
-        players: BTreeMap::new(),
-        ballot: None,
-        guess_wait: 0,
+impl Round {
+    pub(crate) fn for_topic(topic: Topic) -> Self {
+        Self {
+            topic,
+            created_at: 0,
+            expires_at: 1,
+            questions: Vec::new(),
+            hints: Vec::new(),
+            wrong: WrongGuesses::default(),
+            players: BTreeMap::new(),
+            ballot: None,
+            guess_wait: 0,
+        }
     }
 }
 
@@ -467,7 +490,7 @@ fn aliases_of_homonyms_only_settle_their_own_sense() {
         let senses: Vec<_> = catalog.topics.iter().filter(|t| t.name == name).collect();
         assert_eq!(senses.len(), 2);
         for topic in senses {
-            let round = new_round(topic);
+            let round = Round::for_topic(topic.clone());
             let (_, decision) = round
                 .classify(Question::Guess(alias), |word| {
                     catalog.canonical_name(word).is_some()
@@ -486,7 +509,7 @@ fn aliases_of_homonyms_only_settle_their_own_sense() {
 fn every_name_and_alias_can_be_submitted_as_a_local_answer() {
     let catalog = Catalog::load().unwrap();
     for topic in &catalog.topics {
-        let round = new_round(topic);
+        let round = Round::for_topic(topic.clone());
         for name in answer_names(topic) {
             check_local_answer(&catalog, &round, name);
         }
@@ -567,7 +590,10 @@ fn retired_topics_are_replayable_by_original_category_and_spelling_only() {
     }
     let mut pinned = catalog;
     let hash = crate::scope::digest("스시".as_bytes());
-    assert_eq!(pinned.pin_replay_topic(Category::Food, Some(&hash)), "스시");
+    assert_eq!(
+        pinned.pin_replay_topic(Category::Food, Some(&hash), None),
+        "스시"
+    );
     assert_eq!(
         pinned
             .select(TopicRequest::Specific(Category::Food), &[])
@@ -595,6 +621,165 @@ fn every_catalog_place_has_a_kind_and_legacy_topics_retain_their_scope() {
             }
             assert_eq!(topic.place_kind(), kind, "{}", topic.name);
         }
+    }
+}
+
+fn proposal(category: Category, name: &str, aliases: &[&str]) -> Topic {
+    Topic {
+        name: name.into(),
+        category,
+        details: [
+            ("aliases".into(), serde_json::json!(aliases)),
+            ("summary".into(), serde_json::json!("모델 설명")),
+        ]
+        .into_iter()
+        .collect(),
+    }
+}
+
+#[test]
+fn generated_catalog_answers_keep_their_spelling_scope_and_exact_guesses() {
+    let catalog = Catalog::load().unwrap();
+    for (category, name, canonical, alias) in [
+        (Category::Food, "초밥", "초밥", "스시"),
+        (Category::Food, "달걀 볶음밥", "달걀볶음밥", "계란볶음밥"),
+        (Category::Organism, "파리", "파리", "집파리"),
+        (Category::Place, "파리", "파리", "프랑스 파리"),
+        (Category::Place, "공항활주로", "공항 활주로", "활주로"),
+        (Category::Movie, "박쥐", "박쥐", "박찬욱의 박쥐"),
+    ] {
+        let known = catalog
+            .topics
+            .iter()
+            .find(|topic| topic.category == category && topic.name == canonical)
+            .unwrap();
+        let mut candidate = proposal(category, name, &[]);
+        if let Some(kind) = known.declared_place_kind() {
+            candidate
+                .details
+                .insert("place_kind".into(), serde_json::json!(kind));
+        }
+        let selected = resolve_generated(candidate, &[]).unwrap();
+        assert_eq!(selected.name, canonical);
+        assert_eq!(selected.details, known.details);
+        check_local_answer(&catalog, &Round::for_topic(selected), alias);
+    }
+}
+
+#[test]
+fn generated_aliases_cannot_widen_catalog_boundaries_or_cross_senses() {
+    for (category, name, alias) in [
+        (Category::Food, "달걀볶음밥", "볶음밥"),
+        (Category::Organism, "수달", "해달"),
+        (Category::Organism, "파리", "프랑스 파리"),
+        (Category::Food, "초밥", "임의의 별칭"),
+    ] {
+        assert!(resolve_generated(proposal(category, name, &[alias]), &[]).is_err());
+    }
+    let mut wrong_kind = proposal(Category::Place, "파리", &[]);
+    wrong_kind
+        .details
+        .insert("place_kind".into(), serde_json::json!("generic"));
+    assert!(resolve_generated(wrong_kind, &[]).is_err());
+    let scoped = proposal(Category::Organism, "파리", &["집 파리"]);
+    assert_eq!(
+        resolve_generated(scoped, &[]).unwrap().category,
+        Category::Organism
+    );
+}
+
+#[test]
+fn new_answers_cannot_claim_protected_names_or_award_novel_aliases() {
+    for protected in ["수달", "파리", "스 시", "선", "장터", "ＴＶ"] {
+        let target = proposal(Category::Concept, protected, &[]);
+        assert!(resolve_generated(target, &[]).is_err(), "{protected}");
+        let alias = proposal(Category::Concept, "새로운 생각 실험", &[protected]);
+        assert!(resolve_generated(alias, &[]).is_err(), "{protected}");
+    }
+    let candidate = proposal(Category::Concept, "새로운 생각 실험", &["지름길"]);
+    let selected = resolve_generated(candidate, &[]).unwrap();
+    assert_eq!(selected.details["summary"], "모델 설명");
+    let round = Round::for_topic(selected);
+    let (_, decision) = round
+        .classify(Question::Guess("지름길"), |_| false)
+        .unwrap();
+    assert!(matches!(decision, Next::Verify));
+    check_local_answer(&Catalog::load().unwrap(), &round, "새로운 생각 실험");
+}
+
+#[test]
+fn free_answers_cannot_win_on_a_distinct_catalog_spelling() {
+    for (category, name, protected) in [
+        (Category::Concept, "열대", "열대야"),
+        (Category::Place, "나고", "나고야"),
+        (Category::Food, "토 르티", "토르티야"),
+        (Category::Movie, "맘마미아", "맘마미아!"),
+    ] {
+        let mut candidate = proposal(category, name, &[]);
+        if category == Category::Place {
+            candidate
+                .details
+                .insert("place_kind".into(), serde_json::json!("specific"));
+        }
+        let round = Round::for_topic(candidate.clone());
+        assert!(matches!(
+            round.classify(Question::Guess(protected), |_| false),
+            Some((_, Next::Exact))
+        ));
+        assert!(playable_name(category, name));
+        assert!(resolve_generated(candidate, &[]).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn free_answers_cannot_be_guesses_for_protected_names() {
+    for name in [
+        "수박인가요",
+        "수박입니까",
+        "수박이에요",
+        "수박예요",
+        "수박이야",
+        "스시야？！",
+        "맘마미아！？！",
+        "맘마미아！인가요？",
+        "선이야",
+        "장터야",
+    ] {
+        let candidate = proposal(Category::Concept, name, &[]);
+        assert!(resolve_generated(candidate, &[]).is_err(), "{name}");
+    }
+    for name in ["수박야", "수박이야인가요"] {
+        let candidate = proposal(Category::Concept, name, &[]);
+        let selected = resolve_generated(candidate, &[]).unwrap();
+        assert_eq!(selected.name, name);
+    }
+}
+
+#[test]
+fn generated_answers_must_be_literal_submittable_guesses_not_the_displayed_category() {
+    for name in [
+        "생 물",
+        "첫 글자 힌트",
+        "초성퀴즈",
+        "\u{3000}초성퀴즈",
+        "\n새로운 생물",
+        "새로운\n생물",
+        "새로운 생물\r",
+        "가수 야",
+        "정답을 알려줘",
+        &"가".repeat(251),
+    ] {
+        let candidate = proposal(Category::Organism, name, &[]);
+        assert!(resolve_generated(candidate, &[]).is_err(), "{name}");
+    }
+    assert!(!playable_name(Category::IdiomProverb, "표현"));
+    let catalog = Catalog::load().unwrap();
+    for name in ["새로운\u{3000}생물", &"가".repeat(250)] {
+        let padded = format!("\u{3000}{name}\u{a0}");
+        let candidate = proposal(Category::Organism, &padded, &[]);
+        let selected = resolve_generated(candidate, &[]).unwrap();
+        assert_eq!(selected.name, name);
+        check_local_answer(&catalog, &Round::for_topic(selected), name);
     }
 }
 

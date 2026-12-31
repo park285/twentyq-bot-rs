@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::model::Timeout;
 
 use envutil::{Env, SecretString};
-use gemini::endpoint::{API_KEY_HEADER, api_key_value};
+use llm::gemini::endpoint::{API_KEY_HEADER, api_key_value};
 use reqwest::header::{CONTENT_TYPE, HeaderValue};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};

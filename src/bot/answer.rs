@@ -40,9 +40,9 @@ impl PropertyTurn<'_> {
         if self.capture
             && let Some(failure) = evidence()
         {
-            plan.mutation.failed_property = Some(Box::new(
-                crate::store::replay::FailedProperty::new(self.round, self.text, failure),
-            ));
+            plan.mutation.failed_property =
+                crate::store::replay::FailedProperty::new(self.round, self.text, failure)
+                    .map(Box::new);
         }
         plan
     }

@@ -463,6 +463,13 @@ async fn serve_hint(listener: &TcpListener, decision: &Value) {
 }
 
 async fn serve_hint_question(listener: &TcpListener) -> usize {
+    serve_hint_candidates(listener, &HINT_CANDIDATES).await
+}
+
+async fn serve_hint_candidates(
+    listener: &TcpListener,
+    candidates: &[impl serde::Serialize + Sync],
+) -> usize {
     let mut count = 0;
     let (headers, request) = crate::test_http::serve_json_with(
         listener,
@@ -476,7 +483,7 @@ async fn serve_hint_question(listener: &TcpListener) -> usize {
                     .unwrap(),
             )
             .unwrap();
-            let output = json!({"questions": &HINT_CANDIDATES[..count]});
+            let output = json!({"questions": &candidates[..count]});
             let body = json!({"candidates":[{"content":{"parts":[{"text":output.to_string()}]},"finishReason":"STOP"}]});
             format!("data: {body}\n\n")
         },

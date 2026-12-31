@@ -79,12 +79,39 @@ fn with_parent(parent: Category, rest: &str) -> Option<Selection> {
     })
 }
 
+fn both_expression_groups(full: &str) -> bool {
+    matches!(full.trim_prefix("표현"), "사자성어속담" | "속담사자성어")
+}
+
+impl TopicRequest {
+    pub(crate) fn permits_external_draw(self, mut words: &[&str]) -> bool {
+        let Self::Specific(category) = self else {
+            return self == Self::Default;
+        };
+        let input = words;
+        while let Some((&word, rest)) = words.split_first() {
+            if let ["일상", "사물", tail @ ..] = words {
+                words = tail;
+                continue;
+            }
+            if matches!(word, "사자성어" | "속담")
+                || (word != "표현" && word.parse::<Category>().is_err())
+            {
+                return category == Category::IdiomProverb
+                    && both_expression_groups(&key(&input.concat()));
+            }
+            words = rest;
+        }
+        true
+    }
+}
+
 pub fn selection(words: &[&str]) -> Selection {
     if words.is_empty() {
         return (TopicRequest::Default, None);
     }
     let full = key(&words.concat());
-    if matches!(full.trim_prefix("표현"), "사자성어속담" | "속담사자성어") {
+    if both_expression_groups(&full) {
         return (TopicRequest::Specific(Category::IdiomProverb), None);
     }
     if let Some((category, label)) = group_name(&full) {
@@ -160,14 +187,14 @@ impl Catalog {
         })
     }
 
-    pub(crate) fn select_group(
+    pub(crate) fn select_group<'a>(
         &self,
         request: TopicRequest,
         group: Option<&str>,
-        excluded: &[String],
+        excluded: impl IntoIterator<Item = &'a String>,
     ) -> Option<&Topic> {
         let banned = excluded
-            .iter()
+            .into_iter()
             .filter_map(|name| self.canonical_name(name))
             .collect::<HashSet<_>>();
         let allowed = |i: usize| !banned.contains(self.topics[i].name.as_str());

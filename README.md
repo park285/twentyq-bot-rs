@@ -8,6 +8,8 @@ Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스�
 
 Linux에서 `rust-toolchain.toml`이 지정한 Rust 1.101.0을 사용합니다. 아래 명령은 Google이나 Iris에 요청을 보내지 않습니다. 처음 빌드할 때는 공개 크레이트를 내려받습니다.
 
+`iris-shared-llm` 0.1.0은 게시 전까지 `crates/iris-shared-llm`에 포함합니다. 별도의 `shared-rs` 체크아웃 없이 빌드할 수 있습니다. 사본은 직접 편집하지 않고 `shared-rs`의 `make llm-snapshot`으로 갱신합니다.
+
 ```sh
 rustup toolchain install
 cargo test --locked --all-targets
@@ -31,6 +33,8 @@ cargo run --locked --bin twentyq-state -- templates status "$PWD/state/templates
 ### 게임 기록 재현
 
 완료 기록이 있는 **격리된 백업 사본**에서 `twentyq-state export-games SNAPSHOT NEW_FILE`로 참가자별 집계를 내보낼 수 있습니다. 문답 수집을 켠 환경에서는 `export-replays`로 완료한 게임의 문답과 판정 경로를, `export-failures`로 속성 질문의 모델 오류를 따로 내보내 로컬에서 재생할 수 있습니다. [수집과 내보내기](docs/replay.md#문답-수집과-내보내기)에서 보관 기간, 개인정보 처리와 실행 명령을 확인하십시오.
+
+공개 목록에 없는 주제를 맞힌 게임은 집계 파일에 정답 이름이 그대로 들어갑니다. 문답·실패 파일에는 목록 밖 주제의 이름과 장소 구분도 들어갑니다. 외부에 공유하기 전에 내용을 검토하십시오.
 
 기본 Rust 테스트는 [합성 게임](tests/fixtures/replay.jsonl)과 [주제별 판정 사례](tests/fixtures/topic-checks.jsonl)를 함께 실행합니다. `make replay`는 비공개 `private/game-replay.jsonl`과 `private/topic-checks.jsonl`을 연결해 같은 절차를 실행합니다. [게임 재현 절차](docs/replay.md)에서 필요한 입력과 결과 해석 방법을 확인하십시오.
 
@@ -81,7 +85,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 ### 주제와 정답 범위
 
-[출제 목록](assets/topics)에는 7개 대분류와 16개 중분류에 걸쳐 6,758문제가 있습니다. 일반 게임에서도 시작과 재개, 현황에 대분류와 중분류를 화살표(`→`)로 구분해 함께 표시합니다. 예를 들어 ‘바이올린’의 첫 단서는 `[주제:사물 → 도구·문화·여가]`입니다. 악기인지, 줄을 켜서 소리를 내는지는 질문으로 알아냅니다.
+[출제 목록](assets/topics)에는 7개 대분류와 16개 중분류에 걸쳐 6,758문제가 있습니다. 내장 문제는 시작과 재개, 현황에 대분류와 중분류를 화살표(`→`)로 구분해 함께 표시합니다. 예를 들어 ‘바이올린’의 첫 단서는 `[주제:사물 → 도구·문화·여가]`입니다. 외부 모델이 내장 문제를 고르면 같은 단서와 정답 기준을 적용합니다. 목록에 없는 새 문제는 대분류만 표시합니다.
 
 | 대분류 | 문제 수 | 중분류 |
 |---|---:|---|
@@ -99,7 +103,7 @@ Q2 아시아에 있는 장소임? → 아니오
 
 ## 서버 실행
 
-서버는 `cargo run --release --locked --bin twentyq -- --serve`로 명시적으로 실행합니다. 서버를 실제 Iris와 연결하면 메시지가 전송되고 Google 사용료가 발생할 수 있습니다. 테스트에는 로컬 모의 서버, 임시 인증서와 합성 데이터만 사용합니다.
+서버는 `cargo run --release --locked --bin twentyq -- --serve`로 명시적으로 실행합니다. 서버를 실제 Iris와 연결하면 메시지가 전송되고 Google과 선택한 주제 생성 서비스에서 사용료가 발생할 수 있습니다. 테스트에는 로컬 모의 서버, 임시 인증서와 합성 데이터만 사용합니다.
 
 | 설정 | 의미 |
 |---|---|
@@ -110,7 +114,11 @@ Q2 아시아에 있는 장소임? → 아니오
 | `TWENTYQ_IRIS_BOT_TOKEN`, `TWENTYQ_IRIS_WEBHOOK_TOKEN` | 발송용 토큰과 HMAC v3 수신 토큰 |
 | `TWENTYQ_API_KEY`, `ADMIN_API_KEY` | 조회 및 관리용 `X-API-Key`. 서로 다른 값을 사용 |
 | `TWENTYQ_GEMINI_API_KEY` 또는 `GEMINI_API_KEY` | 두 이름 중 하나만 지정. Decisions와 기본 생성 경로가 이 키를 함께 사용 |
-| `LLM_PROVIDER` | 힌트 질문·주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Decisions API 사용 |
+| `LLM_PROVIDER` | 힌트 질문 생성·2차 심사·기본 주제 생성에 사용할 `gemini` (기본값) 또는 `vertex`. 1차 판정은 항상 Gemini Decisions API 사용 |
+| `TOPIC_PROVIDER` | 주제 후보 생성만 다른 서비스에 맡기려면 `openai` 또는 `anthropic` 지정. 생략하면 `LLM_PROVIDER`를 따르며 `gemini`와 `vertex`는 `LLM_PROVIDER`와 같은 값만 허용 |
+| `TOPIC_MODEL` | `openai` 또는 `anthropic`일 때만 필수. 각각 Responses 또는 Messages의 구조화 출력을 지원하는 모델 ID 지정. Google 경로에서는 설정하지 않음 |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | 선택한 주제 생성 서비스의 키 또는 해당 `_FILE` 경로. Google 키는 별도로 필요 |
+| `ANTHROPIC_WORKSPACE_ID` | `TOPIC_PROVIDER=anthropic`일 때만 지정할 수 있는 선택 항목 |
 | `TWENTYQ_REPLAY_CAPTURE` | 기본값 `false`. 켜면 완료한 게임의 문답과 판정 근거, 실패한 속성 질문과 오류 정보를 각각 21일간 보관합니다. 질문 본문에 개인정보가 포함될 수 있습니다 |
 | `TWENTYQ_REPLAY_CAPTURE_UNTIL` | 선택 사항. RFC 3339 시각에 새 기록 수집을 종료합니다. 생략하면 수집을 끌 때까지 유지합니다 |
 | `TWENTYQ_DECISION_REVIEW_ENABLED` | 기본값 `true`. 1차 판정의 신뢰도 부족·동률·미분류를 항상 LLM(`gemini-helium`)으로 한 번 심사해 완결합니다. `false`는 기동을 거부합니다 |
@@ -122,13 +130,17 @@ Q2 아시아에 있는 장소임? → 아니오
 
 토큰과 API 키는 각 이름 또는 `_FILE`을 붙인 파일 경로 중 하나만 설정합니다. 프로세스 환경이나 읽기 전용 마운트를 사용하고 실제 파일과 스냅샷은 Git 밖에 두십시오. 서버는 `.env`를 자동으로 읽지 않습니다. `TWENTYQ_REQUIRE_STATIC_SECRETS=true`는 로컬 API 인증 예외를 금지합니다. 웹훅 서명과 `X-Iris-Message-Id`는 항상 필요합니다.
 
+`TOPIC_PROVIDER=openai` 또는 `anthropic`을 명시하면 `/20q 시작`과 `/20q 시작 생물`처럼 중분류를 지정하지 않은 새 게임마다 선택한 서비스에 한 번 요청하며 비용이 발생할 수 있습니다. 요청한 분류와 제외할 분류·주제 목록만 보내고 힌트와 판정 기록은 보내지 않습니다. 거절, 시간 초과, 중복·부적격 응답에도 재시도하거나 다른 공급자나 내장 문제로 바꾸지 않습니다. 진행 중인 게임은 그대로 재개합니다. 중분류를 지정하거나 잘못된 분류를 입력하면 내장 목록에서만 고릅니다. 외부 공급자를 지정하지 않으면 기존처럼 내장 목록을 먼저 사용합니다.
+
 `SERVER_HOST`와 `SERVER_PORT`의 기본값은 `127.0.0.1`과 `40258`입니다. TCP HTTP/1은 루프백에서 상태와 API를 제공하고 `TWENTYQ_H3_ADDR`의 UDP HTTP/3은 기본적으로 같은 주소에서 웹훅·상태·API를 제공합니다. `POST /webhook/iris`는 HTTP/3에서만 받습니다. `GET /health`는 프로세스를, `GET /ready`는 종료 여부와 DB 접근을 확인합니다.
 
 `TWENTYQ_HEALTH_ADDR`에 별도 루프백 주소와 포트를 지정하면 API와 연결 한도를 공유하지 않는 `/health`와 `/ready` 전용 리스너를 엽니다. `twentyq --check-health`는 이 주소의 `/ready`가 HTTP 200을 반환할 때만 성공합니다. HTTP/3 연결은 외부에서 별도로 확인하십시오. HTTP/1 리스너는 연결 수락에 실패하면 표준 오류에 기록하고 5ms부터 최대 1초까지 간격을 늘리며 다시 시도합니다. 실패가 계속돼도 프로세스는 종료되지 않습니다. `--check-health`는 상태 확인 전용 리스너만 검사하므로 API와 지표 리스너의 장애는 표준 오류의 `HTTP/1 accept failed` 기록이나 해당 포트의 응답으로 확인하십시오.
 
 `GET /api/twentyq/riddles`는 `X-Session-Id`에 세션 키 원문을 UTF-8 바이트로 한 번만 전송합니다(방과 스레드는 각각 최대 256자, 제어문자 금지, 키 전체는 최대 2,068바이트). 예를 들어 `roomthread:v2:3:방:100`, `roomthread:v2:3:a/b:100`입니다. 헤더에서 `%`는 문자 그대로이며 URL 디코딩하지 않습니다. `GET /api/twentyq/stats/rooms/{room}/users/{user}`는 `X-User-Id`가 일치해야 합니다. 인증한 호출자의 신원을 신뢰할 수 있는 프록시에서 지정하십시오. [관리 API](docs/admin.md)는 별도 키를 사용하며 외부 HTTP/3에서는 기본적으로 차단되고 `TWENTYQ_ADMIN_H3_ENABLED=true`(32바이트 이상 `ADMIN_API_KEY` 필수)로만 허용합니다. `ADMIN_USER_IDS`는 채팅 관리자 명령에 적용합니다. 차단 목록은 `TWENTYQ_BLOCKED_USER_IDS`와 `TWENTYQ_BLOCKED_CHAT_IDS`, 방 허용 목록은 `TWENTYQ_ACCESS_ENABLED=true`와 `TWENTYQ_ALLOWED_CHAT_IDS`로 설정합니다.
 
-`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 리스너에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`이며 루프백 이외 주소에 바인딩하려면 `TWENTYQ_METRICS_ALLOW_NON_LOOPBACK=true`와 공백 없는 32바이트 이상의 `TWENTYQ_METRICS_AUTH_TOKEN`이 필요합니다. 모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 1차 판정에는 `twentyq_decisions_`, 추가 심사에는 `twentyq_review_`, 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
+`METRICS_ENABLED=true`일 때 `TWENTYQ_METRICS_AUTH_TOKEN`으로 보호된 `/metrics`와 `/diagnostics/workers`가 별도 리스너에 열립니다. `TWENTYQ_METRICS_ADDR`의 기본값은 `127.0.0.1:40259`이며 루프백 이외 주소에 바인딩하려면 `TWENTYQ_METRICS_ALLOW_NON_LOOPBACK=true`와 공백 없는 32바이트 이상의 `TWENTYQ_METRICS_AUTH_TOKEN`이 필요합니다. 사용자 ID·질문·정답·인증값을 지표에 넣지 않습니다.
+
+모델 사용량은 관측 횟수와 토큰 합계를 구분합니다. 1차 판정에는 `twentyq_decisions_`, 추가 심사에는 `twentyq_review_`, Google 생성 지표에는 설정에 따라 `twentyq_gemini_` 또는 `twentyq_vertex_` 접두사를 씁니다. 외부 주제 생성은 `twentyq_openai_` 또는 `twentyq_anthropic_`으로 따로 집계하며 서비스가 보고하지 않은 총 토큰 수는 추산하지 않습니다. 생성 토큰의 누적값이 64비트 부호 없는 정수의 한도에 이르면 해당 항목만 최댓값을 유지합니다.
 
 `/metrics`의 `twentyq_webhook_responses_total{status}`는 HTTP/3 `POST /webhook/iris` 처리기가 반환한 상태별 건수입니다. `twentyq_webhook_counter_start_timestamp_seconds`는 이 집계를 시작한 시각입니다. 수신함에 넣기 전의 인증·본문 검증 실패도 셉니다. 상태는 `200`, `400`, `401`, `408`, `413`, `415`, `503`, `other`로 구분합니다. 다른 경로·메서드와 HTTP/1 요청, 처리기에 도달하지 않은 연결 실패는 제외합니다.
 

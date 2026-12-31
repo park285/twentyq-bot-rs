@@ -4,6 +4,7 @@ use sqlitedb::rusqlite::{Connection, OpenFlags};
 
 mod capture;
 mod checks;
+mod collisions;
 mod driver;
 
 use crate::store::replay::{Game, Player, ResultKind, Transcript};
@@ -15,14 +16,28 @@ fn prior(question: &str, answer: &str) -> Value {
 impl Game {
     fn parse(line: &str) -> Result<Self, &'static str> {
         let game: Self = jsonv::from_str(line).map_err(|_| "invalid fields")?;
-        game.validate()?;
-        Ok(game)
+        game.validated()
+    }
+
+    pub(crate) async fn replay_export(line: &str) -> Self {
+        let game = Self::parse(line).unwrap();
+        run_game(0, &game, None).await;
+        game
+    }
+
+    fn reviewed_win(&self) -> bool {
+        self.players.iter().any(|p| p.won && p.wrong > 0)
+            && self
+                .generated_topic_v1
+                .as_ref()
+                .is_none_or(|topic| topic.name.chars().nth(248).is_none())
     }
 
     fn pin(&self, service: &mut Service) -> String {
         service.bot.pin_replay_topic(
             self.category,
             self.topic_sha256.as_deref(),
+            self.generated_topic_v1.as_ref(),
             self.transcript_v1
                 .iter()
                 .flat_map(|t| &t.questions)
@@ -93,7 +108,7 @@ impl Game {
                 Ok((row.get(0)?, row.get(1)?, row.get(2)?))
             })
             .unwrap();
-        let wins = u32::from(self.players.iter().any(|p| p.won && p.wrong > 0));
+        let wins = u32::from(self.reviewed_win());
         let rejected = u32::try_from(self.players.iter().filter(|p| p.wrong > 0).count()).unwrap();
         assert_eq!(
             saved,
@@ -209,7 +224,7 @@ async fn archived_games() {
         for (n, trial) in scripts.iter().enumerate() {
             labeled.add(run_game(n, &trial.game, Some(&trial.checks)).await);
         }
-        report_checks(scripts.len(), &labeled);
+        report_checks(&scripts, &labeled);
         println!(
             "topic_checks_elapsed_ms={}",
             check_start.elapsed().as_millis()
@@ -244,16 +259,17 @@ fn report_games(games: &[Game], calls: &Calls) {
     calls.report();
 }
 
-fn report_checks(topics: usize, calls: &Calls) {
+fn report_checks(scripts: &[checks::Trial], calls: &Calls) {
+    let topics = scripts.len();
+    let reviewed = scripts.iter().filter(|s| s.game.reviewed_win()).count();
     assert_eq!(calls.properties, topics * 3);
-    assert_eq!(calls.accepts, topics);
+    assert_eq!(calls.accepts, reviewed);
     assert_eq!(calls.rejects, topics);
-    assert_eq!(calls.reviews, topics * 5);
+    assert_eq!(calls.reviews, topics * 4 + reviewed);
     println!(
-        "topic_checks={} topics={topics} properties={} accepted={} rejected={}",
-        calls.properties + calls.accepts + calls.rejects,
+        "topic_checks={} topics={topics} properties={} accepted={topics} rejected={}",
+        topics * 5,
         calls.properties,
-        calls.accepts,
         calls.rejects
     );
     calls.report();
@@ -269,7 +285,7 @@ struct Calls {
 
 impl Calls {
     fn check(self, game: &Game, labeled: bool) {
-        let wins = usize::from(game.players.iter().any(|p| p.won && p.wrong > 0));
+        let wins = usize::from(game.reviewed_win());
         let first_wrong = game.players.iter().filter(|p| p.wrong > 0).count();
         assert_eq!(self.properties, game.questions());
         assert_eq!(self.rejects, game.wrong());
@@ -396,6 +412,7 @@ async fn replay_handles_a_last_hint_that_overlaps_the_topic_name() {
     let game = Game {
         category: Category::Concept,
         topic_sha256: Some(crate::scope::digest("표면장력".as_bytes())),
+        generated_topic_v1: None,
         result: ResultKind::Correct,
         players: vec![Player {
             questions: 40,
@@ -405,7 +422,7 @@ async fn replay_handles_a_last_hint_that_overlaps_the_topic_name() {
         hints: 1,
         transcript_v1: None,
     };
-    game.validate().unwrap();
+    let game = game.validated().unwrap();
     run_game(0, &game, None).await;
 }
 

@@ -212,10 +212,12 @@ impl Bot {
         &mut self,
         category: crate::category::Category,
         reference: Option<&str>,
+        generated: Option<&crate::topics::replay::GeneratedTopic>,
         limits: Vec<(f64, f64)>,
     ) -> String {
         self.decisions.replay_limits = limits;
-        self.catalog.pin_replay_topic(category, reference)
+        self.catalog
+            .pin_replay_topic(category, reference, generated)
     }
 
     pub(crate) async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
