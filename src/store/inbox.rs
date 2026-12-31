@@ -70,15 +70,6 @@ impl Store {
         self.build_webhook(prefix, key, NONCE_TIMEOUT)
     }
 
-    #[cfg(test)]
-    pub(super) fn fixture_webhook(
-        self: &Arc<Self>,
-        prefix: &str,
-        key: &SecretString,
-    ) -> Result<Handler<Inbox, Inbox>, BoxError> {
-        self.build_webhook(prefix, key, ADMISSION_TIMEOUT)
-    }
-
     fn build_webhook(
         self: &Arc<Self>,
         prefix: &str,
@@ -187,3 +178,6 @@ impl SetOnceNonceStore for Inbox {
         Ok(inserted.is_none())
     }
 }
+
+#[cfg(test)]
+mod tests;

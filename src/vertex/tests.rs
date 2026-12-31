@@ -3,6 +3,7 @@ use crate::test_http::serve_json;
 use google_cloud_auth::credentials::{CredentialsProvider, EntityTag};
 use google_cloud_auth::errors::CredentialsError;
 use http::{Extensions, HeaderMap, HeaderValue};
+use std::assert_matches;
 use tokio::net::TcpListener;
 
 #[derive(Debug)]
@@ -742,10 +743,10 @@ async fn review_declines_quota_errors_without_retry_or_provider_switch() {
         generator.review_property(check, Category::Organism, "{}"),
         serve_json(&listener, 429, "application/json", "{}")
     );
-    assert!(matches!(
+    assert_matches!(
         confirmed,
         Err(Error::Http(reqwest::StatusCode::TOO_MANY_REQUESTS))
-    ));
+    );
     let mut stats = String::new();
     generator.write_metrics(&mut stats).unwrap();
     assert!(stats.contains("twentyq_gemini_requests_total 1\n"));
@@ -792,7 +793,7 @@ async fn review_times_out_before_the_model_deadline() {
             "{}",
         )
         .await;
-    assert!(matches!(confirmed, Err(Error::Timeout)));
+    assert_matches!(confirmed, Err(Error::Timeout));
     let mut stats = String::new();
     generator.write_metrics(&mut stats).unwrap();
     assert!(stats.contains("twentyq_review_results_total{outcome=\"timeout\"} 1\n"));
@@ -807,7 +808,7 @@ async fn hint_uses_the_first_passing_candidate_from_a_single_request() {
     assert_eq!(result.unwrap().questions, vec!["밤에 활동하나요?"]);
     let rejected = json!({"questions":["고양이인가요?","정답 고양이","야옹이처럼 우나요?"]});
     let (result, _) = tokio::join!(client.hint_questions(&cat), serve(&listener, &rejected));
-    assert!(matches!(result, Err(Error::InvalidOutput)));
+    assert_matches!(result, Err(Error::InvalidOutput));
     let mut text = String::new();
     client.totals.render(&mut text, "vertex").unwrap();
     assert!(text.contains("twentyq_vertex_requests_total 2\n"));
@@ -879,7 +880,7 @@ async fn malformed_stream_records_only_the_latest_reported_usage() {
         client.send(json!({})),
         serve_json(&listener, 200, "text/event-stream", data),
     );
-    assert!(matches!(result, Err(Error::InvalidStream)));
+    assert_matches!(result, Err(Error::InvalidStream));
     let mut text = String::new();
     client.totals.render(&mut text, "vertex").unwrap();
     assert!(text.contains("twentyq_vertex_observed_usage_total 1\n"));
@@ -901,7 +902,7 @@ async fn hint_question_is_one_request_capped_by_the_hint_deadline() {
         result = client.hint_questions(&cat) => result,
         () = stall => unreachable!(),
     };
-    assert!(matches!(result, Err(Error::Timeout)));
+    assert_matches!(result, Err(Error::Timeout));
 }
 
 #[tokio::test]
@@ -991,4 +992,10 @@ async fn generated_places_supply_a_typed_scope_to_the_question_judge() {
     );
     value["category"] = json!("organism");
     assert!(matches!(topic_from(value), Err(Error::InvalidOutput)));
+}
+
+impl Vertex {
+    pub(super) async fn send(&self, request: Value) -> Result<String, Error> {
+        self.send_with(request, None).await
+    }
 }

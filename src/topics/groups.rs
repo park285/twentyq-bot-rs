@@ -84,10 +84,7 @@ pub fn selection(words: &[&str]) -> Selection {
         return (TopicRequest::Default, None);
     }
     let full = key(&words.concat());
-    if matches!(
-        full.strip_prefix("표현").unwrap_or(&full),
-        "사자성어속담" | "속담사자성어"
-    ) {
+    if matches!(full.trim_prefix("표현"), "사자성어속담" | "속담사자성어") {
         return (TopicRequest::Specific(Category::IdiomProverb), None);
     }
     if let Some((category, label)) = group_name(&full) {

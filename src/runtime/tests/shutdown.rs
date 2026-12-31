@@ -1,5 +1,6 @@
 use super::*;
 use iris_h3::Drained;
+use std::assert_matches;
 use tokio::runtime::{Builder, Runtime};
 
 #[test]
@@ -19,7 +20,7 @@ fn h3_shutdown_distinguishes_active_handlers_from_transport_acknowledgements() {
         if requests == 0 {
             result.unwrap();
         } else {
-            assert!(matches!(result, Err(Error::Drain)));
+            assert_matches!(result, Err(Error::Drain));
         }
         assert_eq!(
             diagnostic,
@@ -109,6 +110,6 @@ fn an_unacknowledged_response_does_not_fail_shutdown() {
 #[test]
 fn a_handler_still_running_at_the_deadline_fails_shutdown() {
     let done = shutdown_with_paused_peer(false);
-    assert!(matches!(done, Drained::Forced { requests: 1, .. }));
-    assert!(matches!(finish_h3(done, drop), Err(Error::Drain)));
+    assert_matches!(done, Drained::Forced { requests: 1, .. });
+    assert_matches!(finish_h3(done, drop), Err(Error::Drain));
 }

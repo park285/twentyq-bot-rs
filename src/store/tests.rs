@@ -4,6 +4,7 @@ mod plans;
 mod queue;
 mod replay;
 mod synonyms;
+use std::assert_matches;
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -301,6 +302,18 @@ async fn fresh_is_explicit_and_exclusive_and_reopen_checks_origin() {
 }
 
 #[tokio::test]
+async fn a_store_path_that_cannot_be_inspected_reports_the_cause() {
+    let temp = tempfile::tempdir().unwrap();
+    let blocker = temp.path().join("blocker");
+    std::fs::write(&blocker, b"").unwrap();
+    let path = blocker.join("game.db");
+    assert!(matches!(
+        Store::open(&path).await,
+        Err(Error::Inspect(error)) if error.kind() == std::io::ErrorKind::NotADirectory
+    ));
+}
+
+#[tokio::test]
 async fn migrations_use_the_bundled_engine_and_durable_writer() {
     let (_temp, store) = setup().await;
     store.write(Priority::Normal, |tx, _| {
@@ -542,7 +555,7 @@ async fn queue_counts_follow_committed_changes_and_ignore_rollbacks() {
             Err(Error::Stale)
         })
         .await;
-    assert!(matches!(result, Err(Error::Stale)));
+    assert_matches!(result, Err(Error::Stale));
     store
         .write(Priority::Normal, |tx, _| {
             let total = |status: &str| -> Result<i64, Error> {
