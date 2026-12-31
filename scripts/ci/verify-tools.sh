@@ -3,7 +3,7 @@ set -euo pipefail
 
 readonly AST_GREP_VERSION=0.51.4
 readonly TLA2TOOLS_VERSION=1.8.0
-readonly TLA2TOOLS_SHA256=146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89
+readonly TLA2TOOLS_SHA256=649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf
 readonly TLA2TOOLS_URL="https://github.com/park285/shared-rs/releases/download/tools-tla2tools-${TLA2TOOLS_VERSION}-${TLA2TOOLS_SHA256:0:12}/tla2tools.jar"
 readonly ELAN_VERSION=4.5.0
 readonly TLC_TIMEOUT_SECONDS="${TLC_TIMEOUT_SECONDS:-600}"
