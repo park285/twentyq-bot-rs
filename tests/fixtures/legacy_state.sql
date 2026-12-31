@@ -7,7 +7,6 @@ INSERT INTO "game_completion_stats_events" VALUES('game-100','u1','bbbbbbbbbbbbb
 INSERT INTO "game_logs" VALUES(1,'room','u1','사용자','food',17,1,0,'CORRECT','사과',1794395533000,1794395533000,'game-100');
 INSERT INTO "game_rate_limits" VALUES('twentyq','room','u1','twentyq:guess',1794395563000);
 INSERT INTO "game_reply_chunk_cursor" VALUES(1,1,1794395533000);
-INSERT INTO "game_runtime_categories" VALUES('twentyq','room','organism',4083955200000,1794395533000);
 INSERT INTO "game_runtime_hint_counts" VALUES('twentyq','room',1,4083955200000,1794395533000);
 INSERT INTO "game_runtime_history" VALUES(1,'twentyq','room','{"answer": "야행성입니다", "isChain": false, "question": "힌트 #1", "questionNumber": -1}',4083955200000,1794395533000);
 INSERT INTO "game_runtime_judge_consensus" VALUES(1,'twentyq','room','u1','고양이','개','REJECT','','{"result": "REJECT"}','[]',4083955200000,1794395533000);
