@@ -3,6 +3,7 @@ use http::{Request, Response, StatusCode, header};
 use http_body_util::{BodyExt, Full};
 use iris_client::{self as sdk, webhooksign};
 use serde_json::{Value, json};
+use std::assert_matches;
 use std::net::SocketAddr;
 use std::path::Path;
 use tokio::sync::mpsc;
@@ -1044,10 +1045,7 @@ async fn fatal_worker_error_stops_claims_and_drains_unrelated_jobs_before_return
     )
     .await
     .unwrap();
-    assert!(matches!(
-        result,
-        Err(Error::State(store::Error::InvalidData))
-    ));
+    assert_matches!(result, Err(Error::State(store::Error::InvalidData)));
     rx.await.unwrap();
     assert!(service.stop.is_cancelled());
     timeout(

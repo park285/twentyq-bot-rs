@@ -1,5 +1,6 @@
 use super::*;
 use crate::store::{ExportError, ReplayExport};
+use std::assert_matches;
 use std::os::unix::fs::PermissionsExt;
 
 pub(super) fn check(snapshot: &Path, export: Option<&Path>) {
@@ -207,9 +208,9 @@ fn invalid_evidence_and_unplayable_steps_are_rejected_without_running_the_bot() 
 fn no_replay_is_created_for_an_invalid_snapshot() {
     let dir = tempfile::tempdir().unwrap();
     let output = dir.path().join("out");
-    assert!(matches!(
+    assert_matches!(
         ReplayExport::Transcripts.write(&dir.path().join("missing"), &output),
-        Err(ExportError::Snapshot(_))
-    ));
+        Err(ExportError::Snapshot(_)),
+    );
     assert!(!output.exists());
 }

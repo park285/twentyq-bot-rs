@@ -157,16 +157,6 @@ impl Corpus {
             .map(|(id, item)| (id.as_str(), &item.request))
     }
 
-    #[cfg(test)]
-    pub(crate) fn labeled_inputs(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.pending.values().map(|entry| {
-            let input = entry.request["input"]
-                .as_str()
-                .expect("serialized decision input");
-            (input, entry.expected.as_str())
-        })
-    }
-
     pub const fn local(&self) -> usize {
         self.local
     }
@@ -196,3 +186,6 @@ impl Corpus {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

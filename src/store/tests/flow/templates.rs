@@ -1,6 +1,7 @@
 use super::*;
 use crate::message_templates;
 use ::templates::{Entry, Key, Scope};
+use std::assert_matches;
 use templates_sqlite::{Operation, SqliteStore};
 
 async fn published_game(store: &Arc<Store>, path: &std::path::Path) -> (Bot, TcpListener) {
@@ -352,8 +353,8 @@ async fn unbound_scrubbed_waiting_row_with_mismatched_hash_is_rejected() {
         .await
         .unwrap();
     let notice = message_templates::sample().fixed("start.waiting");
-    assert!(matches!(
+    assert_matches!(
         store.waiting(&claim, &turn, notice).await,
         Err(Error::Identity)
-    ));
+    );
 }

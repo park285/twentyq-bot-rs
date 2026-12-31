@@ -9,6 +9,7 @@ use crate::store::{
 use crate::turn::{Plan, Reply, Session, Turn};
 use http::StatusCode;
 use sqlitedb::Priority;
+use std::assert_matches;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -188,7 +189,7 @@ async fn unable_to_stage_reply_rolls_back_game_player_and_inbox_settlement() {
             TIMEOUT,
         )
         .await;
-    assert!(matches!(result, Err(Error::Sql(_))));
+    assert_matches!(result, Err(Error::Sql(_)));
     store.db.read(|db| -> Result<(), Error> {
         let unchanged: bool = db.query_row("SELECT NOT EXISTS (SELECT 1 FROM game_runtime_sessions)
             AND NOT EXISTS (SELECT 1 FROM game_runtime_players) AND NOT EXISTS (SELECT 1 FROM user_stats)
@@ -226,7 +227,7 @@ async fn a_failed_thread_rolls_back_only_its_own_work_in_a_group_commit() {
         .unwrap();
     let (failed, applied) =
         tokio::join!(writer.commit(bad, TIMEOUT), writer.commit(good, TIMEOUT),);
-    assert!(matches!(failed, Err(Error::Sql(_))));
+    assert_matches!(failed, Err(Error::Sql(_)));
     assert_eq!(applied.unwrap(), CommitOutcome::Applied);
     store.db.read(|db| -> Result<(), Error> {
         let isolated: bool = db.query_one("SELECT
@@ -529,7 +530,7 @@ async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
         }
         let result = GameWriter::new(&store).commit(game, TIMEOUT).await;
         if vote {
-            assert!(matches!(result, Err(Error::Stale)));
+            assert_matches!(result, Err(Error::Stale));
         } else {
             assert_eq!(result.unwrap(), CommitOutcome::Applied);
         }
@@ -625,7 +626,7 @@ async fn fenced_row_constraint_conflict_does_not_roll_back_sibling_threads_in_gr
         plan: start(),
     };
     let (left, right) = tokio::join!(writer.commit(bad, TIMEOUT), writer.commit(good, TIMEOUT),);
-    assert!(matches!(left, Err(Error::Fenced)));
+    assert_matches!(left, Err(Error::Fenced));
     assert_eq!(right.unwrap(), CommitOutcome::Applied);
     assert!(
         store

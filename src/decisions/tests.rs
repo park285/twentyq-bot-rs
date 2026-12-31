@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -199,10 +200,7 @@ fn a_missing_vote_is_not_the_same_as_a_weak_vote() {
         .as_object_mut()
         .unwrap()
         .remove("identity");
-    assert!(matches!(
-        evaluate_guess(&uncertain),
-        Err(Error::InvalidResponse)
-    ));
+    assert_matches!(evaluate_guess(&uncertain), Err(Error::InvalidResponse));
 }
 
 #[test]
@@ -224,17 +222,15 @@ fn malformed_choices_fail_closed() {
     ] {
         let mut value = property("yes", 0.98);
         *value.pointer_mut(path).unwrap() = invalid;
-        assert!(
-            matches!(evaluate_property(&value), Err(Error::InvalidResponse)),
+        assert_matches!(
+            evaluate_property(&value),
+            Err(Error::InvalidResponse),
             "{path}"
         );
     }
     let mut extra = property("yes", 0.98);
     extra["answers"]["alien"] = scope("play");
-    assert!(matches!(
-        evaluate_property(&extra),
-        Err(Error::InvalidResponse)
-    ));
+    assert_matches!(evaluate_property(&extra), Err(Error::InvalidResponse));
 }
 
 #[test]
@@ -287,10 +283,7 @@ fn key_sources_are_exclusive_and_no_threshold_is_assumed() {
         Decisions::from_env(&env),
         Err(Error::Config(envutil::Error::Conflict { .. }))
     ));
-    assert!(matches!(
-        Thresholds::from_env(&Env::default()),
-        Err(Error::Threshold)
-    ));
+    assert_matches!(Thresholds::from_env(&Env::default()), Err(Error::Threshold));
     for bad in [f64::NAN, f64::INFINITY, -0.1, 0.0, 1.1] {
         assert!(Thresholds::new(bad, 1.0, 1.0, 1.0).is_err());
     }
@@ -416,13 +409,10 @@ fn input_filter_feedback_always_stops_a_turn() {
         "image_safety",
     ] {
         let raw = json!({"prompt_feedback":{"block_reason":reason,"block_reason_message":"private"},"answers":{}});
-        assert!(matches!(evaluate_property(&raw), Err(Error::Blocked)));
+        assert_matches!(evaluate_property(&raw), Err(Error::Blocked));
         let mut contradictory = property("yes", 0.99);
         contradictory["prompt_feedback"] = raw["prompt_feedback"].clone();
-        assert!(matches!(
-            evaluate_property(&contradictory),
-            Err(Error::Blocked)
-        ));
+        assert_matches!(evaluate_property(&contradictory), Err(Error::Blocked));
     }
 }
 
@@ -775,10 +765,10 @@ fn offline_scoring_obeys_the_runtime_consensus_policy() {
         1
     );
     let invalid = Env::from_pairs([("TWENTYQ_LLM_VERIFY_ACCEPT_THRESHOLD", "0")]);
-    assert!(matches!(
+    assert_matches!(
         thresholds().with_consensus_from_env(&invalid),
         Err(Error::Consensus)
-    ));
+    );
 }
 
 fn property_review(value: &Value) -> Option<PropertyEvidence> {
@@ -1116,7 +1106,7 @@ fn uncertain_other_scope_and_definite_reject_verdicts_do_not_bypass_cooldowns() 
     let parsed =
         response::validate(&questions, &serde_json::to_vec(&two_reject_other).unwrap()).unwrap();
     let (primary, review) = parsed.guess_route(thresholds()).unwrap().split();
-    assert!(matches!(primary, Assessment::Judged(g) if g.verdict() == Verdict::Reject));
+    assert_matches!(primary, Assessment::Judged(g) if g.verdict() == Verdict::Reject);
     assert!(review.is_none());
 
     let mut weak_reject = guess("REJECT", "CLOSE", "REJECT");

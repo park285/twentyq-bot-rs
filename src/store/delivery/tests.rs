@@ -5,6 +5,7 @@ use crate::scope::Scope;
 use crate::store::tests::setup;
 use crate::turn::{Reply, Turn};
 use iris_client::{self as sdk, HttpError, ReplyAcceptedResponse, ReplyPayload};
+use std::assert_matches;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use tempfile::TempDir;
@@ -455,10 +456,7 @@ async fn corrupted_blob_is_not_dispatched_and_manual_review_keeps_the_evidence()
         .store
         .test_execute("UPDATE game_reply_media SET data=x'ff0102'")
         .await;
-    assert!(matches!(
-        publisher.store.check().await,
-        Err(Error::InvalidData)
-    ));
+    assert_matches!(publisher.store.check().await, Err(Error::InvalidData));
     assert_eq!(
         publisher
             .deliver_using(async |_| panic!("corrupt media"))
@@ -1203,7 +1201,7 @@ async fn failure_to_claim_the_next_reply_keeps_the_previous_receipt() {
     let result = publisher
         .sweep_using(sweep(2), async |_| Ok(receipt("text")))
         .await;
-    assert!(matches!(result, Err(Error::Sql(_))));
+    assert_matches!(result, Err(Error::Sql(_)));
     let (status, _, _, chunks, _) = inspect(&publisher).await;
     assert_eq!(status, "accepted");
     assert_eq!(chunks, 1);
@@ -1432,8 +1430,9 @@ async fn invalid_reissue_history_or_out_of_range_delivery_fields_never_reach_dis
         let (_temp, publisher) =
             setup_reply(vec![Reply::Text("문제".into()), Reply::Text("정상".into())]).await;
         publisher.store.test_execute(update).await;
-        assert!(
-            matches!(publisher.store.check().await, Err(Error::InvalidData)),
+        assert_matches!(
+            publisher.store.check().await,
+            Err(Error::InvalidData),
             "{update}"
         );
         let send = async |message: Request| {
@@ -1442,13 +1441,11 @@ async fn invalid_reissue_history_or_out_of_range_delivery_fields_never_reach_dis
         };
         let first = publisher.deliver_using(send).await.unwrap();
         let second = publisher.deliver_using(send).await.unwrap();
-        assert!(
-            matches!(
-                (first, second),
-                (Delivery::ManualReview, Delivery::Accepted)
-                    | (Delivery::Accepted, Delivery::ManualReview)
-            ),
-            "{update}"
+        assert_matches!(
+            (first, second),
+            (Delivery::ManualReview, Delivery::Accepted)
+                | (Delivery::Accepted, Delivery::ManualReview),
+            "{update}",
         );
         assert_nothing_due(&publisher).await;
         assert_eq!(review_reason(&publisher).await, reason, "{update}");

@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -411,21 +412,12 @@ async fn interrupted_calls_are_quarantined_before_new_workers_can_issue_another_
     local(&store, &game, "start", "/스자 시작", "a").await;
     admit(&store, "q", "/스자 자주 보나요?", "b").await;
     let claim = store.claim_inbox(budget().lease).await.unwrap().unwrap();
-    assert!(matches!(
-        store.check_review_lease(&claim).await,
-        Err(Error::Fenced)
-    ));
+    assert_matches!(store.check_review_lease(&claim).await, Err(Error::Fenced));
     store.begin_model(&claim).await.unwrap();
     store.check_review_lease(&claim).await.unwrap();
-    assert!(matches!(
-        store.begin_model(&claim).await,
-        Err(Error::Fenced)
-    ));
+    assert_matches!(store.begin_model(&claim).await, Err(Error::Fenced));
     store.clock.millis.fetch_add(30_000, Ordering::Relaxed);
-    assert!(matches!(
-        store.check_review_lease(&claim).await,
-        Err(Error::Fenced)
-    ));
+    assert_matches!(store.check_review_lease(&claim).await, Err(Error::Fenced));
     drop(claim);
     assert_eq!(
         game.inbox_once(budget()).await.unwrap(),
@@ -704,7 +696,7 @@ async fn old_malformed_stats_fail_inspection_but_do_not_kill_game_workers() {
         })
         .await
         .unwrap();
-    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_matches!(store.check().await, Err(Error::InvalidData));
     local(&store, &game, "stats", "/스자 전적", "u1").await;
     assert!(reply(&store, "stats", "reply").await.contains("오류"));
     local(&store, &game, "unrelated", "/스자 모델", "u2").await;

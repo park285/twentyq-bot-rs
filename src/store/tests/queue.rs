@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::atomic::Ordering;
 
 use super::{handler, message, setup, signed};
@@ -50,7 +51,7 @@ async fn expired_owner_rolls_back_effects_and_keeps_the_head() {
             first.settle(tx, clock, Settlement::Complete)
         })
         .await;
-    assert!(matches!(result, Err(Error::Fenced)));
+    assert_matches!(result, Err(Error::Fenced));
     store
         .db
         .read(|db| -> Result<(), Error> {
@@ -83,15 +84,15 @@ async fn a_reclaimed_head_fences_every_action_of_the_previous_owner() {
     let old = store.claim_inbox(LEASE).await.unwrap().unwrap();
     at(&store, 15_000);
     let current = store.claim_inbox(LEASE).await.unwrap().unwrap();
-    assert!(matches!(
+    assert_matches!(
         store.renew_until(&old, LEASE, None).await,
         Err(Error::Fenced)
-    ));
-    assert!(matches!(store.begin_model(&old).await, Err(Error::Fenced)));
-    assert!(matches!(
+    );
+    assert_matches!(store.begin_model(&old).await, Err(Error::Fenced));
+    assert_matches!(
         settle(&store, old, Settlement::Complete).await,
         Err(Error::Fenced)
-    ));
+    );
     settle(&store, current, Settlement::Complete).await.unwrap();
     assert!(store.claim_inbox(LEASE).await.unwrap().is_none());
 }

@@ -307,8 +307,4 @@ impl Queue {
 }
 
 #[cfg(test)]
-impl Meter {
-    pub(crate) fn depth(&self) -> Option<u64> {
-        self.latest.lock().unwrap().snapshot.depth()
-    }
-}
+mod tests;

@@ -116,6 +116,8 @@ pub enum Error {
     },
     #[error("cannot open a missing or uninitialized TwentyQ store")]
     MissingOrigin,
+    #[error("cannot inspect the TwentyQ store path: {0}")]
+    Inspect(#[source] std::io::Error),
     #[error(
         "this store needs a conversion that ended with TwentyQ 0.1.27, start that version first"
     )]
@@ -365,7 +367,7 @@ impl Store {
     }
 
     pub async fn open(path: &Path) -> Result<Self, Error> {
-        if !path.is_file() {
+        if !regular_file(path)? {
             return Err(Error::MissingOrigin);
         }
         let store = Self::connect(path).await?;
@@ -412,7 +414,7 @@ impl Store {
         if !crate::message_templates::independent_files(path) {
             return Err(Error::InvalidPath);
         }
-        if !path.is_file() {
+        if !regular_file(path)? {
             return Err(Error::MissingOrigin);
         }
         let path = path.to_owned();
@@ -472,6 +474,14 @@ impl Store {
 impl Store {
     pub(crate) fn now(&self) -> Result<i64, Error> {
         self.clock.now()
+    }
+}
+
+fn regular_file(path: &Path) -> Result<bool, Error> {
+    match std::fs::metadata(path) {
+        Ok(metadata) => Ok(metadata.is_file()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(Error::Inspect(error)),
     }
 }
 

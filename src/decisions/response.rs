@@ -101,11 +101,6 @@ impl PropertyTrace {
     pub(crate) fn response(&self) -> serde_json::Value {
         serde_json::json!({"answers": self.answers})
     }
-
-    #[cfg(test)]
-    pub(crate) const fn limits(&self) -> (f64, f64) {
-        (self.scope_min, self.answer_min)
-    }
 }
 
 impl Validated {
@@ -363,3 +358,6 @@ pub(super) fn bad_request(bytes: &[u8]) -> Error {
         Error::Http(StatusCode::BAD_REQUEST)
     }
 }
+
+#[cfg(test)]
+mod tests;

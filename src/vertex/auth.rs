@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use envutil::{FileAccess, read_protected};
+use envutil::{FileAccess, ReadError, read_protected};
 use google_cloud_auth::credentials::{
     Credentials, external_account, external_account_authorized_user, impersonated, service_account,
     user_account,
@@ -16,8 +16,16 @@ fn read(path: &Path) -> Result<Value, Error> {
     if !path.is_absolute() {
         return Err(Error::Auth);
     }
-    let data = read_protected(path, MAX_BYTES, FileAccess::OwnerOnly).map_err(|_| Error::Auth)?;
+    let data =
+        read_protected(path, MAX_BYTES, FileAccess::OwnerOnly).map_err(Error::Credentials)?;
     jsonv::from_bytes(&data).map_err(|_| Error::Auth)
+}
+
+pub(super) fn reason(error: &ReadError) -> String {
+    match error {
+        ReadError::Io { source, .. } => format!("{error}: {source}"),
+        _ => error.to_string(),
+    }
 }
 
 pub(super) fn credentials(path: &Path) -> Result<Credentials, Error> {
@@ -44,25 +52,4 @@ pub(super) fn credentials(path: &Path) -> Result<Credentials, Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::os::unix::fs::{PermissionsExt, symlink};
-
-    #[test]
-    fn only_a_bounded_private_regular_file_is_read() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("local.json");
-        std::fs::write(&path, b"{}").unwrap();
-        for (mode, allowed) in [(0o400, true), (0o600, true), (0o644, false), (0o660, false)] {
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
-            assert_eq!(read(&path).is_ok(), allowed);
-        }
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
-        let link = dir.path().join("link");
-        symlink(&path, &link).unwrap();
-        assert!(read(&link).is_err());
-        assert!(read(dir.path()).is_err());
-        std::fs::write(&path, " ".repeat(65_536) + "{}").unwrap();
-        assert!(read(&path).is_err());
-    }
-}
+mod tests;
