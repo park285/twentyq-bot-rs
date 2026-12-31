@@ -12,8 +12,6 @@ pub mod chunks;
 pub mod reports;
 mod specs;
 
-#[cfg(test)]
-use catalog::sample;
 use catalog::{Messages, Rendered};
 
 #[derive(Deserialize)]

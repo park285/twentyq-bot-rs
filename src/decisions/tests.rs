@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
+pub use super::failure::Cause;
 use super::*;
 use crate::category::Category;
 use crate::game::judgment::ReviewVotes;
@@ -1799,7 +1800,10 @@ async fn last_question_hint_prefers_the_first_definite_yes_only_among_confirmed_
         let Ok(HintOutcome::Judged(judged)) = outcome else {
             panic!("expected a confirmed hint")
         };
-        assert_eq!(crate::bot::render_hint_choices(&judged, true), expected);
+        assert_eq!(
+            crate::bot::Bot::render_hint_choices(&judged, true),
+            expected
+        );
     }
 }
 
@@ -1847,7 +1851,7 @@ fn last_hint_avoids_giving_away_definitions_name_parts_and_proverb_scenes() {
             };
             let expected_answer = if count == 39 { Scale::Yes } else { answer };
             assert_eq!(
-                crate::bot::render_hint_choices(&judged, true),
+                crate::bot::Bot::render_hint_choices(&judged, true),
                 format!("{expected} → {}", expected_answer.text())
             );
         }
@@ -1885,7 +1889,7 @@ fn last_hint_does_not_promote_a_name_fragment_over_an_indirect_no() {
             panic!("expected a confirmed hint")
         };
         assert_eq!(
-            crate::bot::render_hint_choices(&judged, true),
+            crate::bot::Bot::render_hint_choices(&judged, true),
             "주로 실내에서 볼 수 있나요? → 아니오",
             "{name}"
         );
@@ -1919,25 +1923,25 @@ fn last_hint_preserves_rank_when_all_confirmed_questions_are_direct() {
         panic!("a held alternative must not trigger a review")
     };
     assert_eq!(
-        crate::bot::render_hint_choices(&judged, true),
+        crate::bot::Bot::render_hint_choices(&judged, true),
         "현재를 뜻하나요? → 아니오"
     );
 }
 
 #[test]
 fn hint_choice_renderer_pairs_opposite_polarities_and_caps_narrowed_boards() {
-    use crate::bot::render_hint_choices;
+    use crate::bot::Bot;
     let mixed_neg_first = vec![
         ("어류인가요?".to_owned(), Scale::No),
         ("바다에 주로 사나요?".to_owned(), Scale::UsuallyYes),
         ("딱딱한 껍데기가 있나요?".to_owned(), Scale::Yes),
     ];
     assert_eq!(
-        render_hint_choices(&mixed_neg_first, false),
+        Bot::render_hint_choices(&mixed_neg_first, false),
         "딱딱한 껍데기가 있나요? → 예 · 어류인가요? → 아니오"
     );
     assert_eq!(
-        render_hint_choices(&mixed_neg_first, true),
+        Bot::render_hint_choices(&mixed_neg_first, true),
         "어류인가요? → 아니오"
     );
     let mixed_pos_first = vec![
@@ -1946,7 +1950,7 @@ fn hint_choice_renderer_pairs_opposite_polarities_and_caps_narrowed_boards() {
         ("애니메이션인가요?".to_owned(), Scale::No),
     ];
     assert_eq!(
-        render_hint_choices(&mixed_pos_first, false),
+        Bot::render_hint_choices(&mixed_pos_first, false),
         "한국 영화인가요? → 예 · 애니메이션인가요? → 아니오"
     );
     let all_neg = vec![
@@ -1954,11 +1958,11 @@ fn hint_choice_renderer_pairs_opposite_polarities_and_caps_narrowed_boards() {
         ("조류인가요?".to_owned(), Scale::No),
     ];
     assert_eq!(
-        render_hint_choices(&all_neg, false),
+        Bot::render_hint_choices(&all_neg, false),
         "포유류인가요? → 아니오 · 조류인가요? → 아니오"
     );
     assert_eq!(
-        render_hint_choices(&all_neg[..1], false),
+        Bot::render_hint_choices(&all_neg[..1], false),
         "포유류인가요? → 아니오"
     );
 }

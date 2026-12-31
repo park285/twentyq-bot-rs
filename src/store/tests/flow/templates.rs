@@ -352,7 +352,7 @@ async fn unbound_scrubbed_waiting_row_with_mismatched_hash_is_rejected() {
         })
         .await
         .unwrap();
-    let notice = message_templates::sample().fixed("start.waiting");
+    let notice = message_templates::Messages::sample().fixed("start.waiting");
     assert_matches!(
         store.waiting(&claim, &turn, notice).await,
         Err(Error::Identity)

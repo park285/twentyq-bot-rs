@@ -135,7 +135,7 @@ fn observatory_round() -> crate::game::round::Round {
 }
 
 async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
-    let reply = crate::message_templates::sample()
+    let reply = crate::message_templates::Messages::sample()
         .round(round)
         .status(None)
         .unwrap();
@@ -165,7 +165,7 @@ async fn delivered_status(round: &crate::game::round::Round) -> Vec<String> {
 async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions() {
     let mut round = observatory_round();
     assert_eq!(
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .status_text()
             .unwrap()
@@ -176,7 +176,7 @@ async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions(
     let last = round.questions.pop().unwrap();
     let [before]: [String; 1] = delivered_status(&round).await.try_into().unwrap();
     assert_eq!(
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .status_text()
             .unwrap()
@@ -185,7 +185,7 @@ async fn observatory_twentieth_answer_fits_one_message_with_all_prior_questions(
         491
     );
     assert!(before.ends_with("\n\n▶ Q19 사람을 위한 장소임? → 예"));
-    let pending = crate::message_templates::sample()
+    let pending = crate::message_templates::Messages::sample()
         .round(&round)
         .status(Some(&last))
         .unwrap();
@@ -230,7 +230,7 @@ async fn food_status_keeps_wrong_guesses_above_history_and_question_27_at_the_bo
     );
     assert!(text.ends_with("Q26 항목 26번 → 아마도 아니오\n\n▶ Q27 쉽게 녹음 → 아니오"));
     assert_eq!(
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .resume()
             .unwrap(),
@@ -310,7 +310,7 @@ fn a_repeated_hint_shares_the_message_of_the_latest_answer() {
         after: 13,
         meta: None,
     });
-    let Reply::Text(text) = crate::message_templates::sample()
+    let Reply::Text(text) = crate::message_templates::Messages::sample()
         .round(&round)
         .status(Some(&last))
         .unwrap()
@@ -342,7 +342,7 @@ async fn long_status_keeps_latest_chain_answer_last_and_all_history_and_hints_on
     let joined = parts.join("\n");
     for text in [
         joined,
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .resume()
             .unwrap(),

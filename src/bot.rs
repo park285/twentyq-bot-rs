@@ -706,17 +706,4 @@ fn admin_plan(messages: &Messages<'_>, command: Admin, round: Option<&Round>) ->
 }
 
 #[cfg(test)]
-pub(crate) fn render_hint_choices(
-    judged: &[(String, crate::game::Scale)],
-    narrowed: bool,
-) -> String {
-    let stage = if narrowed {
-        crate::game::round::HintStage::Narrowed
-    } else {
-        crate::game::round::HintStage::Unnarrowed
-    };
-    hint::select(judged, stage).text
-}
-
-#[cfg(test)]
 mod capture_tests;

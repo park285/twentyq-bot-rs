@@ -1,5 +1,5 @@
 use super::*;
-use crate::message_templates::sample;
+use crate::message_templates::Messages;
 use crate::store::Incoming;
 use std::assert_matches;
 
@@ -142,7 +142,7 @@ async fn reserve_start(store: &Arc<Store>, id: &str) {
         panic!()
     };
     store
-        .waiting(&claim, &turn, sample().fixed("start.waiting"))
+        .waiting(&claim, &turn, Messages::sample().fixed("start.waiting"))
         .await
         .unwrap();
 }
@@ -369,7 +369,7 @@ async fn an_escaped_legacy_waiting_hash_is_valid_after_reissue() {
         panic!()
     };
     store
-        .waiting(&job, &turn, sample().fixed("start.waiting"))
+        .waiting(&job, &turn, Messages::sample().fixed("start.waiting"))
         .await
         .unwrap();
     store

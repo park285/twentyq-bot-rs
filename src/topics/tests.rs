@@ -243,7 +243,7 @@ fn movies_require_an_explicit_choice_even_when_other_categories_run_out() {
 #[test]
 fn the_topic_header_shows_a_broad_clue_but_not_the_answer() {
     let catalog = Catalog::load().unwrap();
-    let messages = crate::message_templates::sample();
+    let messages = crate::message_templates::Messages::sample();
     for (name, title) in [
         ("수달", "생물 → 동물"),
         ("사과", "음식 → 식재료"),
@@ -309,7 +309,7 @@ fn every_place_subcategory_mixes_generic_and_specific_places() {
 
 #[test]
 fn legacy_or_unrecognized_detail_never_becomes_a_public_clue() {
-    let messages = crate::message_templates::sample();
+    let messages = crate::message_templates::Messages::sample();
     let mut topic = Topic {
         category: Category::Food,
         name: "사과".into(),

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn user_values_are_never_interpreted_as_placeholders() {
-    let output = sample()
+    let output = Messages::sample()
         .render(
             "answer.wrong_guess",
             &[("nickname", "{guess}"), ("guess", "{target}")],
@@ -74,6 +74,6 @@ fn surrender_joins_multiple_hints_with_newlines() {
         ballot: None,
         guess_wait: 0,
     };
-    let text = sample().round(&round).surrender().unwrap();
+    let text = Messages::sample().round(&round).surrender().unwrap();
     assert!(text.contains("힌트 #1: 첫째\n  힌트 #2: 둘째"));
 }

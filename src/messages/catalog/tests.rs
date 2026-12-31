@@ -3,6 +3,12 @@ use templates::Problem;
 
 use super::*;
 
+impl Messages<'static> {
+    pub(crate) fn sample() -> Self {
+        Self::embedded("test")
+    }
+}
+
 #[test]
 fn every_message_renders_with_its_declared_arguments() {
     let catalog = compile(YAML).expect("embedded game messages");
@@ -21,7 +27,7 @@ fn every_message_renders_with_its_declared_arguments() {
             .zip(&values)
             .map(|(&name, value)| (name, value as &dyn std::fmt::Display))
             .collect();
-        let text = sample().render(name, &args).unwrap();
+        let text = Messages::sample().render(name, &args).unwrap();
         let entry = catalog
             .bundle()
             .entries
@@ -88,7 +94,7 @@ fn malformed_trees_cannot_shadow_a_message() {
 #[test]
 fn embedded_values_and_long_webhook_names_are_not_reparsed_or_cut_off() {
     let name = "가".repeat(350_000);
-    let text = sample()
+    let text = Messages::sample()
         .render(
             "answer.wrong_guess",
             &[("nickname", &name), ("guess", "{nickname}")],
