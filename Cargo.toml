@@ -16,7 +16,6 @@ bytes = "1.12.2"
 envutil = { package = "iris-shared-envutil", version = "0.2.4" }
 form_urlencoded = "1.2.3"
 hex = "0.4.3"
-gemini = { package = "iris-shared-gemini", version = "0.1.2" }
 http = "1.6.0"
 http-body = "1.1.0"
 http-body-util = "0.1.5"
@@ -29,6 +28,7 @@ google-cloud-auth = { version = "1.20.0", default-features = false, features = [
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "399cf4974c84525d0da5912206d6c1a6b65d64ff" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.2" }
+llm = { package = "iris-shared-llm", version = "=0.1.0", path = "crates/iris-shared-llm" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
 reqwest = { version = "0.13.6", default-features = false, features = ["rustls"] }

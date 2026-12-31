@@ -1,15 +1,15 @@
-use gemini::sse::{Decoder, Limits};
+use llm::sse::{Decoder, Limits};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::Error;
 
-const MAX_WIRE: usize = 1 << 20;
+pub(super) const MAX_WIRE: usize = 1 << 20;
 const LIMITS: Limits = Limits {
     event_bytes: MAX_WIRE,
     stream_bytes: MAX_WIRE,
 };
-const MAX_VISIBLE: usize = 32 * 1024;
+pub(super) const MAX_VISIBLE: usize = 32 * 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -16,6 +16,8 @@ use crate::decisions::PropertyTrace;
 use crate::game::Scale;
 use crate::game::round::HintStage;
 use crate::scope::digest;
+use crate::topics::Catalog;
+use crate::topics::replay::GeneratedTopic;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +48,8 @@ impl ResultKind {
 pub struct Game {
     pub category: Category,
     pub topic_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generated_topic_v1: Option<GeneratedTopic>,
     pub result: ResultKind,
     pub players: Vec<Player>,
     pub hints: u8,
@@ -58,7 +62,7 @@ const RETENTION: Duration = Duration::from_hours(21 * 24);
 type Roles = (usize, Option<usize>);
 
 impl Game {
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn validated(mut self) -> Result<Self, &'static str> {
         let won = self.result == ResultKind::Correct;
         let valid = self.hints <= 1
             && (1..=32).contains(&self.players.len())
@@ -71,16 +75,20 @@ impl Game {
         if self.questions() > crate::game::round::MAX_QUESTIONS {
             return Err("more than 40 property questions");
         }
-        if let Some(hash) = &self.topic_sha256
-            && crate::topics::Catalog::archived_topic(self.category, hash).is_none()
+        if let Some(topic) = self.generated_topic_v1 {
+            let hash = self.topic_sha256.as_deref().ok_or("missing topic hash")?;
+            self.generated_topic_v1 =
+                topic.validated(self.category, hash, self.transcript_v1.is_some())?;
+        } else if let Some(hash) = &self.topic_sha256
+            && Catalog::archived_topic(self.category, hash).is_none()
         {
             return Err("topic is absent from the public catalog for this category");
         }
         if let Some(script) = &self.transcript_v1 {
-            script.validate(self)?;
+            script.validate(&self)?;
         }
         self.roles()?;
-        Ok(())
+        Ok(self)
     }
 
     pub fn roles(&self) -> Result<Roles, &'static str> {
@@ -189,6 +197,8 @@ impl Transcript {
 #[serde(deny_unknown_fields)]
 struct Stored {
     topic_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    generated_topic_v1: Option<GeneratedTopic>,
     transcript_v1: Transcript,
 }
 
@@ -199,6 +209,10 @@ pub(super) fn save(
     players: &BTreeMap<String, String>,
 ) -> Result<(), Error> {
     let round = finish.round;
+    let topic_sha256 = digest(round.topic.name.trim().as_bytes());
+    let Ok(generated_topic_v1) = GeneratedTopic::capture(&round.topic, &topic_sha256) else {
+        return Ok(());
+    };
     let mut questions = Vec::with_capacity(round.questions.len());
     for item in &round.questions {
         let Some(trace) = &item.trace else {
@@ -218,7 +232,8 @@ pub(super) fn save(
     let hint = round.hints.first();
     let hint_meta = hint.and_then(|entry| entry.meta.as_ref());
     let data = Stored {
-        topic_sha256: digest(round.topic.name.trim().as_bytes()),
+        generated_topic_v1,
+        topic_sha256,
         transcript_v1: Transcript {
             hint_after: hint.map(|entry| entry.after),
             hint_stage: hint_meta.map(|meta| meta.stage),
@@ -305,6 +320,7 @@ fn read_game(row: &Row<'_>, logs: &mut Statement<'_>) -> Result<Game, Error> {
             .parse()
             .map_err(|_| Error::InvalidData)?,
         topic_sha256: (result == ResultKind::Correct).then(|| digest(target.trim().as_bytes())),
+        generated_topic_v1: None,
         result,
         players: Vec::new(),
         hints: count(row, 6)?,
@@ -320,6 +336,7 @@ fn read_game(row: &Row<'_>, logs: &mut Statement<'_>) -> Result<Game, Error> {
             return Err(Error::InvalidData);
         }
         game.topic_sha256 = Some(stored.topic_sha256);
+        game.generated_topic_v1 = stored.generated_topic_v1;
         game.transcript_v1 = Some(stored.transcript_v1);
     }
     game.players = players(logs, &row.get::<_, String>(0)?, &target, &game)?;
@@ -328,8 +345,16 @@ fn read_game(row: &Row<'_>, logs: &mut Statement<'_>) -> Result<Game, Error> {
     {
         return Err(Error::InvalidData);
     }
-    game.validate().map_err(|_| Error::InvalidData)?;
-    Ok(game)
+    if game.transcript_v1.is_none()
+        && let Some(hash) = &game.topic_sha256
+        && Catalog::archived_topic(game.category, hash).is_none()
+    {
+        game.generated_topic_v1 = Some(GeneratedTopic {
+            name: target,
+            place_kind: None,
+        });
+    }
+    game.validated().map_err(|_| Error::InvalidData)
 }
 
 impl ReplayExport {

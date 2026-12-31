@@ -20,6 +20,7 @@ mod review;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod topic;
 
 const DEFAULT_MODEL: &str = "gemini-helium";
 const MAX_HINT_CHARS: usize = 120;
@@ -34,27 +35,27 @@ pub(crate) struct HintPlan {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("invalid Google generation configuration")]
+    #[error("invalid generation configuration")]
     Config,
     #[error("Vertex authentication failed")]
     Auth,
     #[error("Vertex credentials file rejected: {}", auth::reason(.0))]
     Credentials(#[source] envutil::ReadError),
-    #[error("Google generation request failed")]
+    #[error("generation request failed")]
     Transport,
-    #[error("Google generation deadline elapsed")]
+    #[error("generation deadline elapsed")]
     Timeout,
-    #[error("Google generation returned HTTP {0}")]
+    #[error("generation returned HTTP {0}")]
     Http(reqwest::StatusCode),
-    #[error("incomplete or invalid Google generation stream")]
+    #[error("incomplete or invalid generation response")]
     InvalidStream,
-    #[error("Google generation was blocked by the provider policy")]
+    #[error("generation was blocked by the provider policy")]
     Blocked,
-    #[error("Google generation stopped at the output token limit")]
+    #[error("generation stopped at the output token limit")]
     Truncated,
-    #[error("Google generation response exceeds the bound")]
+    #[error("generation response exceeds the bound")]
     TooLarge,
-    #[error("Google generation output did not meet the task contract")]
+    #[error("generation output did not meet the task contract")]
     InvalidOutput,
     #[error("topic selection exhausted")]
     Exhausted,
@@ -155,7 +156,7 @@ impl Backend {
     ) -> Result<reqwest::RequestBuilder, Error> {
         match self {
             Self::Developer(key) => {
-                Ok(request.header(gemini::endpoint::API_KEY_HEADER, key.clone()))
+                Ok(request.header(llm::gemini::endpoint::API_KEY_HEADER, key.clone()))
             }
             Self::Vertex(credentials) => {
                 let CacheableResource::New {
@@ -204,6 +205,7 @@ pub struct Vertex {
     client: reqwest::Client,
     timeout: Duration,
     backend: Backend,
+    topic: Option<topic::External>,
     thinking: ThinkingLevel,
     endpoint: String,
     model: String,
@@ -234,6 +236,7 @@ impl Vertex {
             client,
             timeout,
             backend: Backend::Developer(key),
+            topic: topic::External::load(env, "gemini")?,
             thinking,
             endpoint,
             model,
@@ -243,10 +246,14 @@ impl Vertex {
         })
     }
 
-    pub(crate) const fn transport(&self) -> &'static str {
-        match self.backend {
+    pub(crate) fn transport(&self) -> std::borrow::Cow<'static, str> {
+        let google = match self.backend {
             Backend::Developer { .. } => "Gemini Decisions API / Gemini API",
             Backend::Vertex(_) => "Gemini Decisions API / Vertex AI",
+        };
+        match &self.topic {
+            None => google.into(),
+            Some(topic) => format!("{google} / 주제: {} ({})", topic.name(), topic.model).into(),
         }
     }
 
@@ -286,7 +293,7 @@ impl Vertex {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(timeout)
             .build()?;
-        let base = gemini::endpoint::vertex_base_url("global");
+        let base = llm::gemini::endpoint::vertex_base_url("global");
         let endpoint = format!(
             "{base}v1/projects/{project}/locations/global/publishers/google/models/{model}:streamGenerateContent?alt=sse"
         );
@@ -294,6 +301,7 @@ impl Vertex {
             client,
             timeout,
             backend: Backend::Vertex(credentials),
+            topic: topic::External::load(env, "vertex")?,
             thinking,
             endpoint,
             model,
@@ -309,6 +317,9 @@ impl Vertex {
             Backend::Vertex(_) => "vertex",
         };
         self.totals.render(text, provider)?;
+        if let Some(topic) = &self.topic {
+            topic.totals.render(text, topic.name())?;
+        }
         self.hint_totals
             .render_prefixed(text, "twentyq_hint_generation")?;
         self.reviews.render(text)
@@ -330,11 +341,6 @@ impl Vertex {
         })
     }
 
-    async fn generate(&self, system: &str, input: &Value, schema: &Value) -> Result<Value, Error> {
-        let request = Self::request(system, &input.to_string(), schema, self.thinking);
-        self.output(system, request, self.timeout).await
-    }
-
     async fn output(
         &self,
         system: &str,
@@ -354,11 +360,7 @@ impl Vertex {
         let raw = tokio::time::timeout(timeout, self.send_with(request, extra))
             .await
             .map_err(|_| Error::Timeout)??;
-        let value = jsonv::from_str::<Value>(&raw).map_err(|_| Error::InvalidOutput)?;
-        if !safe_output(&value, system) {
-            return Err(Error::InvalidOutput);
-        }
-        Ok(value)
+        parse_output(&raw, system)
     }
 
     async fn send_with(
@@ -382,16 +384,7 @@ impl Vertex {
         if response.status() != reqwest::StatusCode::OK {
             return Err(Error::Http(response.status()));
         }
-        if !response
-            .headers()
-            .get(CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| {
-                v.split(';')
-                    .next()
-                    .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("text/event-stream"))
-            })
-        {
+        if !has_media_type(&response, "text/event-stream") {
             return Err(Error::InvalidStream);
         }
         let mut stream = std::mem::DropGuard::new(stream::Stream::default(), |stream| {
@@ -444,6 +437,10 @@ impl Vertex {
         Ok(HintPlan { questions, stage })
     }
 
+    pub(crate) const fn external_topics(&self) -> bool {
+        self.topic.is_some()
+    }
+
     pub(crate) async fn select(
         &self,
         request: TopicRequest,
@@ -458,29 +455,58 @@ impl Vertex {
             .filter(|c| *c == Category::Movie && !request.allows(*c))
             .collect::<Vec<_>>();
         let system = instructions(&PROMPTS.select_topic, None);
-        let schema = topic_schema(request);
         let deadline = tokio::time::Instant::now() + self.timeout;
-        for _ in 0..4 {
-            let input = json!({"requested_category": category, "excluded_categories":excluded, "banned_topics":banned});
+        let attempts = if self.external_topics() { 1 } else { 4 };
+        for _ in 0..attempts {
+            let input = json!({
+                "requested_category": category,
+                "excluded_categories": excluded,
+                "banned_topics": banned,
+            })
+            .to_string();
             if tokio::time::Instant::now() >= deadline {
                 return Err(Error::Timeout);
             }
-            let value = tokio::time::timeout_at(deadline, self.generate(&system, &input, &schema))
-                .await
-                .map_err(|_| Error::Timeout)??;
+            let value = tokio::time::timeout_at(deadline, async {
+                let schema = topic_schema(request, self.external_topics());
+                if let Some(topic) = &self.topic {
+                    topic.generate(&self.client, &system, &input, schema).await
+                } else {
+                    let body = Self::request(&system, &input, &schema, self.thinking);
+                    self.output(&system, body, self.timeout).await
+                }
+            })
+            .await
+            .map_err(|_| Error::Timeout)??;
             let topic = topic_from(value)?;
-            if request.allows(topic.category)
-                && topics::eligible(&topic)
-                && !banned
-                    .iter()
-                    .any(|v| v.trim().to_lowercase() == topic.name.to_lowercase())
-            {
-                return Ok(topic);
+            if !request.allows(topic.category) {
+                banned.push(topic.name);
+                continue;
             }
-            banned.push(topic.name);
+            match topics::resolve_generated(topic, &banned) {
+                Ok(selected) => return Ok(selected),
+                Err(name) => banned.push(name),
+            }
         }
         Err(Error::Exhausted)
     }
+}
+
+fn has_media_type(response: &reqwest::Response, expected: &str) -> bool {
+    response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case(expected))
+}
+
+fn parse_output(raw: &str, system: &str) -> Result<Value, Error> {
+    let value = jsonv::from_str::<Value>(raw).map_err(|_| Error::InvalidOutput)?;
+    if !safe_output(&value, system) {
+        return Err(Error::InvalidOutput);
+    }
+    Ok(value)
 }
 
 fn safe_output(value: &Value, system: &str) -> bool {
@@ -574,7 +600,11 @@ fn candidates_from(
     Ok(selected)
 }
 
-fn question_from(question: &str, round: &Round, history: &[Exchange<'_>]) -> Result<String, Error> {
+pub(crate) fn question_from(
+    question: &str,
+    round: &Round,
+    history: &[Exchange<'_>],
+) -> Result<String, Error> {
     let parsed = Question::raw(question);
     let text = match parsed {
         Question::Property(_) => parsed.checked_body(|_| false, None),
@@ -806,11 +836,18 @@ fn hint_mentions(text: &str, key: &str, answer: &str) -> bool {
     key.contains(&crate::guard::compact(&initials))
 }
 
-fn topic_schema(request: TopicRequest) -> Value {
+fn topic_schema(request: TopicRequest, strict: bool) -> Value {
     let mut required = vec!["summary", "attributes", "aliases"];
-    if matches!(request, TopicRequest::Specific(Category::Place)) {
+    let place = matches!(request, TopicRequest::Specific(Category::Place));
+    if strict || place {
         required.push("place_kind");
     }
+    let kind = json!({"type":"string","enum":[PlaceKind::Generic, PlaceKind::Specific]});
+    let kind = if strict && !place {
+        json!({"anyOf":[kind, {"type":"null"}]})
+    } else {
+        kind
+    };
     let list = |max| json!({"type":"array","items":{"type":"string"},"maxItems":max});
     json!({
         "type":"object","additionalProperties":false,"required":["name","category","details"],
@@ -818,7 +855,7 @@ fn topic_schema(request: TopicRequest) -> Value {
             "name":{"type":"string"}, "category":{"type":"string","enum":Category::ALL},
             "details":{"type":"object","additionalProperties":false,"required":required,
                 "properties":{"summary":{"type":"string"},"attributes":list(6),"aliases":list(4),
-                    "place_kind":{"type":"string","enum":[PlaceKind::Generic, PlaceKind::Specific]}}}
+                    "place_kind":kind}}
         }
     })
 }
@@ -840,6 +877,14 @@ fn topic_from(value: Value) -> Result<Topic, Error> {
         #[serde(skip_serializing_if = "Option::is_none")]
         place_kind: Option<PlaceKind>,
     }
+    if !value["category"].is_string()
+        || !matches!(
+            value["details"].get("place_kind"),
+            None | Some(Value::String(_) | Value::Null)
+        )
+    {
+        return Err(Error::InvalidOutput);
+    }
     let generated: Generated = serde_json::from_value(value).map_err(|_| Error::InvalidOutput)?;
     let details = generated.details;
     if (generated.category == Category::Place) != details.place_kind.is_some()
@@ -853,7 +898,7 @@ fn topic_from(value: Value) -> Result<Topic, Error> {
         return Err(Error::InvalidOutput);
     };
     Ok(Topic {
-        name: generated.name.trim().into(),
+        name: generated.name,
         category: generated.category,
         details,
     })

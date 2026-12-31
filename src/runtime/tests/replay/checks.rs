@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use super::{Category, Game, Player, ResultKind, Value};
 use crate::decisions::calibration::Corpus;
+use crate::game::round::Round;
 use crate::scope::digest;
+use crate::topics::Catalog;
 
 pub(super) const SAMPLES: &str = include_str!("../../../../tests/fixtures/topic-checks.jsonl");
 
@@ -32,9 +34,6 @@ struct Group {
 
 impl Group {
     fn collect(&mut self, category: Category, input: &Value, expected: &str) -> Option<()> {
-        if input.get("details").is_some() {
-            return None;
-        }
         let target = input["target"].as_str()?;
         if let Some(text) = input["question"].as_str() {
             let history = &input["history"];
@@ -54,7 +53,7 @@ impl Group {
         let guess = input["guess"].as_str()?;
         let slot = match expected {
             "ACCEPT" if guess == format!("「{target}」") => &mut self.correct,
-            "REJECT" if distractor(category, target, guess) => &mut self.wrong,
+            "REJECT" if guess == distractor(category) => &mut self.wrong,
             _ => return None,
         };
         slot.replace(guess.to_owned()).is_none().then_some(())
@@ -105,26 +104,39 @@ fn classify(category: Category, target: &str, text: &str) -> Option<bool> {
         .strip_suffix("글자인가요?")?
         .parse::<usize>()
         .ok()?;
-    let korean = target.chars().all(|c| ('가'..='힣').contains(&c));
-    Some(korean && target.chars().count() == count)
+    let length = target.chars().filter(|c| ('가'..='힣').contains(c)).count();
+    Some(length == count)
 }
 
-fn distractor(category: Category, target: &str, guess: &str) -> bool {
-    let other = if category == Category::Object {
+fn distractor(category: Category) -> &'static str {
+    if category == Category::Object {
         "독수리"
     } else {
         "비행기"
-    };
-    guess != target && guess == other
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct Label {
+    details: Option<serde::de::IgnoredAny>,
 }
 
 pub(super) fn load(games: &[Game], lines: &str) -> Option<Vec<Trial>> {
     let mut groups = BTreeMap::new();
     for game in games {
         if let Some(reference) = &game.topic_sha256 {
-            groups
+            let (generated, _) = groups
                 .entry((game.category, reference.clone()))
-                .or_insert_with(Group::default);
+                .or_insert_with(|| (game.generated_topic_v1.as_ref(), Group::default()));
+            if *generated != game.generated_topic_v1.as_ref() {
+                return None;
+            }
+        }
+    }
+    for line in lines.lines() {
+        let label: Label = jsonv::from_str(line).ok()?;
+        if label.details.is_some() {
+            return None;
         }
     }
     let corpus = Corpus::parse(lines).ok()?;
@@ -137,15 +149,21 @@ pub(super) fn load(games: &[Game], lines: &str) -> Option<Vec<Trial>> {
         let hash = digest(input["target"].as_str()?.as_bytes());
         groups
             .get_mut(&(category, hash))?
+            .1
             .collect(category, &input, expected)?;
     }
     groups
         .into_iter()
-        .map(|((category, reference), group)| {
+        .map(|((category, reference), (generated, group))| {
             let checks = group.finish()?;
+            let topic = Catalog::replay_topic(category, &reference, generated);
+            if !super::driver::requires_verification(&Round::for_topic(topic), &checks.wrong) {
+                return None;
+            }
             let game = Game {
                 category,
                 topic_sha256: Some(reference),
+                generated_topic_v1: generated.cloned(),
                 result: ResultKind::Correct,
                 hints: 0,
                 transcript_v1: None,

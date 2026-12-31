@@ -102,6 +102,7 @@ async fn replay(entry: &FailedProperty, history: &[(String, Scale)]) {
     game.pin_replay_topic(
         entry.category,
         Some(&entry.topic_sha256),
+        entry.generated_topic_v1.as_ref(),
         vec![(0.8, 0.8); history.len()],
     );
     let start = format!("/스자 시작 {}", entry.category.key());
@@ -135,6 +136,7 @@ fn verify_export(row: &Value, entry: &FailedProperty) {
     assert!(row["history"].eq(&json!(entry.history)));
     assert!(row["failure_v1"].eq(&json!(entry.failure_v1)));
     assert!(row["topic_sha256"].eq(&entry.topic_sha256));
+    assert_eq!(row["generated_topic_v1"], json!(entry.generated_topic_v1));
     assert_eq!(row["after"], entry.after);
 }
 
@@ -145,6 +147,11 @@ fn verify_input(request: &Value, entry: &FailedProperty, history: &[(String, Sca
         .map(|(q, a)| json!({"question":q,"answer":a}))
         .collect();
     assert!(input["question"].eq(&entry.question));
+    if let Some(topic) = &entry.generated_topic_v1 {
+        assert_eq!(input["target"], topic.name);
+        assert_eq!(input["place_kind"], json!(topic.place_kind));
+        assert!(input.get("details").is_none());
+    }
     assert!(
         input["history"]
             .as_array()
@@ -193,7 +200,9 @@ async fn run(lines: &str) -> (usize, usize) {
             skipped += 1;
             continue;
         };
-        if crate::topics::Catalog::archived_topic(entry.category, &entry.topic_sha256).is_none() {
+        if entry.generated_topic_v1.is_none()
+            && crate::topics::Catalog::archived_topic(entry.category, &entry.topic_sha256).is_none()
+        {
             skipped += 1;
             continue;
         }
@@ -218,6 +227,157 @@ async fn archived_failures() {
     if file.is_none() {
         assert_eq!((tested, skipped), (2, 0));
     }
+}
+
+#[tokio::test]
+async fn a_generated_place_failure_replays_only_the_name_and_place_kind() {
+    let (dir, store) = setup().await;
+    generated::draw_place(&store).await;
+    let (game, primary, _) = review_bot_with_capture(&store, true).await;
+    ask(&store, &game, &primary, "error", 503, "private detail").await;
+    store.close().await.unwrap();
+    let row = read_failure(dir.path());
+    assert_eq!(
+        row["generated_topic_v1"],
+        json!({"name":"여행자 쉼터", "place_kind":"generic"})
+    );
+    let line = row.to_string();
+    assert!(!line.contains("모델이 만든") && !line.contains("쉼터 별칭"));
+    assert_eq!(run(&line).await, (1, 0));
+    let mut bad = row.clone();
+    bad["generated_topic_v1"]["name"] = json!("다른 이름");
+    assert!(FailedProperty::read(&bad.to_string()).is_err());
+    let mut old = row;
+    old.as_object_mut().unwrap().remove("generated_topic_v1");
+    assert_eq!(run(&old.to_string()).await, (0, 1));
+}
+
+async fn play_restored_place(store: &Arc<Store>, name: &str, kind: &str) {
+    let (game, primary, _) = review_bot_with_capture(store, true).await;
+    ask(store, &game, &primary, "error", 503, "").await;
+    verify_reply(store, &Cause::Http(503)).await;
+    verify_unchanged_round(store).await;
+    admit(store, "property", "/스자 한국에 있어?", "a").await;
+    let input = evaluate(&game, primary, &property("yes", 0.98)).await;
+    assert_eq!(input["target"], name);
+    assert_eq!(input["place_kind"], kind);
+    local(store, &game, "win", &format!("/스자 정답 {name}"), "a").await;
+    assert!(reply(store, "win", "reply").await.contains("정답입니다"));
+    assert!(
+        store
+            .round(SCOPE.into(), "a".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+async fn check_place_capture(name: &str, details: Value, kind: &str, capture: bool) {
+    let (dir, store) = setup().await;
+    let (mut game, _) = bot(&store, &[]).await;
+    let hash = crate::scope::digest(name.as_bytes());
+    game.pin_replay_topic(crate::category::Category::Place, Some(&hash), None, vec![]);
+    local(&store, &game, "start", "/스자 시작 장소", "a").await;
+    store
+        .write(sqlitedb::Priority::Normal, move |tx, _| {
+            tx.execute(
+                "UPDATE game_runtime_sessions SET secret=json_set(secret,'$.description',?1)",
+                [details.to_string()],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    store.close().await.unwrap();
+    let db = dir.path().join("state/game.db");
+    let store = Arc::new(Store::open(&db).await.unwrap());
+    play_restored_place(&store, name, kind).await;
+    check_stored_captures(&store, hash, capture).await;
+    store.close().await.unwrap();
+    let path = dir.path().join("totals");
+    assert_eq!(ReplayExport::Totals.write(&db, &path).unwrap(), (1, 0));
+    let row: Value = jsonv::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(row["result"], "CORRECT");
+    assert_eq!(
+        row["players"],
+        json!([{"questions":1,"wrong":0,"won":true}])
+    );
+}
+
+async fn check_stored_captures(store: &Store, hash: String, capture: bool) {
+    store
+        .db
+        .read(move |db| -> Result<(), Error> {
+            for sql in [
+                "SELECT failure FROM game_replay_failures",
+                "SELECT transcript FROM game_replay_transcripts",
+            ] {
+                let mut stmt = db.prepare(sql)?;
+                let mut rows = stmt.query([])?;
+                if capture {
+                    let raw: String = rows.next()?.unwrap().get(0)?;
+                    let row: Value = jsonv::from_str(&raw).unwrap();
+                    assert_eq!(row["topic_sha256"], hash);
+                    assert!(row.get("generated_topic_v1").is_none());
+                }
+                assert!(rows.next()?.is_none());
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn restored_places_with_conflicting_catalog_scope_settle_without_replays() {
+    for (name, kind) in [("천문대", "specific"), ("서울", "generic")] {
+        let details = json!({"summary":"이전 설명","place_kind":kind});
+        check_place_capture(name, details, kind, false).await;
+    }
+}
+
+#[tokio::test]
+async fn restored_matching_and_legacy_places_keep_hash_only_replays() {
+    let details = json!({"summary":"이전 설명","place_kind":"generic"});
+    check_place_capture("천문대", details, "generic", true).await;
+    check_place_capture("서울", json!({}), "specific", true).await;
+}
+
+#[tokio::test]
+async fn archived_generated_failures_and_transcripts_export_only_the_hash() {
+    let (dir, store) = setup().await;
+    let (mut game, primary, _) = review_bot_with_capture(&store, true).await;
+    let hash = crate::scope::digest("천문대".as_bytes());
+    game.pin_replay_topic(crate::category::Category::Place, Some(&hash), None, vec![]);
+    local(&store, &game, "start", "/스자 시작 장소", "a").await;
+    ask(&store, &game, &primary, "error", 503, "").await;
+    local(&store, &game, "finish", "/스자 정답 천문대", "a").await;
+    store
+        .test_execute(
+            "UPDATE game_replay_failures SET failure = json_set(failure, '$.generated_topic_v1',
+                json_object('name','천문대','place_kind','generic'));
+             UPDATE game_replay_transcripts SET transcript = json_set(transcript,
+                '$.generated_topic_v1', json_object('name','천문대','place_kind','generic'));",
+        )
+        .await;
+    store.close().await.unwrap();
+    let mut failure = read_failure(dir.path());
+    assert_eq!(failure["topic_sha256"], hash);
+    assert!(failure.get("generated_topic_v1").is_none());
+    let output = dir.path().join("captured");
+    let db = dir.path().join("state/game.db");
+    assert_eq!(
+        ReplayExport::Transcripts.write(&db, &output).unwrap(),
+        (1, 0)
+    );
+    let win: Value = jsonv::from_str(&std::fs::read_to_string(output).unwrap()).unwrap();
+    assert_eq!(win["topic_sha256"], hash);
+    assert!(win.get("generated_topic_v1").is_none());
+
+    failure["generated_topic_v1"] = json!({"name":"천문대","place_kind":"generic"});
+    assert_eq!(run(&failure.to_string()).await, (1, 0));
+    failure["generated_topic_v1"]["place_kind"] = json!("specific");
+    assert!(FailedProperty::read(&failure.to_string()).is_err());
 }
 
 #[tokio::test]

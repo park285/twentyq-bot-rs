@@ -204,6 +204,69 @@ fn invalid_evidence_and_unplayable_steps_are_rejected_without_running_the_bot() 
     }
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn previously_free_answers_replay_from_the_archive_for_totals_and_captures() {
+    let mut row = json!({
+        "category":"place", "topic_sha256":crate::scope::digest("천문대".as_bytes()),
+        "generated_topic_v1":{"name":"천문대"}, "result":"CORRECT", "hints":0,
+        "players":[{"questions":0,"wrong":0,"won":true}]
+    });
+    let totals = Game::replay_export(&row.to_string()).await;
+    assert!(totals.generated_topic_v1.is_none());
+    row["generated_topic_v1"]["place_kind"] = json!("generic");
+    assert!(Game::parse(&row.to_string()).is_err());
+    row["transcript_v1"] = json!({"questions":[],"hint_after":null});
+    let win = Game::replay_export(&row.to_string()).await;
+    assert!(win.generated_topic_v1.is_none());
+    row["result"] = json!("SURRENDER");
+    row["players"][0]["won"] = json!(false);
+    row["topic_sha256"] = json!(crate::scope::digest("계단".as_bytes()));
+    row["generated_topic_v1"]["name"] = json!("계단");
+    let surrender = Game::replay_export(&row.to_string()).await;
+    assert!(surrender.generated_topic_v1.is_none());
+}
+
+#[test]
+fn generated_replay_identity_cannot_override_catalog_or_inject_model_context() {
+    let mut game = serde_json::to_value(observatory()).unwrap();
+    for bad in [
+        json!({"name":"계단","place_kind":"generic"}),
+        json!({"name":"천문대"}),
+        json!({"name":"천문대","place_kind":"specific"}),
+        json!({"name":"천문대","place_kind":"generic","aliases":["가짜 정답"]}),
+        json!({"name":"천문대","place_kind":"generic","details":{}}),
+    ] {
+        game["generated_topic_v1"] = bad;
+        assert!(Game::parse(&game.to_string()).is_err());
+    }
+    game["topic_sha256"] = json!(crate::scope::digest("여행자 쉼터".as_bytes()));
+    for bad in [
+        json!({"name":"다른 이름","place_kind":"generic"}),
+        json!({"name":"여행자 쉼터"}),
+        json!({"name":"여행자 쉼터","place_kind":{"generic":null}}),
+        json!({"name":"여행자 쉼터","place_kind":"generic","aliases":["가짜 정답"]}),
+        json!({"name":"여행자 쉼터","place_kind":"generic","summary":"내부 설명"}),
+    ] {
+        game["generated_topic_v1"] = bad;
+        assert!(Game::parse(&game.to_string()).is_err());
+    }
+    game["generated_topic_v1"] = json!({"name":"여행자 쉼터","place_kind":"specific"});
+    assert!(Game::parse(&game.to_string()).is_ok());
+    game["category"] = json!("object");
+    assert!(Game::parse(&game.to_string()).is_err());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_maximum_length_generated_winner_can_replay_after_a_wrong_guess() {
+    let name = "가".repeat(250);
+    let row = json!({
+        "category":"organism", "topic_sha256":crate::scope::digest(name.as_bytes()),
+        "generated_topic_v1":{"name":name}, "result":"CORRECT", "hints":0,
+        "players":[{"questions":0,"wrong":1,"won":true}]
+    });
+    Game::replay_export(&row.to_string()).await;
+}
+
 #[test]
 fn no_replay_is_created_for_an_invalid_snapshot() {
     let dir = tempfile::tempdir().unwrap();

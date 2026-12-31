@@ -975,18 +975,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "iris-shared-gemini"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ab757661c9b6c0e5bb2455c93b4481fd1fd68eddfde923fcb18d4d26644d6fd"
-dependencies = [
- "http",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
 name = "iris-shared-h3"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1029,6 +1017,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1b7dadb813457a0dda295fb1472d888082c695e28c4ed7553ea0b45c26575869"
 dependencies = [
  "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "iris-shared-llm"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "iris-shared-jsonv",
+ "serde",
+ "serde_json",
  "thiserror",
 ]
 
@@ -2357,10 +2356,10 @@ dependencies = [
  "ipnet",
  "iris-client-rs",
  "iris-shared-envutil",
- "iris-shared-gemini",
  "iris-shared-h3",
  "iris-shared-httputil",
  "iris-shared-jsonv",
+ "iris-shared-llm",
  "iris-shared-sqlitedb",
  "iris-shared-templates",
  "iris-shared-templates-sqlite",

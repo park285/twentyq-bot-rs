@@ -300,8 +300,9 @@ Decisions와 같은 API 키와 HTTPS 연결 풀을 사용하며 `CHAT_MODEL`의 
 
 세부 분류를 지정하면 내장 목록에서만 고릅니다.
 해당 분류의 후보가 소진되면 다른 범위의 문제를 생성하지 않습니다.
-세부 분류를 지정하지 않은 경우에만 로컬 후보가 없을 때 주제를 생성합니다.
-정상적으로 생성됐지만 금지 목록에 있거나 분류와 맞지 않는 후보에 한해 총 네 번까지 새 후보를 요청할 수 있습니다.
+기본 설정에서는 세부 분류를 지정하지 않았고 내장 후보가 없을 때만 Google에 주제 생성을 요청합니다.
+Google이 정상적으로 생성했지만 금지 목록에 있거나 분류와 맞지 않는 후보에 한해 총 네 번까지 새 후보를 요청할 수 있습니다.
+`TOPIC_PROVIDER=openai` 또는 `anthropic`을 명시하면 일반·대분류 새 게임은 내장 후보를 뽑지 않고 해당 서비스에 한 번만 요청합니다. 거절되거나 출력 한도에 걸려도 응답에 보고된 토큰을 기록합니다. 잘못된 분류 입력과 게임 재개는 외부 요청을 보내지 않습니다.
 해당 분류의 내장 별칭과 [출제에서 제외한 이름](../assets/topic-archive.json)도 후보에서 거릅니다.
 
 [Google Search 그라운딩 지침](https://cloud.google.com/vertex-ai/generative-ai/docs/grounding/grounding-with-google-search)과 [서비스 약관](https://cloud.google.com/terms/service-terms)을 고려해 이 그룹 채팅 경로에서는 Google Search를 연결하지 않습니다.

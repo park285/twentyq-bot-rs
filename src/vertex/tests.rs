@@ -51,7 +51,7 @@ async fn local() -> (Vertex, TcpListener) {
     (client, listener)
 }
 
-fn topic() -> Topic {
+pub(super) fn topic() -> Topic {
     Topic {
         name: "고양이".into(),
         category: Category::Organism,
@@ -64,7 +64,7 @@ fn topic() -> Topic {
     }
 }
 
-fn round(topic: Topic) -> Round {
+pub(super) fn round(topic: Topic) -> Round {
     Round {
         topic,
         created_at: 0,
@@ -349,7 +349,9 @@ async fn only_valid_but_ineligible_topics_can_trigger_a_new_selection() {
         assert_eq!(input["banned_topics"], json!(["해파리", "동물"]));
     };
     let (topic, ()) = tokio::join!(work, serve_twice);
-    assert_eq!(topic.unwrap().name, "갈매기");
+    let topic = topic.unwrap();
+    assert_eq!(topic.name, "갈매기");
+    assert_eq!(topic.subcategory(), Some("동물"));
 }
 
 #[test]
@@ -967,7 +969,7 @@ async fn generated_places_supply_a_typed_scope_to_the_question_judge() {
     let schema = &request["generationConfig"]["responseJsonSchema"];
     let fields = &schema["properties"]["details"]["required"];
     assert!(fields.as_array().unwrap().contains(&json!("place_kind")));
-    let mixed = topic_schema(TopicRequest::Default);
+    let mixed = topic_schema(TopicRequest::Default, false);
     let fields = &mixed["properties"]["details"]["required"];
     assert!(!fields.as_array().unwrap().contains(&json!("place_kind")));
     assert_eq!(

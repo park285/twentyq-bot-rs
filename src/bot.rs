@@ -528,13 +528,35 @@ impl Bot {
         }
         let (request, group) = topics::selection(categories);
         let banned = self.store.recent(turn.scope.id(), request).await?;
-        let topic = if let Some(topic) = self.catalog.select_group(request, group, &banned) {
+        let external = self.vertex.external_topics();
+        let catalog_only =
+            group.is_some() || (external && !request.permits_external_draw(categories));
+        let local = if catalog_only || !external {
+            let targets = self
+                .store
+                .recent_alias_targets(Catalog::unlisted_keys(&banned))
+                .await?;
+            self.catalog
+                .select_group(request, group, banned.iter().chain(&targets))
+        } else {
+            None
+        };
+        let topic = if let Some(topic) = local {
             topic.clone()
-        } else if group.is_some() {
+        } else if catalog_only {
             return Err(vertex::Error::Exhausted.into());
         } else {
+            let recent = Catalog::unlisted_keys(&banned);
             self.store.begin_model(claim).await?;
-            self.vertex.select(request, banned).await?
+            let selected = self.vertex.select(request, banned).await?;
+            if self
+                .store
+                .conflicts_with_alias(&selected.name, recent)
+                .await?
+            {
+                return Err(vertex::Error::Exhausted.into());
+            }
+            selected
         };
         let title = messages.topic_title(&topic)?;
         let category = messages.render("start.category_prefix", &[("category", &title)])?;
@@ -667,7 +689,10 @@ impl Bot {
             messages.render("model_info.answer", &[("model", decisions::MODEL)])?,
             messages.render("model_info.verify", &[("model", decisions::MODEL)])?,
             messages.render("model_info.max_retries", &[("value", "0")])?,
-            messages.render("model_info.transport", &[("mode", self.vertex.transport())])?,
+            messages.render(
+                "model_info.transport",
+                &[("mode", &self.vertex.transport())],
+            )?,
         ]
         .join("\n"))
     }

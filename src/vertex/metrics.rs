@@ -28,6 +28,12 @@ pub(super) struct Totals {
     total: AtomicU64,
 }
 
+fn add_tokens(counter: &AtomicU64, tokens: u64) {
+    if tokens != 0 {
+        counter.update(Relaxed, Relaxed, |count| count.saturating_add(tokens));
+    }
+}
+
 impl Totals {
     pub fn start(&self) {
         self.requests.fetch_add(1, Relaxed);
@@ -36,11 +42,28 @@ impl Totals {
     pub fn record(&self, usage: Option<Usage>) {
         if let Some(usage) = usage {
             self.observed.fetch_add(1, Relaxed);
-            self.input.fetch_add(usage.input, Relaxed);
-            self.cached.fetch_add(usage.cached, Relaxed);
-            self.output.fetch_add(usage.output, Relaxed);
-            self.reasoning.fetch_add(usage.reasoning, Relaxed);
-            self.total.fetch_add(usage.total, Relaxed);
+            add_tokens(&self.input, usage.input);
+            add_tokens(&self.cached, usage.cached);
+            add_tokens(&self.output, usage.output);
+            add_tokens(&self.reasoning, usage.reasoning);
+            add_tokens(&self.total, usage.total);
+        }
+    }
+
+    pub(super) fn record_external(&self, usage: llm::Usage) {
+        if usage.reported() {
+            self.observed.fetch_add(1, Relaxed);
+        }
+        for (counter, value) in [
+            (&self.input, usage.input),
+            (&self.cached, usage.cached_input),
+            (&self.output, usage.output),
+            (&self.reasoning, usage.reasoning_output),
+            (&self.total, usage.total),
+        ] {
+            if let Some(tokens) = value.and_then(|count| u64::try_from(count).ok()) {
+                add_tokens(counter, tokens);
+            }
         }
     }
 
