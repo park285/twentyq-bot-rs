@@ -1,6 +1,7 @@
 use super::*;
 use crate::game::literal_key;
 use crate::store::api::{Registration, Write};
+use std::assert_matches;
 
 fn register(name: &str, aliases: &[&str]) -> Write {
     Write::Upsert(
@@ -69,10 +70,10 @@ async fn newly_reserved_names_stay_out_of_stored_aliases_after_reopening() {
         .unwrap()
         .unwrap();
     assert!(!round.topic.details.contains_key("aliases"));
-    assert!(matches!(
+    assert_matches!(
         store.update(register("사과", &["새사과별명"])).await,
         Err(Error::InvalidData)
-    ));
+    );
     store.update(Write::Delete("사 과".into())).await.unwrap();
     store
         .update(register("사과", &["새사과별명"]))
@@ -85,10 +86,10 @@ async fn newly_reserved_names_stay_out_of_stored_aliases_after_reopening() {
 async fn aliases_sharing_a_key_stay_readable_and_follow_updates_across_reopening() {
     let (dir, store) = shared_keys().await;
     assert_eq!(aliases(&store).await, json!(["meow!", "p u rr"]));
-    assert!(matches!(
+    assert_matches!(
         store.update(register("새이름", &["신규", "purr"])).await,
         Err(Error::InvalidData)
-    ));
+    );
     store.update(register("고양이", &["새별명"])).await.unwrap();
     store.update(Write::Delete("p u rr".into())).await.unwrap();
     assert_eq!(
@@ -113,12 +114,12 @@ async fn a_corrupt_synonym_key_fails_the_check_and_the_inspection() {
     store
         .test_execute("UPDATE twentyq_synonym_keys SET canonical_key='오염' WHERE alias='meow!'")
         .await;
-    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_matches!(store.check().await, Err(Error::InvalidData));
     store.close().await.unwrap();
-    assert!(matches!(
+    assert_matches!(
         Store::inspect(&dir.path().join("state/game.db")).await,
-        Err(Error::InvalidData)
-    ));
+        Err(Error::InvalidData),
+    );
 }
 
 #[tokio::test]
@@ -128,10 +129,10 @@ async fn normalized_conflicts_are_serialized_and_overwrite_or_rollback_is_atomic
         store.update(register("고양이", &["푸르르", "ＡBC"])),
         store.update(register("강아지", &["강쥐", "a b c"]))
     );
-    assert!(matches!(
+    assert_matches!(
         (left, right),
-        (Ok(_), Err(Error::InvalidData)) | (Err(Error::InvalidData), Ok(_))
-    ));
+        (Ok(_), Err(Error::InvalidData)) | (Err(Error::InvalidData), Ok(_)),
+    );
     store
         .db
         .read(|db| -> Result<(), Error> {
@@ -145,10 +146,10 @@ async fn normalized_conflicts_are_serialized_and_overwrite_or_rollback_is_atomic
     store.update(register("이전", &["원문"])).await.unwrap();
     store.update(register("변경", &["원문"])).await.unwrap();
     store.test_execute("CREATE TEMP TRIGGER fail_second BEFORE UPDATE ON twentyq_synonym_keys WHEN NEW.alias='실패' BEGIN SELECT RAISE(ABORT,'failed key'); END;").await;
-    assert!(matches!(
+    assert_matches!(
         store.update(register("다른이름", &["원문", "실패"])).await,
         Err(Error::Sql(_))
-    ));
+    );
     store
         .db
         .read(|db| -> Result<(), Error> {

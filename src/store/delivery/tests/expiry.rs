@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 async fn mixed_backlog() -> (TempDir, Publisher) {
     let (dir, mut publisher) = setup_reply(vec![Reply::Text("답장".into())]).await;
@@ -199,10 +200,7 @@ async fn failed_expiry_tail_keeps_the_first_commit() {
     ",
         )
         .await;
-    assert!(matches!(
-        publisher.expire_due(sweep(50)).await,
-        Err(Error::Sql(_))
-    ));
+    assert_matches!(publisher.expire_due(sweep(50)).await, Err(Error::Sql(_)));
     assert_eq!(inspect(&publisher).await.0, "dead");
 }
 
@@ -311,10 +309,7 @@ async fn following_chain_expiring_during_settlement_is_included_in_the_same_page
                 sweep(2),
                 None,
             )?;
-            assert!(matches!(
-                outcomes.as_slice(),
-                [Delivery::Dead, Delivery::Dead]
-            ));
+            assert_matches!(outcomes.as_slice(), [Delivery::Dead, Delivery::Dead]);
             Ok(())
         })
         .await
@@ -359,7 +354,7 @@ async fn interrupted_tail_discards_candidates_that_may_now_follow_an_unblocked_r
                 limit,
                 None,
             )?;
-            assert!(matches!(outcomes.as_slice(), [Delivery::Dead]));
+            assert_matches!(outcomes.as_slice(), [Delivery::Dead]);
             assert!(deferred.is_none());
             Ok(())
         })

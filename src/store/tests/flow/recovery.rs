@@ -1,6 +1,7 @@
 use super::*;
 use crate::message_templates::sample;
 use crate::store::Incoming;
+use std::assert_matches;
 
 #[tokio::test]
 async fn renewal_contention_is_counted_without_reissuing_a_paid_question() {
@@ -213,7 +214,7 @@ async fn a_reissued_notice_requires_the_original_binding_even_after_scrubbing() 
         }).await.unwrap();
         store.advance_replay_clock();
         if !accepted {
-            assert!(matches!(store.check().await, Err(Error::InvalidData)));
+            assert_matches!(store.check().await, Err(Error::InvalidData));
         }
         if publisher_first {
             crate::store::Publisher::review_waiting(&store).await;
@@ -255,7 +256,7 @@ async fn invalid_round(store: &Arc<Store>, game: &Bot) {
     store.test_execute(r#"INSERT INTO game_runtime_history(game,chat_id,item,expires_at,created_at)
         SELECT game,chat_id,'{"questionNumber":1,"question":"기록","answer":"unknown","isChain":false}',expires_at,created_at
         FROM game_runtime_sessions"#).await;
-    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_matches!(store.check().await, Err(Error::InvalidData));
 }
 
 #[tokio::test]
@@ -271,7 +272,7 @@ async fn invalid_stored_player_text_is_quarantined_without_stopping_the_worker()
         game.inbox_once(budget()).await.unwrap(),
         Progress::Quarantined
     );
-    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_matches!(store.check().await, Err(Error::InvalidData));
     local(&store, &game, "help", "/스자 모델", "b").await;
 }
 
@@ -347,7 +348,7 @@ async fn independent_commands_do_not_deserialize_damaged_round_history() {
     assert!(reply(&store, "model", "reply").await.contains("gemini"));
     local(&store, &game, "stats", "/스자 전적", "a").await;
     assert!(reply(&store, "stats", "reply").await.contains("총 0판"));
-    assert!(matches!(store.check().await, Err(Error::InvalidData)));
+    assert_matches!(store.check().await, Err(Error::InvalidData));
     local(&store, &game, "reset", "/스자 관리자 전체삭제", "admin").await;
     store.check().await.unwrap();
 }
@@ -444,7 +445,7 @@ async fn oversized_attempts_cannot_poison_a_claim_batch_or_lose_a_paid_call() {
             handler(&store).handle(signed(&next, "ok")).await,
             StatusCode::OK
         );
-        assert!(matches!(store.check().await, Err(Error::InvalidData)));
+        assert_matches!(store.check().await, Err(Error::InvalidData));
         let jobs = store
             .claim_heads(
                 budget().lease,
@@ -526,7 +527,7 @@ async fn timeout_before_reading_the_round(
         release.send(()).unwrap();
         reader.await.unwrap().unwrap();
     }
-    assert!(matches!(result, Err(crate::bot::Error::Timeout)));
+    assert_matches!(result, Err(crate::bot::Error::Timeout));
 }
 
 async fn expire_attempt(
@@ -566,7 +567,7 @@ async fn a_paid_call_expiring_while_in_flight_is_not_replayed_or_settled_by_the_
     }))
     .await
     .unwrap();
-    assert!(matches!(old, Err(crate::bot::Error::State(Error::Fenced))));
+    assert_matches!(old, Err(crate::bot::Error::State(Error::Fenced)));
     assert_eq!(game.inbox_once(budget()).await.unwrap(), Progress::Idle);
     store
         .db
@@ -626,10 +627,7 @@ async fn corrupt_waiting(store: &Arc<Store>, sql: &'static str) {
     crate::store::Publisher::reissue_waiting(store, false).await;
     store.test_execute(sql).await;
     store.advance_replay_clock();
-    assert!(
-        matches!(store.check().await, Err(Error::InvalidData)),
-        "{sql}"
-    );
+    assert_matches!(store.check().await, Err(Error::InvalidData), "{sql}");
 }
 
 async fn quarantined_start(store: &Store, game: &Bot, sql: &str) {

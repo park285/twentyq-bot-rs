@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn provider_failures_are_not_game_outcomes() {
@@ -21,9 +22,9 @@ async fn provider_failures_are_not_game_outcomes() {
         let Err(error) = result else { panic!() };
         assert!(!error.to_string().contains("private"));
         match status {
-            400 if body.contains("safety") => assert!(matches!(error, Error::Blocked)),
-            200 => assert!(matches!(error, Error::TooLarge)),
-            _ => assert!(matches!(error, Error::Http(s) if s.as_u16() == status)),
+            400 if body.contains("safety") => assert_matches!(error, Error::Blocked),
+            200 => assert_matches!(error, Error::TooLarge),
+            _ => assert_matches!(error, Error::Http(s) if s.as_u16() == status),
         }
     }
 }

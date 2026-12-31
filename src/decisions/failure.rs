@@ -65,7 +65,7 @@ impl FailedJudgment {
             vertex::Error::TooLarge => Cause::TooLarge,
             vertex::Error::InvalidStream | vertex::Error::Truncated => Cause::InvalidStream,
             vertex::Error::InvalidOutput => Cause::InvalidOutput,
-            vertex::Error::Auth => Cause::Authentication,
+            vertex::Error::Auth | vertex::Error::Credentials(_) => Cause::Authentication,
             vertex::Error::Blocked | vertex::Error::Config | vertex::Error::Exhausted => {
                 return None;
             }

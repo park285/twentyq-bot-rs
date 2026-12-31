@@ -1,4 +1,5 @@
 use super::hint::{HintComposition, HintMetrics, select, single};
+use super::{Bot, Budget, Error, Progress};
 use crate::game::Scale;
 use crate::game::round::{HintMeta, HintStage};
 
@@ -203,5 +204,25 @@ fn hint_metrics_record_outcomes_reviews_and_unsettled_errors() {
         "twentyq_hint_outcomes_total{stage=\"exhausted\",composition=\"declined\"} 0\n",
     ] {
         assert!(text.contains(expected), "{expected}\n{text}");
+    }
+}
+
+impl Bot {
+    pub(crate) fn pin_replay_topic(
+        &mut self,
+        category: crate::category::Category,
+        reference: Option<&str>,
+        limits: Vec<(f64, f64)>,
+    ) -> String {
+        self.decisions.replay_limits = limits;
+        self.catalog.pin_replay_topic(category, reference)
+    }
+
+    pub(crate) async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
+        budget.validate()?;
+        match self.store.claim_inbox(budget.lease).await? {
+            Some(claim) => self.run(claim, budget).await,
+            None => Ok(Progress::Idle),
+        }
     }
 }

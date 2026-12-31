@@ -38,6 +38,8 @@ pub enum Error {
     Config,
     #[error("Vertex authentication failed")]
     Auth,
+    #[error("Vertex credentials file rejected: {}", auth::reason(.0))]
+    Credentials(#[source] envutil::ReadError),
     #[error("Google generation request failed")]
     Transport,
     #[error("Google generation deadline elapsed")]
@@ -356,11 +358,6 @@ impl Vertex {
             return Err(Error::InvalidOutput);
         }
         Ok(value)
-    }
-
-    #[cfg(test)]
-    async fn send(&self, request: Value) -> Result<String, Error> {
-        self.send_with(request, None).await
     }
 
     async fn send_with(

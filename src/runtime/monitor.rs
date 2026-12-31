@@ -75,7 +75,7 @@ impl Monitor {
         Ok(Some(
             TcpListener::bind(settings.address)
                 .await
-                .map_err(|_| Error::Listener)?,
+                .map_err(Error::Listen)?,
         ))
     }
 }

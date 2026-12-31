@@ -250,6 +250,8 @@ pub enum ExportError {
     Snapshot(#[from] Error),
     #[error("cannot write replay file: {0}")]
     File(#[from] std::io::Error),
+    #[error("cannot resolve replay snapshot: {0}")]
+    Resolve(#[source] std::io::Error),
     #[error("no eligible failed questions (skipped {0})")]
     NoFailures(usize),
     #[error("no eligible games (skipped {0})")]
@@ -332,7 +334,12 @@ fn read_game(row: &Row<'_>, logs: &mut Statement<'_>) -> Result<Game, Error> {
 
 impl ReplayExport {
     pub fn write(self, snapshot: &Path, output: &Path) -> Result<(usize, usize), ExportError> {
-        let path = snapshot.canonicalize().map_err(|_| Error::MissingOrigin)?;
+        let path = snapshot
+            .canonicalize()
+            .map_err(|error| match error.kind() {
+                std::io::ErrorKind::NotFound => ExportError::Snapshot(Error::MissingOrigin),
+                _ => ExportError::Resolve(error),
+            })?;
         let snapshot = path.as_path();
         if super::sidecar_non_empty(snapshot, "-wal")
             || super::sidecar_non_empty(snapshot, "-journal")

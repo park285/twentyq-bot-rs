@@ -111,3 +111,16 @@ async fn replay_failures_expire_independently_and_malformed_rows_are_not_exporte
         Err(ExportError::NoFailures(1))
     );
 }
+
+#[test]
+fn a_snapshot_path_that_cannot_be_resolved_reports_the_cause() {
+    let dir = tempfile::tempdir().unwrap();
+    let blocker = dir.path().join("blocker");
+    std::fs::write(&blocker, b"").unwrap();
+    let output = dir.path().join("output.jsonl");
+    std::assert_matches!(
+        ReplayExport::Totals.write(&blocker.join("absent.db"), &output),
+        Err(ExportError::Resolve(error)) if error.kind() == std::io::ErrorKind::NotADirectory
+    );
+    assert!(!output.exists());
+}

@@ -1,6 +1,7 @@
 use super::*;
 use crate::command::{Command, Question};
 use crate::game::round::{Next, Round, WrongGuesses};
+use std::assert_matches;
 
 impl Catalog {
     fn select(&self, request: TopicRequest, excluded: &[String]) -> Option<&Topic> {
@@ -350,7 +351,7 @@ fn check_details(topic: &Topic) {
 
 fn check_homonym(previous: &Topic, topic: &Topic) {
     assert_eq!(previous.name, topic.name);
-    assert!(matches!(topic.name.as_str(), "파리" | "박쥐"));
+    assert_matches!(topic.name.as_str(), "파리" | "박쥐");
     assert_ne!(
         previous.details["answer_scope"],
         topic.details["answer_scope"]

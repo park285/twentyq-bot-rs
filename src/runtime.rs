@@ -45,6 +45,10 @@ pub enum Error {
     Decisions(#[from] decisions::Error),
     #[error("listener or shutdown signal unavailable")]
     Listener,
+    #[error("listener or shutdown signal unavailable: {0}")]
+    Listen(#[source] std::io::Error),
+    #[error("ingress listener unavailable: {0}")]
+    Ingress(#[source] iris_h3::Error),
     #[error("service task stopped unexpectedly")]
     Task,
     #[error("shutdown deadline elapsed")]
@@ -91,8 +95,8 @@ async fn run(env: &Env) -> Result<(), Error> {
     let config = Config::load(env)?;
     let decisions = Decisions::configured(env, config.model_timeout)?;
     let vertex = Vertex::for_bot(env, decisions.timeout, decisions.gemini_transport())?;
-    let mut term = signal(SignalKind::terminate()).map_err(|_| Error::Listener)?;
-    let mut interrupt = signal(SignalKind::interrupt()).map_err(|_| Error::Listener)?;
+    let mut term = signal(SignalKind::terminate()).map_err(Error::Listen)?;
+    let mut interrupt = signal(SignalKind::interrupt()).map_err(Error::Listen)?;
     let shutdown = async move {
         tokio::select! {
             _=term.recv()=>(),
@@ -131,12 +135,12 @@ struct Listeners {
 
 impl Listeners {
     async fn bind(config: &Config) -> Result<Self, Error> {
-        let server = iris_h3::Server::bind(&config.ingress).map_err(|_| Error::Listener)?;
+        let server = iris_h3::Server::bind(&config.ingress).map_err(Error::Ingress)?;
         let probes = TcpListener::bind(config.probes)
             .await
-            .map_err(|_| Error::Listener)?;
+            .map_err(Error::Listen)?;
         let health = match config.health {
-            Some(addr) => Some(TcpListener::bind(addr).await.map_err(|_| Error::Listener)?),
+            Some(addr) => Some(TcpListener::bind(addr).await.map_err(Error::Listen)?),
             None => None,
         };
         Ok(Self {

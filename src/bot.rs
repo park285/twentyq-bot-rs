@@ -174,32 +174,12 @@ impl Bot {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn pin_replay_topic(
-        &mut self,
-        category: crate::category::Category,
-        reference: Option<&str>,
-        limits: Vec<(f64, f64)>,
-    ) -> String {
-        self.decisions.replay_limits = limits;
-        self.catalog.pin_replay_topic(category, reference)
-    }
-
     pub(crate) fn canonical_topic(&self, name: &str) -> Option<&str> {
         self.catalog.canonical_name(name)
     }
 
     pub fn prefix(&self) -> &str {
         &self.prefix
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn inbox_once(&self, budget: Budget) -> Result<Progress, Error> {
-        budget.validate()?;
-        match self.store.claim_inbox(budget.lease).await? {
-            Some(claim) => self.run(claim, budget).await,
-            None => Ok(Progress::Idle),
-        }
     }
 
     pub(crate) fn write_metrics(&self, text: &mut String) -> std::fmt::Result {
@@ -739,20 +719,4 @@ pub(crate) fn render_hint_choices(
 }
 
 #[cfg(test)]
-mod capture_tests {
-    use super::*;
-
-    #[test]
-    fn capture_deadline_requires_an_absolute_time() {
-        assert_eq!(capture_deadline(&Env::default()).unwrap(), None);
-        let configured =
-            |raw| capture_deadline(&Env::from_pairs([("TWENTYQ_REPLAY_CAPTURE_UNTIL", raw)]));
-        assert_eq!(
-            configured("2027-01-15T17:00:01+09:00").unwrap(),
-            Some(1_800_000_001_000)
-        );
-        for invalid in ["2027-01-15", "2027-01-15T08:00:01", "7d", "false"] {
-            std::assert_matches!(configured(invalid), Err(Error::CaptureDeadline));
-        }
-    }
-}
+mod capture_tests;

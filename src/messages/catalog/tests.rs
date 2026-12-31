@@ -1,3 +1,4 @@
+use std::assert_matches;
 use templates::Problem;
 
 use super::*;
@@ -76,8 +77,9 @@ fn malformed_trees_cannot_shadow_a_message() {
         "toon: {a: {}}",
         "toon: {a: x}\nextra: y",
     ] {
-        assert!(
-            matches!(compile(yaml), Err(Error::Yaml(_) | Error::Entry(_))),
+        assert_matches!(
+            compile(yaml),
+            Err(Error::Yaml(_) | Error::Entry(_)),
             "{yaml}"
         );
     }
