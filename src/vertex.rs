@@ -286,8 +286,9 @@ impl Vertex {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(timeout)
             .build()?;
+        let base = gemini::endpoint::vertex_base_url("global");
         let endpoint = format!(
-            "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/publishers/google/models/{model}:streamGenerateContent?alt=sse"
+            "{base}v1/projects/{project}/locations/global/publishers/google/models/{model}:streamGenerateContent?alt=sse"
         );
         Ok(Self {
             client,

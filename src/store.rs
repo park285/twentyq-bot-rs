@@ -99,6 +99,10 @@ const MIGRATIONS: &[Migration] = &[
         "0016_legacy_reply_image.sql",
         include_str!("store/migrations/0016_legacy_reply_image.sql"),
     ),
+    Migration::from_static(
+        "0017_drop_unused_runtime_tables.sql",
+        include_str!("store/migrations/0017_drop_unused_runtime_tables.sql"),
+    ),
 ];
 
 const CONVERTED_SCHEMA: i64 = 16;

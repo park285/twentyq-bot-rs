@@ -23,7 +23,6 @@ const PLAYER: &str = include_str!("queries/round_player.sql");
 const REMOVE: &str = include_str!("queries/round_remove.sql");
 const RESET: &str = include_str!("queries/reset_scope.sql");
 const SAVE_ROUND: &str = include_str!("queries/save_round.sql");
-const SAVE_CATEGORY: &str = include_str!("queries/save_category.sql");
 const SAVE_HINT: &str = include_str!("queries/save_hint.sql");
 const SAVE_HISTORY: &str = include_str!("queries/save_history.sql");
 const SAVE_BALLOT: &str = include_str!("queries/save_ballot.sql");
@@ -267,10 +266,6 @@ impl Apply<'_> {
         self.tx.execute(
             SAVE_ROUND,
             params![self.id, json(&secret)?, self.expires, self.now],
-        )?;
-        self.tx.execute(
-            SAVE_CATEGORY,
-            params![self.id, topic.category.key(), self.expires, self.now],
         )?;
         Ok(())
     }

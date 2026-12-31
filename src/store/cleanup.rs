@@ -17,7 +17,6 @@ const RUNTIME: &[&str] = &[
     include_str!("queries/expire/inbox_review.sql"),
     include_str!("queries/expire/iris_reply_outbox.sql"),
     include_str!("queries/expire/game_runtime_sessions.sql"),
-    include_str!("queries/expire/game_runtime_categories.sql"),
     include_str!("queries/expire/game_runtime_hint_counts.sql"),
     include_str!("queries/expire/game_runtime_history.sql"),
     include_str!("queries/expire/game_replay_transcripts.sql"),

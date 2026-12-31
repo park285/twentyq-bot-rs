@@ -821,3 +821,63 @@ async fn new_games_skip_old_receipts_and_retention_does_not_extend_the_cutover()
         Ok(())
     }).await.unwrap();
 }
+
+fn dropped_runtime_objects(db: &Connection) -> Result<Vec<String>, Error> {
+    let mut statement = db.prepare(
+        "SELECT name FROM sqlite_schema
+         WHERE tbl_name IN ('game_runtime_categories', 'game_runtime_scope_owners') ORDER BY name",
+    )?;
+    let names = statement.query_map([], |row| row.get(0))?;
+    Ok(names.collect::<Result<_, _>>()?)
+}
+
+#[tokio::test]
+async fn the_0017_upgrade_drops_unused_runtime_tables_with_their_index_and_keeps_other_rows() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let path = dir.path().join("state/game.db");
+    let store = Store::connect(&path).await.unwrap();
+    store.db.migrate(&MIGRATIONS[..16]).await.unwrap();
+    store
+        .test_execute(
+            "INSERT INTO twentyq_state_origin (singleton, disposition, source_id, recorded_at) VALUES (1, 'fresh', NULL, 1);
+             INSERT INTO game_runtime_categories VALUES ('twentyq', 'room', 'organism', 4083955200000, 1);
+             INSERT INTO game_runtime_scope_owners VALUES ('stored', 'room', NULL);
+             INSERT INTO game_runtime_hint_counts VALUES ('twentyq', 'room', 1, 4083955200000, 1);",
+        )
+        .await;
+    assert_eq!(
+        store.db.read(dropped_runtime_objects).await.unwrap(),
+        [
+            "category_expiration",
+            "game_runtime_categories",
+            "game_runtime_scope_owners"
+        ]
+    );
+    store.close().await.unwrap();
+
+    let store = Store::open(&path).await.unwrap();
+    assert_eq!(
+        store.db.read(dropped_runtime_objects).await.unwrap(),
+        Vec::<String>::new()
+    );
+    let kept: (i64, i64, usize) = store
+        .db
+        .read(|db| -> Result<_, Error> {
+            let (version, count) = db.query_one(
+                "SELECT (SELECT max(version) FROM sqlitedb_migrations),
+                        (SELECT count FROM game_runtime_hint_counts WHERE chat_id = 'room')",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            let mut fk = db.prepare("PRAGMA foreign_key_check")?;
+            let fk_violations = fk
+                .query_map([], |_| Ok(()))?
+                .collect::<Result<Vec<()>, _>>()?
+                .len();
+            Ok((version, count, fk_violations))
+        })
+        .await
+        .unwrap();
+    assert_eq!(kept, (17, 1, 0));
+    store.close().await.unwrap();
+}
