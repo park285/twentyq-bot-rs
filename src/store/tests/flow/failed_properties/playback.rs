@@ -1,5 +1,6 @@
 use super::*;
-use crate::decisions::{Cause, FailedJudgment, Thresholds};
+use crate::decisions::tests::Cause;
+use crate::decisions::{FailedJudgment, Thresholds};
 use crate::game::Scale;
 use crate::store::replay::FailedProperty;
 
@@ -167,7 +168,7 @@ async fn verify_reply(store: &Store, cause: &Cause) {
     assert!(
         reply(store, "error", "reply")
             .await
-            .eq(&crate::message_templates::sample().fixed(message))
+            .eq(&crate::message_templates::Messages::sample().fixed(message))
     );
 }
 

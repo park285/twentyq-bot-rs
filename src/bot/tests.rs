@@ -225,4 +225,13 @@ impl Bot {
             None => Ok(Progress::Idle),
         }
     }
+
+    pub(crate) fn render_hint_choices(judged: &[(String, Scale)], narrowed: bool) -> String {
+        let stage = if narrowed {
+            HintStage::Narrowed
+        } else {
+            HintStage::Unnarrowed
+        };
+        select(judged, stage).text
+    }
 }

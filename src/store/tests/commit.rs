@@ -294,7 +294,7 @@ async fn winning() -> (tempfile::TempDir, Arc<Store>, GameCommit) {
         .unwrap()
         .unwrap();
     let (job, turn) = claim(&store, "win", "/스자 정답 고양이").await;
-    let plan = win(crate::message_templates::sample()
+    let plan = win(crate::message_templates::Messages::sample()
         .round(&round)
         .success()
         .unwrap());
@@ -521,7 +521,7 @@ async fn an_expiring_vote_only_invalidates_vote_dependent_changes() {
             game.plan = Plan::new(
                 Change::Surrender,
                 vec![Reply::Text(
-                    crate::message_templates::sample()
+                    crate::message_templates::Messages::sample()
                         .round(round)
                         .surrender()
                         .unwrap(),

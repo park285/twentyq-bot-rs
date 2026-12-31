@@ -15,8 +15,6 @@ use questions::Batch;
 
 pub mod calibration;
 mod failure;
-#[cfg(test)]
-pub(crate) use failure::Cause;
 pub(crate) use failure::FailedJudgment;
 mod metrics;
 mod questions;

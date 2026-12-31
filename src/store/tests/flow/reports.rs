@@ -127,11 +127,11 @@ async fn visible_wrong_guesses_are_bounded_but_statistics_keep_the_full_count() 
     let text = reply(&store, "status", "reply").await;
     for output in [
         text,
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .resume()
             .unwrap(),
-        crate::message_templates::sample()
+        crate::message_templates::Messages::sample()
             .round(&round)
             .success()
             .unwrap(),
@@ -218,7 +218,7 @@ async fn room_rank_uses_session_time_and_an_anonymous_label_for_missing_names() 
     local(&store, &game, "ranking", "/스자 전적 룸", "u").await;
     let text = reply(&store, "ranking", "reply").await;
     assert!(!text.contains("미래"), "{text}");
-    let anonymous = crate::message_templates::sample().fixed("user.anonymous");
+    let anonymous = crate::message_templates::Messages::sample().fixed("user.anonymous");
     assert!(text.contains(&format!("{anonymous}: 1판")), "{text}");
 }
 

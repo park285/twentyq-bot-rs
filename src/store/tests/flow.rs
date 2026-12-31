@@ -651,7 +651,7 @@ async fn a_reclaimed_start_keeps_the_accepted_notice_and_commits_once() {
         .waiting(
             &claim,
             &turn,
-            crate::message_templates::sample().fixed("start.waiting"),
+            crate::message_templates::Messages::sample().fixed("start.waiting"),
         )
         .await
         .unwrap();
@@ -766,7 +766,8 @@ async fn review_bot_configured(
     limits: crate::decisions::Thresholds,
     failure: Option<&crate::decisions::FailedJudgment>,
 ) -> (Bot, TcpListener, TcpListener) {
-    use crate::decisions::{Cause, FailedJudgment};
+    use crate::decisions::FailedJudgment;
+    use crate::decisions::tests::Cause;
     let (review_model, missing_credentials) = match failure {
         Some(FailedJudgment::Review { cause, trace }) => (
             trace.review_model.as_deref(),

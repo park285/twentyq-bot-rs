@@ -635,23 +635,30 @@ async fn inflight_batch_commit_past_cutoff_completes_and_blocked_webhook_fails_p
 
     let inbox = runtime_handler(&store);
     let hold_store = Arc::clone(&store);
+    let (entered, started) = std::sync::mpsc::channel::<()>();
+    let (release, held) = std::sync::mpsc::channel::<()>();
     let blocker = tokio::spawn(async move {
         hold_store
-            .write(Priority::Normal, |_tx, _| {
-                std::thread::sleep(Duration::from_millis(450));
+            .write(Priority::Normal, move |_tx, _| {
+                entered.send(()).ok();
+                held.recv().ok();
                 Ok(())
             })
             .await
             .unwrap();
     });
-    tokio::time::sleep(Duration::from_millis(30)).await;
-    let started = tokio::time::Instant::now();
+    tokio::task::spawn_blocking(move || started.recv())
+        .await
+        .unwrap()
+        .unwrap();
     let body = message("blocked-commit", "/스자 시작");
-    assert_eq!(
-        inbox.handle(signed(&body, "blocked-commit")).await,
-        StatusCode::SERVICE_UNAVAILABLE
-    );
-    assert!(started.elapsed() < Duration::from_secs(2));
+    let status = tokio::time::timeout(
+        Duration::from_secs(2),
+        inbox.handle(signed(&body, "blocked-commit")),
+    )
+    .await;
+    drop(release);
+    assert_eq!(status.ok(), Some(StatusCode::SERVICE_UNAVAILABLE));
     blocker.await.unwrap();
     inbox.close().await;
 }

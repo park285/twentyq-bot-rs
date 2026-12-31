@@ -293,8 +293,3 @@ impl<'a> Messages<'a> {
         }
     }
 }
-
-#[cfg(test)]
-pub(crate) fn sample() -> Messages<'static> {
-    Messages::embedded("test")
-}
