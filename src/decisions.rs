@@ -6,19 +6,20 @@ use envutil::{Env, SecretString};
 use llm::gemini::endpoint::{API_KEY_HEADER, api_key_value};
 use reqwest::header::{CONTENT_TYPE, HeaderValue};
 use reqwest::{Client, StatusCode};
-use serde::{Deserialize, Serialize};
 
-use crate::game::judgment::{Consensus, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved};
+use crate::game::judgment::{GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved};
 pub use crate::game::judgment::{Panel, Vote};
 use crate::game::{Exchange, Scale, Topic, Verdict};
-use questions::Batch;
+use questions::{Batch, MAX_REQUEST};
 
 pub mod calibration;
-mod failure;
-pub(crate) use failure::FailedJudgment;
+mod error;
+mod evaluation;
+pub(crate) mod failure;
 mod metrics;
 mod questions;
-mod response;
+pub(crate) mod response;
+mod thresholds;
 pub(crate) use response::PropertyTrace;
 
 #[cfg(test)]
@@ -26,158 +27,13 @@ pub(crate) mod tests;
 
 pub use crate::model::DECISION_MODEL as MODEL;
 const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/decisions";
-const MAX_REQUEST: usize = 240 * 1024;
 const MAX_RESPONSE: usize = 32 * 1024;
 const API_KEY: &str = "TWENTYQ_GEMINI_API_KEY";
 const GEMINI_KEY: &str = "GEMINI_API_KEY";
 
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("invalid decision configuration")]
-    Config(#[from] envutil::Error),
-    #[error("missing or invalid Gemini API key")]
-    ApiKey,
-    #[error("decision thresholds must be finite probabilities greater than zero")]
-    Threshold,
-    #[error("unsupported three-judge consensus policy")]
-    Consensus,
-    #[error("invalid decision timeout")]
-    InvalidTimeout,
-    #[error("invalid decision input")]
-    InvalidInput,
-    #[error("decision transport timed out")]
-    Timeout,
-    #[error("decision transport failed")]
-    Transport,
-    #[error("decision API returned HTTP {0}")]
-    Http(StatusCode),
-    #[error("decision input blocked by Google")]
-    Blocked,
-    #[error("decision response exceeds size limit")]
-    TooLarge,
-    #[error("decision response does not match the request")]
-    InvalidResponse,
-}
-
-impl From<reqwest::Error> for Error {
-    fn from(error: reqwest::Error) -> Self {
-        if error.is_timeout() {
-            Self::Timeout
-        } else {
-            Self::Transport
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct Thresholds {
-    scope: f64,
-    answer: f64,
-    accept: f64,
-    other_verdict: f64,
-    consensus: Consensus,
-}
-
-impl Thresholds {
-    pub fn new(scope: f64, answer: f64, accept: f64, other_verdict: f64) -> Result<Self, Error> {
-        if [scope, answer, accept, other_verdict]
-            .into_iter()
-            .all(|p| p > 0.0 && p <= 1.0)
-        {
-            Ok(Self {
-                scope,
-                answer,
-                accept,
-                other_verdict,
-                consensus: Consensus::default(),
-            })
-        } else {
-            Err(Error::Threshold)
-        }
-    }
-
-    pub fn from_env(env: &Env) -> Result<Self, Error> {
-        let required = |name| env.parse::<f64>(name)?.ok_or(Error::Threshold);
-        Self::new(
-            required("TWENTYQ_DECISION_SCOPE_MIN")?,
-            required("TWENTYQ_DECISION_ANSWER_MIN")?,
-            required("TWENTYQ_DECISION_ACCEPT_MIN")?,
-            required("TWENTYQ_DECISION_VERDICT_MIN")?,
-        )?
-        .with_consensus_from_env(env)
-    }
-
-    pub fn with_consensus_from_env(mut self, env: &Env) -> Result<Self, Error> {
-        self.consensus = Consensus::load(env)?;
-        Ok(self)
-    }
-}
-
-impl<T> Resolved<T> {
-    pub(crate) fn into_assessment(self) -> Assessment<T> {
-        match self {
-            Self::Judged(value) => Assessment::Judged(value),
-            Self::Invalid => Assessment::Invalid,
-            Self::PolicyViolation => Assessment::PolicyViolation,
-            Self::ResearchRequired => Assessment::ResearchRequired,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Assessment<T> {
-    Judged(T),
-    Invalid,
-    PolicyViolation,
-    ResearchRequired,
-    Abstained,
-}
-
-impl Consensus {
-    fn load(env: &Env) -> Result<Self, Error> {
-        let accept = env.parse_or("TWENTYQ_LLM_VERIFY_ACCEPT_THRESHOLD", 2usize)?;
-        let close = env.parse_or("TWENTYQ_LLM_VERIFY_CLOSE_THRESHOLD", 2usize)?;
-        if !env
-            .bool("TWENTYQ_LLM_VERIFY_CONSENSUS_ENABLED")?
-            .unwrap_or(true)
-            || env.parse_or("TWENTYQ_LLM_VERIFY_JUDGE_COUNT", 3usize)? != 3
-            || !(1..=3).contains(&accept)
-            || !(1..=3).contains(&close)
-        {
-            return Err(Error::Consensus);
-        }
-        let dispute = match env
-            .get("TWENTYQ_LLM_VERIFY_DISPUTE_POLICY")
-            .unwrap_or("REJECT")
-            .trim()
-            .to_ascii_uppercase()
-            .as_str()
-        {
-            "REJECT" => Verdict::Reject,
-            "CLOSE" => Verdict::Close,
-            _ => return Err(Error::Consensus),
-        };
-        Ok(Self {
-            accept,
-            close,
-            dispute,
-        })
-    }
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
-pub struct Usage {
-    pub total_input_tokens: u64,
-    pub total_output_tokens: u64,
-    pub total_tokens: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Evaluation<T> {
-    pub result: Assessment<T>,
-    pub usage: Option<Usage>,
-}
+pub use error::Error;
+pub use evaluation::{Assessment, Evaluation, Usage};
+pub use thresholds::Thresholds;
 
 type Classifier<T, E> =
     fn(&response::Validated, Thresholds) -> Result<response::Route<T, E>, Error>;
@@ -463,7 +319,7 @@ fn resolve_hint_routes(
             response::Route::Final(Resolved::ResearchRequired | Resolved::Invalid) => (),
         }
     }
-    if history.len() == crate::game::round::MAX_QUESTIONS && judged.len() > 1 {
+    if history.len() == crate::game::MAX_QUESTIONS && judged.len() > 1 {
         prioritize_last_hint(topic, &mut judged);
     }
     if let Some((_, first_scale)) = judged.first() {

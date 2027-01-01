@@ -7,7 +7,7 @@ use crate::game::judgment::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Error, Vertex};
+use super::{Vertex, error::Error};
 use crate::category::Category;
 use crate::game::{Scale, Verdict};
 use crate::model::PropertyPrompt;
@@ -196,7 +196,10 @@ impl Vertex {
         self.reviews.started.fetch_add(1, Relaxed);
         let timeout = self.timeout.min(crate::model::REVIEW_TIMEOUT);
         let output = self.output(system, request, timeout).await?;
-        if !output.is_object() {
+        if output
+            .get("status")
+            .is_none_or(|status| !status.is_string())
+        {
             return Err(Error::InvalidOutput);
         }
         Ok(output)

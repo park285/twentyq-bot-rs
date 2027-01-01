@@ -1,7 +1,7 @@
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use super::Error;
+use super::error::Error;
 use crate::ErrorKind;
 use crate::sse::named::Event;
 

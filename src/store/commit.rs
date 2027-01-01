@@ -1,14 +1,14 @@
-use super::Clock;
 use super::batch::{Applied, Batch as WriteBatch, Operation};
+use super::clock::{Clock, deadline};
 use std::sync::Arc;
 use std::time::Duration;
 
 use sqlitedb::rusqlite::fallible_iterator::FallibleIterator;
 use sqlitedb::rusqlite::{Batch, OptionalExtension, Transaction, params};
 
-use super::queue::{Conflict, Settlement};
+use super::queue::{Claim, Conflict, Settlement};
 use super::snapshot::{self, HistoryItem, Secret};
-use super::{Claim, Error, Store, deadline, outbox, statistics};
+use super::{connection::Store, error::Error, outbox, statistics};
 use crate::command::Participation;
 use crate::game::Verdict;
 use crate::game::judgment::PrimaryGuess;

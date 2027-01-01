@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use sqlitedb::rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-use super::{Error, Store};
+use super::{connection::Store, error::Error};
 use crate::game::{literal_collision, literal_key, literal_target_prefixes};
 use crate::topics::Catalog;
 

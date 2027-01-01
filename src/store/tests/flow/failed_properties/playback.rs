@@ -1,6 +1,6 @@
 use super::*;
-use crate::decisions::tests::Cause;
-use crate::decisions::{FailedJudgment, Thresholds};
+use crate::decisions::Thresholds;
+use crate::decisions::failure::{Cause, FailedJudgment};
 use crate::game::Scale;
 use crate::store::replay::FailedProperty;
 

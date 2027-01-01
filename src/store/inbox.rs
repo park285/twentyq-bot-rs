@@ -1,8 +1,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::Clock;
-use super::batch::{Applied, Batch, Operation};
 use envutil::SecretString;
 use iris_client::webhook::{
     Admission, BoxError, Handler, Message, MessageAdmitter, SetOnceNonceStore,
@@ -12,7 +10,9 @@ use sqlitedb::rusqlite::{Transaction, params};
 use tokio::time::Instant;
 use workercontract::AdmissionResult;
 
-use super::{ADMISSION_TIMEOUT, Error, Store, deadline};
+use super::batch::{Applied, Batch, Operation};
+use super::clock::{Clock, deadline};
+use super::{connection::Store, error::Error};
 use crate::scope::{Scope, token};
 
 const NONCE_TIMEOUT: Duration = Duration::from_millis(200);
@@ -178,6 +178,8 @@ impl SetOnceNonceStore for Inbox {
         Ok(inserted.is_none())
     }
 }
+
+pub const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[cfg(test)]
 mod tests;

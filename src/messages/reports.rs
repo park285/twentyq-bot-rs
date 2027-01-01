@@ -32,17 +32,23 @@ impl Messages<'_> {
             "stats.header",
             &[("nickname", &nickname), ("totalGames", &games.to_string())],
         )?];
-        let mut entries: Vec<_> = categories.into_iter().collect();
-        entries.sort_by_key(|(name, entry)| {
-            let category = name.parse::<Category>().ok();
+        let mut entries: Vec<_> = categories
+            .into_iter()
+            .map(|(name, entry)| (name.parse::<Category>().ok(), name, entry))
+            .collect();
+        entries.sort_by_key(|(category, _, entry)| {
             (
                 std::cmp::Reverse(entry.games_completed),
                 category.is_none(),
-                category,
+                *category,
             )
         });
-        for (name, entry) in entries {
-            self.append_category(&mut lines, &name, &entry)?;
+        for (category, name, entry) in entries {
+            let label = match category {
+                Some(category) => category.label(),
+                None => &name,
+            };
+            self.append_category(&mut lines, label, &entry)?;
         }
         Ok(lines.join("\n"))
     }
@@ -50,13 +56,9 @@ impl Messages<'_> {
     fn append_category(
         &self,
         lines: &mut Vec<String>,
-        name: &str,
+        label: &str,
         entry: &CategoryTotals,
     ) -> Rendered<()> {
-        let label = match name.parse::<Category>() {
-            Ok(category) => category.label(),
-            Err(_) => name,
-        };
         let games = entry.games_completed;
         let correct = games.saturating_sub(entry.surrenders);
         let rate = u64::from(correct) * 100 / u64::from(games.max(1));
@@ -118,24 +120,24 @@ impl Messages<'_> {
             })
             .collect::<Rendered<Vec<_>>>()?;
         let rate = u64::from(correct) * 100 / u64::from(games);
-        let mut sections = vec![
-            self.render("stats.room.header", &[("period", &label)])?,
-            self.render(
-                "stats.room.summary",
-                &[
-                    ("totalGames", &games.to_string()),
-                    ("totalParticipants", &participants.to_string()),
-                    ("completionRate", &rate.to_string()),
-                ],
-            )?,
-        ];
+        let mut text = self.render("stats.room.header", &[("period", &label)])?;
+        text.push_str("\n\n");
+        text.push_str(&self.render(
+            "stats.room.summary",
+            &[
+                ("totalGames", &games.to_string()),
+                ("totalParticipants", &participants.to_string()),
+                ("completionRate", &rate.to_string()),
+            ],
+        )?);
         if !activity.is_empty() {
-            sections.push(format!(
-                "{}\n{}",
-                self.fixed("stats.room.activity_header"),
-                activity.join("\n")
-            ));
+            text.push_str("\n\n");
+            text.push_str(&self.fixed("stats.room.activity_header"));
+            for item in activity {
+                text.push('\n');
+                text.push_str(&item);
+            }
         }
-        Ok(sections.join("\n\n"))
+        Ok(text)
     }
 }

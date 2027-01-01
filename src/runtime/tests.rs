@@ -9,7 +9,13 @@ use std::path::Path;
 use tokio::sync::mpsc;
 
 use super::*;
-use crate::decisions::tests::{local_client, property, serve as decide};
+use crate::{
+    bot,
+    decisions::{
+        self,
+        tests::{local_client, property, serve as decide},
+    },
+};
 
 mod api;
 mod replay;

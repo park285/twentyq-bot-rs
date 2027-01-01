@@ -13,7 +13,7 @@ use crate::game::round::Round;
 use crate::scope::Scope;
 use crate::turn::Turn;
 
-use super::{Error, snapshot};
+use super::{error::Error, snapshot};
 
 const LOG: &str = include_str!("queries/record_log.sql");
 const SESSION: &str = include_str!("queries/record_session.sql");
@@ -525,7 +525,7 @@ pub(super) fn complete(tx: &Transaction<'_>, finish: Finish<'_>) -> Result<(), E
         player.record(tx, &game)?;
     }
     if session.record(tx, &game, &logs)? && capture {
-        super::replay::save(tx, &session_id, finish, &players)?;
+        super::replay::save(tx, &session_id, round, now, &players)?;
     }
     Ok(())
 }

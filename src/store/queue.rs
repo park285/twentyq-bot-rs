@@ -3,7 +3,12 @@ use std::time::Duration;
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{Transaction, params};
 
-use super::{Clock, Error, Store, deadline, outbox};
+use super::{
+    clock::{Clock, deadline},
+    connection::Store,
+    error::Error,
+    outbox,
+};
 use crate::turn::{Reply, Turn};
 
 mod claim;
@@ -251,7 +256,7 @@ impl Store {
         claim: Claim,
         timeout: Duration,
     ) -> Result<(), Error> {
-        self.write_with(super::settlement(timeout)?, move |tx, clock| {
+        self.write_with(super::connection::settlement(timeout)?, move |tx, clock| {
             claim.conflict(tx, clock, Conflict::Payload)
         })
         .await
@@ -264,7 +269,7 @@ impl Store {
         timeout: Duration,
     ) -> Result<(), Error> {
         let lease = claim.lease;
-        self.write_with(super::settlement(timeout)?, move |tx, clock| {
+        self.write_with(super::connection::settlement(timeout)?, move |tx, clock| {
             let now = clock.now()?;
             let failure = if matches!(failure, Failure::RetryAfter(_) | Failure::Exhausted)
                 && lease.has_model_reservation(tx, now)?

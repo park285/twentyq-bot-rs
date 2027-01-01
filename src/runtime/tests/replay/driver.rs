@@ -336,7 +336,7 @@ impl<'a> Driver<'a> {
         let candidates = hint_candidates(&self.round().await);
         let id = self.send(actor, "힌트").await;
         let expected = serve_hint_candidates(&self.models, &candidates).await;
-        let exhausted = self.calls.properties == crate::game::round::MAX_QUESTIONS;
+        let exhausted = self.calls.properties == crate::game::MAX_QUESTIONS;
         let (headers, request) =
             crate::test_http::serve_json_with(&self.models, 200, "application/json", |request| {
                 let count = request["questions"].as_object().unwrap().len() / 2;

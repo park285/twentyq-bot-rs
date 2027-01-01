@@ -1,7 +1,10 @@
 use std::fmt::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-use super::{Assessment, Error, Evaluation};
+use super::{
+    error::Error,
+    evaluation::{Assessment, Evaluation},
+};
 
 #[derive(Default)]
 pub(super) struct Totals {

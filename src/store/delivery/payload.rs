@@ -1,11 +1,12 @@
 use bytes::Bytes;
 use iris_client::{ClientRequestId, ReplyMeta, ReplyPayload};
 
-use super::Attempt;
+use super::attempt::Attempt;
 use crate::messages::chunks::split;
-use crate::store::Error;
+use crate::store::error::Error;
 use crate::store::fingerprint::matches_hash;
-use crate::store::outbox::{Fallback, Payload, Staged, request_id};
+use crate::store::outbox::{Staged, request_id};
+use crate::store::reply_payload::{Fallback, Payload};
 
 pub(super) enum Content {
     Text(String),

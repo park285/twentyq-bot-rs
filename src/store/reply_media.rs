@@ -2,8 +2,8 @@ use base64ct::{Base64, Encoding};
 use serde::Serialize;
 use sqlitedb::rusqlite::{Transaction, params};
 
-use super::outbox::{Fallback, Payload, Staged};
-use super::{Error, fingerprint};
+use super::reply_payload::{Fallback, Payload};
+use super::{error::Error, fingerprint};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,11 +19,11 @@ struct LegacyImage<'a> {
     fallback: Option<&'a Fallback>,
 }
 
-pub(super) fn matches_receipt(staged: &Staged, hash: &str) -> Result<bool, Error> {
-    let Some(bytes) = staged.image else {
+pub(super) fn matches_receipt(raw: &str, image: Option<&[u8]>, hash: &str) -> Result<bool, Error> {
+    let Some(bytes) = image else {
         return Ok(false);
     };
-    let payload: Payload = serde_json::from_str(&staged.payload).map_err(|_| Error::InvalidData)?;
+    let payload: Payload = serde_json::from_str(raw).map_err(|_| Error::InvalidData)?;
     let old = LegacyImage {
         chat_id: &payload.chat_id,
         kind: &payload.kind,

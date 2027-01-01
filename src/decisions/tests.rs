@@ -1,10 +1,10 @@
+use crate::game::judgment::Consensus;
 use std::assert_matches;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
-pub use super::failure::Cause;
 use super::*;
 use crate::category::Category;
 use crate::game::judgment::ReviewVotes;
@@ -1777,7 +1777,7 @@ async fn last_question_hint_prefers_the_first_definite_yes_only_among_confirmed_
     let history = [Exchange {
         question: "날개가 있나요?",
         answer: Scale::No,
-    }; crate::game::round::MAX_QUESTIONS];
+    }; crate::game::MAX_QUESTIONS];
     let cat = topic();
     let candidates = ["물에 사나요?", "밤에 활동하나요?", "포유류인가요?"].map(String::from);
     for (count, second, third, expected) in [
@@ -1812,7 +1812,7 @@ fn last_hint_avoids_giving_away_definitions_name_parts_and_proverb_scenes() {
     let history = [Exchange {
         question: "눈으로 볼 수 있나요?",
         answer: Scale::No,
-    }; crate::game::round::MAX_QUESTIONS];
+    }; crate::game::MAX_QUESTIONS];
     for (category, name, direct, broader, answer) in [
         (
             Category::Concept,
@@ -1863,7 +1863,7 @@ fn last_hint_does_not_promote_a_name_fragment_over_an_indirect_no() {
     let history = [Exchange {
         question: "크기가 정해져 있나요?",
         answer: Scale::No,
-    }; crate::game::round::MAX_QUESTIONS];
+    }; crate::game::MAX_QUESTIONS];
     for (category, name, direct) in [
         (Category::Food, "김치볶음밥", "김치가 들어가나요?"),
         (Category::Place, "나이아가라폭포", "폭포인가요?"),
@@ -1906,7 +1906,7 @@ fn last_hint_preserves_rank_when_all_confirmed_questions_are_direct() {
     let history = [Exchange {
         question: "지나간 일인가요?",
         answer: Scale::No,
-    }; crate::game::round::MAX_QUESTIONS];
+    }; crate::game::MAX_QUESTIONS];
     let candidates = [
         "현재를 뜻하나요?",
         "다가올 시간을 가리키나요?",

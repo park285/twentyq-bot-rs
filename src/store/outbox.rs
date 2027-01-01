@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
 use sqlitedb::rusqlite::{self, Row, Transaction, params};
 use workercontract::AdmissionResult;
 
-use super::{Error, deadline};
+use super::reply_payload::{Fallback, Payload};
+use super::{clock::deadline, error::Error};
 use crate::scope::digest;
 use crate::turn::{Reply, Turn};
 
@@ -10,65 +10,6 @@ const INSERT: &str = include_str!("queries/admit_reply.sql");
 const FIND: &str = include_str!("queries/find_reply.sql");
 const DIVERGENCE: &str = include_str!("queries/mark_reply_divergence.sql");
 const RECORD_WAITING: &str = include_str!("queries/record_waiting.sql");
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct Payload {
-    pub chat_id: String,
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub thread_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub image_sha256: Option<String>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    pub fallback: Option<Fallback>,
-}
-
-impl Payload {
-    pub(super) fn verified(
-        raw: &str,
-        room: &str,
-        hash: &str,
-        image: Option<&[u8]>,
-    ) -> Result<(Self, String), Error> {
-        let value: serde_json::Value = jsonv::from_str(raw).map_err(|_| Error::InvalidData)?;
-        let payload: Self =
-            serde_json::from_value(value.clone()).map_err(|_| Error::InvalidData)?;
-        let serialized = serde_json::to_string(&payload).map_err(|_| Error::InvalidData)?;
-        if (payload.kind == "image") != image.is_some()
-            || payload.image_sha256 != image.map(digest)
-            || payload.chat_id != room
-            || payload.chat_id.trim().is_empty()
-            || payload
-                .thread_id
-                .as_ref()
-                .is_some_and(|s| s.trim().is_empty() || s.trim() != s)
-            || serde_json::to_value(&payload).map_err(|_| Error::InvalidData)? != value
-        {
-            return Err(Error::InvalidData);
-        }
-        let canonical =
-            super::fingerprint::verified_hash(&serialized, hash).ok_or(Error::InvalidData)?;
-        Ok((payload, canonical))
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct Fallback {
-    #[serde(rename = "fallbackText")]
-    pub text: String,
-    #[serde(rename = "fallbackPhase")]
-    pub phase: String,
-    #[serde(rename = "fallbackClientRequestId")]
-    pub client_request_id: String,
-    #[serde(rename = "fallbackPayload")]
-    pub payload: Box<Payload>,
-    #[serde(rename = "fallbackPayloadHash")]
-    pub payload_hash: String,
-}
 
 pub(super) struct Staged {
     pub phase: String,
@@ -352,7 +293,11 @@ impl Staged {
         let same = self.hash == original.history.hash
             || super::fingerprint::matches_hash(&self.payload, &original.history.hash)
             || (original.body.is_none()
-                && super::reply_media::matches_receipt(self, &original.history.hash)?);
+                && super::reply_media::matches_receipt(
+                    &self.payload,
+                    self.image,
+                    &original.history.hash,
+                )?);
         original.check(id, self, same)?;
         if !same {
             tx.execute(DIVERGENCE, key)?;

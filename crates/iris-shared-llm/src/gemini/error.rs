@@ -1,7 +1,6 @@
 use serde::Deserialize;
 use serde_json::error::Category;
 
-use super::object;
 use crate::de::{Object, nullable};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -54,4 +53,10 @@ impl DecodeError {
             Self::Syntax
         }
     }
+}
+
+pub(super) fn object<'de, T: Deserialize<'de>>(raw: &'de [u8]) -> Result<Option<T>, DecodeError> {
+    serde_json::from_slice::<Option<Object<T>>>(raw)
+        .map(|value| value.map(|object| object.0))
+        .map_err(|error| DecodeError::from_json(&error))
 }

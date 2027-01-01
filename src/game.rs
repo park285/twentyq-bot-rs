@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::category::Category;
 
+pub(crate) const MAX_QUESTIONS: usize = 40;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scale {
     #[serde(rename = "예")]

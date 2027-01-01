@@ -4,7 +4,9 @@ use super::*;
 use crate::scope::Scope;
 use crate::store::tests::setup;
 use crate::turn::{Reply, Turn};
-use iris_client::{self as sdk, HttpError, ReplyAcceptedResponse, ReplyPayload};
+use iris_client::{
+    self as sdk, HttpError, REPLY_AUTOMATIC_REPLAY_HORIZON, ReplyAcceptedResponse, ReplyPayload,
+};
 use std::assert_matches;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -28,6 +30,14 @@ fn policy() -> DeliveryPolicy {
 async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
     let (temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);
+    stage_replies(&store, &replies).await.unwrap();
+    (temp, Publisher::new(store, policy()).unwrap())
+}
+
+async fn stage_replies(
+    store: &Store,
+    replies: &[Reply],
+) -> Result<Vec<workercontract::AdmissionResult>, Error> {
     let turn = Turn {
         scope: Scope::new("room", Some("100")).unwrap(),
         message_id: "msg".into(),
@@ -35,14 +45,12 @@ async fn setup_reply(replies: Vec<Reply>) -> (TempDir, Publisher) {
         sender: None,
         text: String::new(),
     };
-    let records = outbox::prepare(&turn, &replies).unwrap();
+    let records = outbox::prepare(&turn, replies)?;
     store
         .write(Priority::High, move |tx, _| {
             outbox::stage(tx, &turn, &records, NOW)
         })
         .await
-        .unwrap();
-    (temp, Publisher::new(store, policy()).unwrap())
 }
 
 async fn claim_ready(publisher: &Publisher) -> Attempt {
@@ -447,6 +455,40 @@ async fn a_converted_image_is_checked_and_sent_by_its_new_hash() {
         Delivery::Accepted
     );
     assert_eq!(blob_count(&publisher).await, 0);
+}
+
+#[tokio::test]
+async fn a_scrubbed_legacy_image_receipt_only_accepts_the_original_image() {
+    let (_dir, publisher) = setup_reply(vec![help()]).await;
+    assert_eq!(
+        publisher
+            .deliver_using(async |_| image_outcome(true))
+            .await
+            .unwrap(),
+        Delivery::Accepted
+    );
+    assert!(!inspect(&publisher).await.2);
+    publisher
+        .store
+        .test_execute(
+            "UPDATE iris_reply_outbox SET payload_hash =
+                 '2a300727cbb55aaba5957ec4380a504a9a8828be7062461299491dcf89d2c8a7'",
+        )
+        .await;
+    assert_eq!(
+        stage_replies(&publisher.store, &[help()]).await.unwrap(),
+        [workercontract::AdmissionResult::Duplicate]
+    );
+    let changed = Reply::Help {
+        image: b"other",
+        text: "도움말입니다.".into(),
+    };
+    assert_matches!(
+        stage_replies(&publisher.store, &[changed]).await,
+        Err(Error::CompletionConflict)
+    );
+    assert_eq!(blob_count(&publisher).await, 0);
+    assert_nothing_due(&publisher).await;
 }
 
 #[tokio::test]

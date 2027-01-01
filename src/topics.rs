@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 use crate::category::Category;
-use crate::command::TopicRequest;
 use crate::game::{PlaceKind, Topic, literal_key};
 
 mod generated;

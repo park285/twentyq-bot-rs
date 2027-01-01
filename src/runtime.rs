@@ -9,51 +9,24 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
-use crate::bot::{self, Bot, Models};
-use crate::decisions::{self, Decisions};
+use crate::bot::{Bot, Models};
+use crate::decisions::Decisions;
 use crate::diagnostics::LOG;
 use crate::store::{self, Inbox, Publisher, Store};
-use crate::vertex::{self, Vertex};
-use crate::workers::{self, Workers};
+use crate::vertex::Vertex;
+use crate::workers::Workers;
 use config::Config;
 
 mod api;
 mod config;
+mod error;
 mod ingress;
 mod monitor;
 mod runner;
 #[cfg(test)]
 mod tests;
 
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("open game templates: {0}")]
-    Templates(#[from] crate::message_templates::Error),
-    #[error("invalid TwentyQ runtime settings")]
-    Config,
-    #[error("invalid environment setting")]
-    Env(#[from] envutil::Error),
-    #[error(transparent)]
-    Workers(#[from] workers::Error),
-    #[error(transparent)]
-    State(#[from] store::Error),
-    #[error(transparent)]
-    Bot(#[from] bot::Error),
-    #[error(transparent)]
-    Vertex(#[from] vertex::Error),
-    #[error(transparent)]
-    Decisions(#[from] decisions::Error),
-    #[error("listener or shutdown signal unavailable")]
-    Listener,
-    #[error("listener or shutdown signal unavailable: {0}")]
-    Listen(#[source] std::io::Error),
-    #[error("ingress listener unavailable: {0}")]
-    Ingress(#[source] iris_h3::Error),
-    #[error("service task stopped unexpectedly")]
-    Task,
-    #[error("shutdown deadline elapsed")]
-    Drain,
-}
+pub use error::Error;
 
 struct Service {
     monitor: monitor::Monitor,

@@ -39,6 +39,36 @@ fn structured_format_closes_objects_and_preserves_nullable_requirements() {
 }
 
 #[test]
+fn schema_unions_never_rewrite_instance_values_or_property_names() {
+    let literal = json!({"type": ["string", "null"], "properties": {"id": {"type": ["integer"]}}});
+    let schema = json!({
+        "type": "object",
+        "$defs": { "type": {"type": ["number", "null"]} },
+        "properties": {
+            "type": {"const": literal},
+            "enum": {"enum": [literal]},
+            "nullable": {"type": "array", "items": {"type": ["integer", "null"]}}
+        },
+        "default": literal, "examples": [literal]
+    });
+    let converted = super::type_unions_to_any_of(&schema);
+    assert_eq!(converted["default"], literal);
+    assert_eq!(converted["examples"][0], literal);
+    let body = structured_request("model", "rules", "question", schema, 123).expect("request");
+    let sent = &body["output_config"]["format"]["schema"];
+    assert_eq!(sent["properties"]["type"]["const"], literal);
+    assert_eq!(sent["properties"]["enum"]["enum"][0], literal);
+    assert_eq!(
+        sent["$defs"]["type"]["anyOf"],
+        json!([{"type":"number"},{"type":"null"}])
+    );
+    assert_eq!(
+        sent["properties"]["nullable"]["items"]["anyOf"],
+        json!([{"type":"integer"},{"type":"null"}])
+    );
+}
+
+#[test]
 fn only_visible_text_is_joined_and_raw_totals_remain_absent() {
     let raw = br#"{
         "type":"message","role":"assistant","stop_reason":"end_turn",

@@ -13,7 +13,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::{JoinError, JoinSet};
 use tokio::time::timeout;
 
-use super::{Error, Service};
+use super::Service;
+use super::error::Error;
 use crate::diagnostics::LOG;
 
 const ACCEPT_RETRY_MIN: Duration = Duration::from_millis(5);

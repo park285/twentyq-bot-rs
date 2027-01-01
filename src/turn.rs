@@ -1,6 +1,6 @@
 use crate::category::Category;
 use crate::command::{Command, Participation};
-use crate::decisions::FailedJudgment;
+use crate::decisions::failure::FailedJudgment;
 use crate::game::Scale;
 use crate::game::round::{Change, Round};
 use crate::scope::digest;

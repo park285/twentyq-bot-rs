@@ -181,7 +181,41 @@ pub fn type_unions_to_any_of(value: &Value) -> Value {
 fn split_type_union(members: &Members) -> Value {
     let converted: Members = members
         .iter()
-        .map(|(key, child)| (key.clone(), type_unions_to_any_of(child)))
+        .map(|(key, child)| {
+            let value = match (key.as_str(), child) {
+                (
+                    "properties" | "patternProperties" | "$defs" | "definitions"
+                    | "dependentSchemas" | "dependencies",
+                    Value::Object(schemas),
+                ) => Value::Object(
+                    schemas
+                        .iter()
+                        .map(|(name, schema)| (name.clone(), type_unions_to_any_of(schema)))
+                        .collect(),
+                ),
+                (
+                    "items"
+                    | "prefixItems"
+                    | "additionalItems"
+                    | "contains"
+                    | "unevaluatedItems"
+                    | "additionalProperties"
+                    | "unevaluatedProperties"
+                    | "propertyNames"
+                    | "anyOf"
+                    | "oneOf"
+                    | "allOf"
+                    | "not"
+                    | "if"
+                    | "then"
+                    | "else"
+                    | "contentSchema",
+                    _,
+                ) => type_unions_to_any_of(child),
+                _ => child.clone(),
+            };
+            (key.clone(), value)
+        })
         .collect();
     let Some(Value::Array(types)) = converted.get("type") else {
         return Value::Object(converted);

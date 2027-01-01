@@ -2,7 +2,7 @@ use llm::sse::{Decoder, Limits};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::Error;
+use super::error::Error;
 
 pub(super) const MAX_WIRE: usize = 1 << 20;
 const LIMITS: Limits = Limits {

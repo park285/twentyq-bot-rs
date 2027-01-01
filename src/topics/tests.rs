@@ -1,6 +1,7 @@
 use super::*;
-use crate::command::{Command, Question};
+use crate::command::{Command, Question, TopicRequest};
 use crate::game::round::{Next, Round, WrongGuesses};
+use crate::topics::generated::resolve_generated;
 use std::assert_matches;
 
 impl Catalog {

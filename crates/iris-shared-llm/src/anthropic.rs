@@ -1,47 +1,16 @@
+mod error;
 mod message;
 mod schema;
 #[cfg(test)]
 mod tests;
 
+pub use error::Error;
 use serde_json::{Map, Value, json};
-
-use crate::ErrorKind;
 
 pub const API_VERSION: &str = "2026-10-21";
 
 pub use message::{AccumulateError, Block, Message, Usage, decode_event, lenient_integer, text_of};
 pub use schema::{SchemaError, output_config, output_schema, type_unions_to_any_of};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum Error {
-    #[error("invalid Claude Messages request")]
-    InvalidRequest,
-    #[error("invalid Claude Messages response")]
-    InvalidResponse,
-    #[error("Claude returned no visible text")]
-    EmptyText,
-    #[error("Claude did not finish the message")]
-    Incomplete,
-    #[error("Claude declined the request")]
-    Refused,
-    #[error("Claude reached a token limit")]
-    Limit,
-    #[error("Claude returned a provider error")]
-    Provider,
-}
-
-impl Error {
-    pub const fn kind(&self) -> ErrorKind {
-        match self {
-            Self::InvalidRequest => ErrorKind::InvalidRequest,
-            Self::InvalidResponse | Self::EmptyText => ErrorKind::InvalidResponse,
-            Self::Incomplete => ErrorKind::Incomplete,
-            Self::Refused => ErrorKind::Refused,
-            Self::Limit => ErrorKind::Limit,
-            Self::Provider => ErrorKind::Provider,
-        }
-    }
-}
 
 pub fn structured_request(
     model: &str,

@@ -1,5 +1,9 @@
-use super::{ARCHIVE, AnswerOwner, Category, Topic, aliases, answer_names, eligible, literal_key};
+use super::{ARCHIVE, AnswerOwner, aliases, answer_names, eligible};
 use crate::command::{Command, DEFAULT_PREFIX, Question, separated_guess};
+use crate::{
+    category::Category,
+    game::{Topic, literal_key},
+};
 
 pub fn playable_name(category: Category, name: &str) -> bool {
     if name.contains([

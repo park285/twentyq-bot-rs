@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_http::serve_json;
+use crate::vertex::output::safe_output;
 use google_cloud_auth::credentials::{CredentialsProvider, EntityTag};
 use google_cloud_auth::errors::CredentialsError;
 use http::{Extensions, HeaderMap, HeaderValue};
@@ -593,7 +594,7 @@ fn hint_stage_distinguishes_unnarrowed_stalled_narrowed_and_exhausted_boards() {
         (&[Scale::No; 22], HintStage::Narrowed),
         (&[Scale::Yes; 4], HintStage::Narrowed),
         (
-            &[Scale::No; crate::game::round::MAX_QUESTIONS],
+            &[Scale::No; crate::game::MAX_QUESTIONS],
             HintStage::Exhausted,
         ),
     ] {
@@ -648,7 +649,7 @@ async fn stalled_and_exhausted_hints_attach_stage_specific_rules_without_alterin
         json!({"candidates":[{"content":{"parts":[{"text":three.to_string()}]},"finishReason":"STOP"}]})
     );
     let mut exhausted = round(topic());
-    for i in 0..crate::game::round::MAX_QUESTIONS {
+    for i in 0..crate::game::MAX_QUESTIONS {
         exhausted
             .questions
             .push(crate::game::round::QuestionRecord {
@@ -872,6 +873,30 @@ async fn review_maps_non_play_statuses_rejects_abstain_and_supports_vertex() {
         );
         assert_eq!(result.map_err(|_| ()), expected);
     }
+}
+
+#[tokio::test]
+async fn object_status_cannot_settle_a_property_or_award_a_win() {
+    use crate::game::judgment::{Consensus, GuessEvidence, PropertyEvidence};
+
+    let (client, listener) = local().await;
+    let property = json!({"status":{"play":null},"decision":"예"});
+    let (result, _) = tokio::join!(
+        client.review_property(
+            PropertyEvidence {
+                candidate: Some(Scale::Yes)
+            },
+            Category::Organism,
+            "{}"
+        ),
+        serve(&listener, &property)
+    );
+    assert_matches!(result, Err(Error::InvalidOutput));
+    let votes = GuessEvidence::new([None; 3], 0.9, 0.9, Consensus::default());
+    let guess =
+        json!({"status":{"play":null},"identity":"ACCEPT","alias":"ACCEPT","boundary":"ACCEPT"});
+    let (result, _) = tokio::join!(client.review_guess(votes, "{}"), serve(&listener, &guess));
+    assert_matches!(result, Err(Error::InvalidOutput));
 }
 
 #[tokio::test]
