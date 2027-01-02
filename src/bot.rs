@@ -9,7 +9,7 @@ use crate::access::{Access, Denial};
 use crate::command::{Admin, Command, Participation, TopicRequest};
 use crate::decisions::{self, Decisions};
 use crate::game::judgment::Resolved;
-use crate::game::round::{Change, Round, VoteResult};
+use crate::game::round::{Change, Round, VoteResult, hint_stage};
 use crate::message_templates::{Messages, Rendered};
 use crate::messages::help;
 use crate::store::{self, Claim, Failure, GameCommit, Incoming, Store};
@@ -587,7 +587,7 @@ impl Bot {
             )?));
         }
         let history = round.recent();
-        let stage = vertex::hint_stage(&history, &round.wrong.recent);
+        let stage = hint_stage(&history, &round.wrong.recent);
         self.store.begin_model(claim).await?;
         let mut attempt = self.hints.begin(stage);
         let plan = self.vertex.hint_questions(round).await?;

@@ -124,6 +124,8 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 
 `src/vertex.rs`의 힌트 진행 단계를 미수렴 일반·정체·수렴·소진의 네 단계로 나누고 `assets/generation.yml`의 미수렴 일반·정체 전용 역할 지침을 주입하며, `src/bot/hint.rs`에서 미수렴 상태의 확정 후보 조합 우선순위와 `twentyq_hint_*` 지표를 관리합니다. `src/decisions.rs`와 `src/vertex.rs`는 힌트 전용 생성·판정 호출 수와 토큰을 별도 지표로 함께 집계합니다. `src/game/round.rs`, `src/store/snapshot.rs`, `src/store/commit.rs`, `src/store/replay.rs`는 수집이 켜진 경우에만 비식별 힌트 단계·극성 메타데이터(`hintMetaV1` → `transcript_v1`의 `hint_stage`·`hint_scales`)를 기록하고, 완료 문답과 판정 실패 기록의 보관 기한(`RETENTION`)을 168시간(7일)에서 504시간(21일)으로 늘립니다. `Reserve`, 단일 생성 호출, `check_review_lease`, 단일 `Invoke`, 최대 1회 `ReviewInvoke`, `Settle`의 순서·횟수·임대 조건과 정산 경계는 바뀌지 않습니다. 힌트 단계·프롬프트·조합 우선순위·지표·리플레이 보관 기간과 비식별 메타데이터는 상태 모델 범위 밖이며 `src/bot/tests.rs`, `src/vertex/tests.rs`, `src/runtime/tests.rs`, `src/runtime/tests/review_e2e.rs`, `src/runtime/tests/replay/capture.rs`, `src/store/tests/flow/failed_properties.rs`에서 검증합니다. 기준 커밋 `84a5288` 위의 작업본에서 정상 설정 4개와 반례 49개를 대조했습니다.
 
+`src/vertex.rs`에 있던 힌트 단계 판정(`hint_stage`)을 기존 동작 그대로 `src/game/round.rs`로 옮기고 `src/bot.rs`와 `src/vertex.rs`가 이를 호출하도록 정리했습니다. `Reserve`, 단일 생성 호출, `check_review_lease`, 단일 `Invoke`, 최대 1회 `ReviewInvoke`, `Settle`의 순서·횟수·임대 조건과 정산 경계는 바뀌지 않습니다. 6·7문항, 21·22문항, 4·5점, 7·8점 경계와 수렴·정체·소진 중첩은 `src/game/round/tests.rs`에서 검증합니다.
+
 ## 옛 대기열 제거
 
 `game_pending_messages`를 처리하던 작업자와 이전 형식의 변환 코드를 지웠습니다. `src/bot.rs`와 `src/bot/answer.rs`는 수신함 요청만 처리하며 요청 하나에서 질문 하나만 판정합니다. `Claim`, `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. 이전 형식의 요청이 끝나지 않은 DB는 `src/store/queries/unconverted.sql`로 기동 전에 거절합니다. 만료 정리와 복구 간격은 `webhook_inbox` 설정에서 읽습니다. 기준 커밋 `a744a5e` 위의 작업본에서 정상 설정 3개와 반례 44개를 대조했습니다.

@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use crate::category::Category;
 use crate::command::{Question, TopicRequest};
-use crate::game::round::{HintStage, Round};
-use crate::game::{Exchange, PlaceKind, Scale, Topic, equality_key};
+use crate::game::round::{HintStage, Round, hint_stage};
+use crate::game::{Exchange, PlaceKind, Topic, equality_key};
 use crate::model::{Timeout, valid_component, valid_model_name};
 use crate::topics;
 
@@ -443,45 +443,6 @@ impl Vertex {
             }
         }
         Err(Error::Exhausted)
-    }
-}
-
-fn positive_score(history: &[Exchange<'_>]) -> usize {
-    history
-        .iter()
-        .map(|item| match item.answer {
-            Scale::Yes => 2,
-            Scale::UsuallyYes => 1,
-            Scale::UsuallyNo | Scale::No => 0,
-        })
-        .sum()
-}
-
-fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
-    if !wrong_guesses.is_empty() || history.len() >= 22 {
-        return true;
-    }
-    let score = positive_score(history);
-    score >= 8 || (history.len() >= 7 && score >= 5)
-}
-
-fn is_stalled(history: &[Exchange<'_>]) -> bool {
-    let trailing_negatives = history.len() >= 4
-        && history[history.len() - 4..]
-            .iter()
-            .all(|item| matches!(item.answer, Scale::No | Scale::UsuallyNo));
-    trailing_negatives || (history.len() >= 6 && positive_score(history) <= 2)
-}
-
-pub(crate) fn hint_stage(history: &[Exchange<'_>], wrong_guesses: &[String]) -> HintStage {
-    if history.len() == crate::game::MAX_QUESTIONS {
-        HintStage::Exhausted
-    } else if is_narrowed(history, wrong_guesses) {
-        HintStage::Narrowed
-    } else if is_stalled(history) {
-        HintStage::Stalled
-    } else {
-        HintStage::Unnarrowed
     }
 }
 
