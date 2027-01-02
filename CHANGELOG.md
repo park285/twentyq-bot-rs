@@ -2,6 +2,9 @@
 
 ## 미출시
 
+- Iris 연동 SDK를 Git 커밋이 아니라 crates.io에 게시된 `iris-client-rs` 0.5.0으로 고정합니다. 게시본의 소스는 이전 고정 커밋과 같아 동작은 바뀌지 않습니다. Fallback delta: none.
+- 공통 LLM 크레이트 `iris-shared-llm`을 저장소 안의 사본 대신 crates.io에 게시된 0.1.0으로 받습니다. 소스는 사본과 같아 동작은 바뀌지 않습니다. Fallback delta: none.
+
 ## r0.1.35
 
 - 모델이 판정 상태를 문자열이 아닌 객체로 보내면 잘못된 응답으로 처리합니다. 전에는 `{"play": null}` 같은 응답을 정상 판정으로 읽을 수 있었습니다. Fallback delta: none.

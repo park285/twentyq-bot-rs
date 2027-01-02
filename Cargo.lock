@@ -943,7 +943,8 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 [[package]]
 name = "iris-client-rs"
 version = "0.5.0"
-source = "git+https://github.com/park285/iris-client-rs.git?rev=399cf4974c84525d0da5912206d6c1a6b65d64ff#399cf4974c84525d0da5912206d6c1a6b65d64ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "051c6e505e74b4c858c33deb90025ee8fb367fd8ba873fc2b09c93e1bf282c33"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -1023,6 +1024,8 @@ dependencies = [
 [[package]]
 name = "iris-shared-llm"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3ad0dde6b5da661b2e31021a6e87e09b46f831d916f082b3e6666b532586657"
 dependencies = [
  "http",
  "iris-shared-jsonv",

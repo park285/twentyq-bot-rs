@@ -8,8 +8,6 @@ Iris에서 한국어 스무고개를 진행하는 Rust 봇입니다. 방과 스�
 
 Linux에서 `rust-toolchain.toml`이 지정한 Rust 1.101.0을 사용합니다. 아래 명령은 Google이나 Iris에 요청을 보내지 않습니다. 처음 빌드할 때는 공개 크레이트를 내려받습니다.
 
-`iris-shared-llm` 0.1.0은 게시 전까지 `crates/iris-shared-llm`에 포함합니다. 별도의 `shared-rs` 체크아웃 없이 빌드할 수 있습니다. 사본은 직접 편집하지 않고 `shared-rs`의 `make llm-snapshot`으로 갱신합니다.
-
 ```sh
 rustup toolchain install
 cargo test --locked --all-targets
