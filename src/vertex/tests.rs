@@ -1,4 +1,5 @@
 use super::*;
+use crate::game::Scale;
 use crate::test_http::serve_json;
 use crate::vertex::output::safe_output;
 use google_cloud_auth::credentials::{CredentialsProvider, EntityTag};
@@ -500,110 +501,6 @@ async fn provider_model_and_reasoning_are_checked_before_any_request() {
         Vertex::for_bot(&vertex, decisions.timeout, decisions.gemini_transport()),
         Err(Error::Auth)
     ));
-}
-
-#[test]
-fn narrowed_detection_separates_early_boards_from_converged_states() {
-    let items = |answers: &[Scale]| {
-        answers
-            .iter()
-            .copied()
-            .map(|answer| Exchange {
-                question: "질문인가요?",
-                answer,
-            })
-            .collect::<Vec<_>>()
-    };
-    let eight_low = [
-        Scale::Yes,
-        Scale::Yes,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-    ];
-    let seven_high = [
-        Scale::Yes,
-        Scale::Yes,
-        Scale::UsuallyYes,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-    ];
-    for (answers, expected) in [
-        (&[][..], false),
-        (&[Scale::Yes; 3], false),
-        (&[Scale::Yes; 4], true),
-        (&[Scale::Yes; 6], true),
-        (&eight_low, false),
-        (&seven_high, true),
-        (&[Scale::No; 21], false),
-        (&[Scale::No; 22], true),
-    ] {
-        assert_eq!(is_narrowed(&items(answers), &[]), expected);
-    }
-    assert!(is_narrowed(&items(&[Scale::No]), &["강아지".into()]));
-}
-
-#[test]
-fn hint_stage_distinguishes_unnarrowed_stalled_narrowed_and_exhausted_boards() {
-    let items = |answers: &[Scale]| {
-        answers
-            .iter()
-            .copied()
-            .map(|answer| Exchange {
-                question: "질문인가요?",
-                answer,
-            })
-            .collect::<Vec<_>>()
-    };
-    let trailing_four = [
-        Scale::Yes,
-        Scale::No,
-        Scale::UsuallyNo,
-        Scale::No,
-        Scale::No,
-    ];
-    let six_low_score = [
-        Scale::No,
-        Scale::No,
-        Scale::Yes,
-        Scale::No,
-        Scale::No,
-        Scale::No,
-    ];
-    let six_mid_score = [
-        Scale::No,
-        Scale::No,
-        Scale::Yes,
-        Scale::No,
-        Scale::UsuallyYes,
-        Scale::No,
-    ];
-    for (answers, expected) in [
-        (&[][..], HintStage::Unnarrowed),
-        (&[Scale::No; 3], HintStage::Unnarrowed),
-        (&six_mid_score, HintStage::Unnarrowed),
-        (&[Scale::No; 4], HintStage::Stalled),
-        (&trailing_four, HintStage::Stalled),
-        (&six_low_score, HintStage::Stalled),
-        (&[Scale::No; 21], HintStage::Stalled),
-        (&[Scale::No; 22], HintStage::Narrowed),
-        (&[Scale::Yes; 4], HintStage::Narrowed),
-        (
-            &[Scale::No; crate::game::MAX_QUESTIONS],
-            HintStage::Exhausted,
-        ),
-    ] {
-        assert_eq!(hint_stage(&items(answers), &[]), expected);
-    }
-    assert_eq!(
-        hint_stage(&items(&[Scale::No; 4]), &["강아지".into()]),
-        HintStage::Narrowed
-    );
 }
 
 #[tokio::test]

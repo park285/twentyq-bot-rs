@@ -108,6 +108,45 @@ impl HintStage {
     }
 }
 
+fn positive_score(history: &[Exchange<'_>]) -> usize {
+    history
+        .iter()
+        .map(|item| match item.answer {
+            Scale::Yes => 2,
+            Scale::UsuallyYes => 1,
+            Scale::UsuallyNo | Scale::No => 0,
+        })
+        .sum()
+}
+
+fn is_narrowed(history: &[Exchange<'_>], wrong_guesses: &[String]) -> bool {
+    if !wrong_guesses.is_empty() || history.len() >= 22 {
+        return true;
+    }
+    let score = positive_score(history);
+    score >= 8 || (history.len() >= 7 && score >= 5)
+}
+
+fn is_stalled(history: &[Exchange<'_>]) -> bool {
+    let trailing_negatives = history.last_chunk::<4>().is_some_and(|tail| {
+        tail.iter()
+            .all(|item| matches!(item.answer, Scale::No | Scale::UsuallyNo))
+    });
+    trailing_negatives || (history.len() >= 6 && positive_score(history) <= 2)
+}
+
+pub fn hint_stage(history: &[Exchange<'_>], wrong_guesses: &[String]) -> HintStage {
+    if history.len() == MAX_QUESTIONS {
+        HintStage::Exhausted
+    } else if is_narrowed(history, wrong_guesses) {
+        HintStage::Narrowed
+    } else if is_stalled(history) {
+        HintStage::Stalled
+    } else {
+        HintStage::Unnarrowed
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HintMeta {
@@ -301,3 +340,6 @@ impl Change {
             || matches!(self, Self::Guess { result, .. } if result.verdict() == Verdict::Accept)
     }
 }
+
+#[cfg(test)]
+mod tests;
