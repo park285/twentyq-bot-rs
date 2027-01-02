@@ -63,7 +63,7 @@ pub enum VoteResult {
 pub struct QuestionRecord {
     pub question: String,
     pub answer: Scale,
-    pub trace: Option<crate::decisions::response::PropertyTrace>,
+    pub trace: Option<crate::decisions::PropertyTrace>,
     pub chain: bool,
     pub user: Option<String>,
 }

@@ -11,7 +11,7 @@ use super::origin::{
 };
 use super::{delivery, snapshot, statistics, synonyms};
 
-pub(super) fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
+fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
     let mut stmt = tx.prepare("PRAGMA quick_check")?;
     let rows = stmt
         .query_map([], |row| row.get::<_, String>(0))?
@@ -19,7 +19,7 @@ pub(super) fn quick_check_ok(tx: &Transaction<'_>) -> Result<bool, Error> {
     Ok(rows.len() == 1 && rows[0] == "ok")
 }
 
-pub(super) fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
+fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error> {
     if tx.query_one(
         include_str!("queries/check_attempts.sql"),
         [i64::from(u32::MAX)],
@@ -36,7 +36,7 @@ pub(super) fn validate_games(tx: &Transaction<'_>, now: i64) -> Result<(), Error
     Ok(())
 }
 
-pub(super) fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
+fn check_connection(db: &Connection, now: i64) -> Result<Origin, Error> {
     let tx = db.unchecked_transaction()?;
     let origin = read_origin(&tx)?;
     verify_migrations(&tx)?;

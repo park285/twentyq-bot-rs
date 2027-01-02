@@ -7,7 +7,7 @@ use workercontract::{QueueValues, SampleTime};
 use super::activity::{Counts, Queue};
 use super::{connection::Store, error::Error};
 
-pub(super) struct Total {
+struct Total {
     worker: String,
     state: String,
     count: u64,
