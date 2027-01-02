@@ -1557,16 +1557,16 @@ fn observatory_reference_labels_flag_the_recorded_location_mistakes() {
 }
 
 #[test]
-fn spelling_and_scene_rules_follow_each_question_even_in_mixed_batches() {
+fn concept_and_idiom_always_attach_relation_rules_identically_in_single_and_hint_batches() {
     let prior = [Exchange {
         question: "한자와 관련이 있나요?",
         answer: Scale::No,
     }];
     let candidates = [
-        "이름에 대비라는 말이 들어가나요?",
+        "동물에 빗댄 말인가요?",
+        "동물에 견준 말인가요?",
+        "동물이 나올까요?",
         "실수를 경계하는 말인가요?",
-        "동물이 등장하나요?",
-        "띄어쓰기가 있나요?",
     ]
     .map(str::to_owned);
     for (category, name) in [
@@ -1581,6 +1581,7 @@ fn spelling_and_scene_rules_follow_each_question_even_in_mixed_batches() {
         };
         let batch =
             serde_json::to_value(Batch::hint(&topic, &candidates, &prior).unwrap()).unwrap();
+        let expects_relation = matches!(category, Category::Concept | Category::IdiomProverb);
         for (i, question) in candidates.iter().enumerate() {
             let single =
                 serde_json::to_value(Batch::property(&topic, question, &prior).unwrap()).unwrap();
@@ -1591,7 +1592,7 @@ fn spelling_and_scene_rules_follow_each_question_even_in_mixed_batches() {
                         .as_str()
                         .unwrap()
                         .contains(include_str!("../game/relation_rules.txt")),
-                    category != Category::Food && i != 1,
+                    expects_relation,
                     "{name}: {question}"
                 );
             }
@@ -1621,8 +1622,8 @@ fn assert_single_prompt_selection(topic: &Topic, question: &str, expects_relatio
 
 fn assert_prompt_selection(topic: &Topic, candidates: &[String]) {
     let batch = serde_json::to_value(Batch::hint(topic, candidates, &[]).unwrap()).unwrap();
+    let expects_relation = matches!(topic.category, Category::Concept | Category::IdiomProverb);
     for (i, question) in candidates.iter().enumerate() {
-        let expects_relation = topic.category != Category::Place && i != 3;
         assert_single_prompt_selection(topic, question, expects_relation);
         let slot = format!("q{}_answer", i + 1);
         let hint_text = batch["questions"][slot]["instructions"].as_str().unwrap();
@@ -1636,30 +1637,27 @@ fn assert_prompt_selection(topic: &Topic, candidates: &[String]) {
 }
 
 #[test]
-fn about_metaphor_and_lesson_phrasing_routes_relation_rules_and_common_scale_covers_affixes() {
+fn paraphrase_pairs_receive_identical_category_rules_and_common_scale_covers_affixes() {
     let relation_cases =
         calibration::Corpus::parse(include_str!("../../examples/relation_cases.jsonl")).unwrap();
     assert!(relation_cases.requests().len() >= 44);
     let batch_candidates = [
         "생물에 관한 사자성어인가요?",
-        "가축에 빗댄 말인가요?",
-        "옛 일화에서 왔나요?",
-        "실수를 경계하는 말인가요?",
+        "가축에 견준 말인가요?",
+        "대한민국에서 생겼나요?",
+        "한국에서 생겼나요?",
     ]
     .map(str::to_owned);
-    let isolated_relation_questions = [
-        "생물에 관한 말인가요?",
-        "생물에 관해 말하나요?",
-        "생물에 관하여 말하나요?",
-        "입장에 대한 것인가요?",
-        "입장에 대해 말하나요?",
-        "입장에 대하여 말하나요?",
-        "시간과 무관한가요?",
-        "가축에 빗대 말하나요?",
-        "가축에 빗댄 속담인가요?",
-        "가축에 빗댔나요?",
-        "옛 일화가 있나요?",
-        "삶의 교훈을 주나요?",
+    let paraphrase_questions = [
+        "동물에 빗댄 말인가요?",
+        "동물에 견준 말인가요?",
+        "동물이 나오나요?",
+        "동물이 나올까요?",
+        "대한민국에서 생겼나요?",
+        "한국에서 생겼나요?",
+        "돈과 관련이 있나요?",
+        "돈과 맞닿아 있나요?",
+        "실수를 경계하는 말인가요?",
     ];
     for (category, name) in [
         (Category::IdiomProverb, "파죽지세"),
@@ -1672,8 +1670,9 @@ fn about_metaphor_and_lesson_phrasing_routes_relation_rules_and_common_scale_cov
             details: serde_json::Map::new(),
         };
         assert_prompt_selection(&topic, &batch_candidates);
-        for question in isolated_relation_questions {
-            assert_single_prompt_selection(&topic, question, category != Category::Place);
+        let expects_relation = category != Category::Place;
+        for question in paraphrase_questions {
+            assert_single_prompt_selection(&topic, question, expects_relation);
         }
     }
 }
