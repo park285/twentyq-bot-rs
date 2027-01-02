@@ -1,5 +1,6 @@
 use super::*;
 use std::assert_matches;
+use std::num::NonZeroU32;
 
 async fn mixed_backlog() -> (TempDir, Publisher) {
     let (dir, mut publisher) = setup_reply(vec![Reply::Text("답장".into())]).await;

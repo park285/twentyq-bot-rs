@@ -2,8 +2,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use super::{Error, LabeledResponse, Scorecard, Task, Thresholds, questions::Batch};
+use super::{LabeledResponse, Scorecard, Task};
 use crate::category::Category;
+use crate::decisions::{Thresholds, error::Error, questions::Batch};
 use crate::game::{Exchange, Scale, Topic};
 use crate::scope::digest;
 
@@ -136,7 +137,7 @@ impl Corpus {
         };
         let request = serde_json::to_value(batch).map_err(|_| Error::InvalidInput)?;
         let bytes = serde_json::to_vec(&request).map_err(|_| Error::InvalidInput)?;
-        if bytes.len() > crate::decisions::MAX_REQUEST {
+        if bytes.len() > crate::decisions::questions::MAX_REQUEST {
             return Err(Error::InvalidInput);
         }
         let id = digest(&bytes);

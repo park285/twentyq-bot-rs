@@ -148,8 +148,18 @@ const fn is_positive(scale: Scale) -> bool {
     matches!(scale, Scale::Yes | Scale::UsuallyYes)
 }
 
-fn format_pair(question: &str, answer: Scale) -> String {
-    format!("{question} → {}", answer.text())
+impl RenderedHint {
+    fn new(text: String, stage: HintStage, scales: Vec<Scale>) -> Self {
+        Self {
+            text,
+            composition: HintComposition::from_scales(&scales),
+            meta: HintMeta { stage, scales },
+        }
+    }
+}
+
+fn format_pair(question: &str, answer: Scale) -> impl fmt::Display + '_ {
+    fmt::from_fn(move |f| write!(f, "{question} → {}", answer.text()))
 }
 
 const fn pair_rank(first: Scale, second: Scale) -> u8 {
@@ -181,13 +191,8 @@ const fn orient(a: usize, sa: Scale, b: usize, sb: Scale) -> (usize, usize) {
 }
 
 pub(super) fn single(question: &str, answer: Scale, stage: HintStage) -> RenderedHint {
-    let scales = vec![answer];
-    let composition = HintComposition::from_scales(&scales);
-    RenderedHint {
-        text: format_pair(question, answer),
-        meta: HintMeta { stage, scales },
-        composition,
-    }
+    let text = format_pair(question, answer).to_string();
+    RenderedHint::new(text, stage, vec![answer])
 }
 
 pub(super) fn select(judged: &[(String, Scale)], stage: HintStage) -> RenderedHint {
@@ -195,30 +200,20 @@ pub(super) fn select(judged: &[(String, Scale)], stage: HintStage) -> RenderedHi
         let (question, answer) = &judged[0];
         return single(question, *answer, stage);
     }
-    let mut best = (0_usize, 1_usize);
-    let mut best_key = (u8::MAX, usize::MAX, usize::MAX);
+    let mut best = (u8::MAX, 0, 1);
     for a in 0..judged.len() {
         for b in (a + 1)..judged.len() {
-            let key = (pair_rank(judged[a].1, judged[b].1), a, b);
-            if key < best_key {
-                best_key = key;
-                best = (a, b);
-            }
+            best = best.min((pair_rank(judged[a].1, judged[b].1), a, b));
         }
     }
-    let (a, b) = best;
+    let (_, a, b) = best;
     let (first, second) = orient(a, judged[a].1, b, judged[b].1);
     let (first_q, first_a) = &judged[first];
     let (second_q, second_a) = &judged[second];
-    let scales = vec![*first_a, *second_a];
-    let composition = HintComposition::from_scales(&scales);
-    RenderedHint {
-        text: format!(
-            "{} · {}",
-            format_pair(first_q, *first_a),
-            format_pair(second_q, *second_a)
-        ),
-        meta: HintMeta { stage, scales },
-        composition,
-    }
+    let text = format!(
+        "{} · {}",
+        format_pair(first_q, *first_a),
+        format_pair(second_q, *second_a)
+    );
+    RenderedHint::new(text, stage, vec![*first_a, *second_a])
 }

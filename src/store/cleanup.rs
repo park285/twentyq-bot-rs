@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use super::{Error, Store};
+use super::{connection::Store, error::Error};
 use sqlitedb::rusqlite::{Transaction, params};
 use sqlitedb::{Priority, WriteOptions};
 use time::{OffsetDateTime, UtcOffset};
@@ -145,14 +145,15 @@ fn purge_round(
     remaining: usize,
 ) -> Result<(usize, VecDeque<&'static str>), Error> {
     let mut tx_deleted = 0_usize;
-    let mut checked = 0_usize;
-    let round = queue.len();
-    while checked < round && tx_deleted < BATCH && tx_deleted < remaining {
+    let budget = BATCH.min(remaining);
+    for _ in 0..queue.len() {
+        if tx_deleted == budget {
+            break;
+        }
         let Some(sql) = queue.pop_front() else {
             break;
         };
-        checked += 1;
-        let limit = BATCH.min(remaining - tx_deleted);
+        let limit = budget - tx_deleted;
         let limit_i64 = i64::try_from(limit).map_err(|_| Error::InvalidData)?;
         let count = tx
             .prepare_cached(sql)?

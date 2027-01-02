@@ -12,6 +12,18 @@ pub const DECISION_TIMEOUT: Duration = Duration::from_secs(15);
 pub const REVIEW_TIMEOUT: Duration = Duration::from_secs(15);
 pub const HINT_QUESTION_TIMEOUT: Duration = Duration::from_secs(30);
 
+pub fn valid_component(value: &str) -> bool {
+    !value.is_empty()
+        && !matches!(value, "." | "..")
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+}
+
+pub fn valid_model_name(model: &str) -> bool {
+    valid_component(model) && model.starts_with("gemini-") && !model.starts_with("gemini-decision-")
+}
+
 #[derive(Clone, Copy)]
 pub struct Timeout(Duration);
 

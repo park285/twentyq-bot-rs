@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BinaryHeap, HashSet};
 use serde::{Deserialize, Serialize};
 use sqlitedb::rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Error, Store};
+use super::{connection::Store, error::Error};
 use crate::category::Category;
 use crate::command::TopicRequest;
 use crate::game::Topic;

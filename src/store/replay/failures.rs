@@ -1,4 +1,8 @@
-use super::{Clock, Error, ExportError, RETENTION, deadline, playable, valid_hash, write_rows};
+use super::export::{ExportError, RETENTION, playable, valid_hash, write_rows};
+use crate::store::{
+    clock::{Clock, deadline},
+    error::Error,
+};
 pub use crate::turn::FailedProperty;
 use sqlitedb::rusqlite::{Transaction, params};
 use std::io::Write;
@@ -29,7 +33,7 @@ impl FailedProperty {
         let mut entry: Self = jsonv::from_str(data).map_err(|_| Error::InvalidData)?;
         if !valid_hash(&entry.topic_sha256)
             || !playable(&entry.question)
-            || entry.after >= crate::game::round::MAX_QUESTIONS
+            || entry.after >= crate::game::MAX_QUESTIONS
             || !entry.valid_history()
             || !entry.failure_v1.valid()
         {

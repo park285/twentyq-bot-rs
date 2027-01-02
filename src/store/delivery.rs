@@ -1,21 +1,19 @@
 use std::collections::BTreeSet;
-use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use iris_client::{
-    Client, REPLY_ADMISSION_RETENTION, REPLY_AUTOMATIC_REPLAY_HORIZON, ReplyReceipt,
-};
+use iris_client::{Client, REPLY_ADMISSION_RETENTION, ReplyReceipt};
 use sqlitedb::Priority;
 use sqlitedb::rusqlite::{OptionalExtension, Row, Transaction, params};
 use uuid::Uuid;
 
-use super::{Error, Store, deadline, outbox};
+use super::{clock::deadline, connection::Store, error::Error, outbox};
 use crate::diagnostics::LOG;
 use outcome::ResultKind;
 use payload::{Prepared, Request};
 
 use workercontract::AttemptOutcome;
+mod attempt;
 mod outcome;
 mod payload;
 #[cfg(test)]
@@ -73,87 +71,8 @@ impl Candidate {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct DeliveryPolicy {
-    pub timeout: Duration,
-    pub lease: Duration,
-    pub finish_timeout: Duration,
-    pub horizon: Duration,
-    pub max_attempts: NonZeroU32,
-    pub retry_base: Duration,
-    pub retry_max: Duration,
-}
-
-impl DeliveryPolicy {
-    pub(crate) fn validate(self) -> Result<(), Error> {
-        if self.timeout.as_millis() == 0
-            || self.finish_timeout.as_millis() == 0
-            || self.timeout.saturating_add(self.finish_timeout) > self.lease
-            || self.lease >= self.horizon
-            || self.horizon > REPLY_AUTOMATIC_REPLAY_HORIZON
-            || self.retry_base.as_millis() == 0
-            || self.retry_base > self.retry_max
-            || self.retry_max >= self.horizon
-        {
-            return Err(Error::Time);
-        }
-        Ok(())
-    }
-
-    fn expiry_bounds(self, now: i64, key: i64) -> Result<[i64; 5], Error> {
-        let end = deadline(now, self.timeout)?;
-        Ok([
-            now,
-            end,
-            end.saturating_sub(deadline(0, self.horizon)?),
-            i64::from(self.max_attempts.get()),
-            key,
-        ])
-    }
-
-    fn backoff(self, attempt: u32) -> Duration {
-        self.retry_base
-            .saturating_mul(
-                1u32.checked_shl(attempt.saturating_sub(1))
-                    .unwrap_or(u32::MAX),
-            )
-            .min(self.retry_max)
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Delivery {
-    Advanced,
-    Accepted,
-    Retry,
-    Unknown,
-    Dead,
-    Conflict,
-    ManualReview,
-}
-
-struct Attempt {
-    admission: Option<outbox::Waiting>,
-    id: i64,
-    message_id: String,
-    phase: String,
-    ordinal: u32,
-    room: String,
-    request_id: String,
-    payload: String,
-    image: Option<bytes::Bytes>,
-    hash: String,
-    uncertain: bool,
-    superseded: bool,
-    number: u32,
-    generation: Option<u32>,
-    first: Option<i64>,
-    expires: i64,
-    cursor: u32,
-    token: String,
-    began: i64,
-    until: i64,
-}
+use attempt::Attempt;
+pub use attempt::{Delivery, DeliveryPolicy};
 
 impl Attempt {
     fn load(
@@ -660,7 +579,7 @@ impl Publisher {
         next: Sweep,
     ) -> Result<Step, Error> {
         let policy = self.policy;
-        let options = super::settlement(policy.finish_timeout)?;
+        let options = super::connection::settlement(policy.finish_timeout)?;
         let (delivery, admission, claimed) = self
             .store
             .write_with(options, move |tx, clock| {

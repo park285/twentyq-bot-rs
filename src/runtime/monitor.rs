@@ -1,5 +1,8 @@
+use super::Service;
+use super::error::Error;
 use super::ingress::{Reply, response};
-use super::{Error, Service, Store, Workers};
+use crate::store::Store;
+use crate::workers::Workers;
 use bytes::Bytes;
 use envutil::{Env, SecretString};
 use http::{Method, Request, StatusCode, header};

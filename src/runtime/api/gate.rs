@@ -8,8 +8,36 @@ use http::{HeaderMap, StatusCode};
 use ipnet::IpNet;
 use tokio::time::Instant;
 
-use super::{Fault, header};
-use crate::runtime::Error;
+use crate::runtime::error::Error;
+
+pub(super) struct Fault {
+    pub(super) status: StatusCode,
+    pub(super) code: &'static str,
+    pub(super) message: Option<&'static str>,
+}
+
+impl Fault {
+    pub(super) const fn new(status: StatusCode, code: &'static str, message: &'static str) -> Self {
+        Self {
+            status,
+            code,
+            message: Some(message),
+        }
+    }
+    pub(super) const fn plain(status: StatusCode, code: &'static str) -> Self {
+        Self {
+            status,
+            code,
+            message: None,
+        }
+    }
+}
+
+pub(super) fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let mut values = headers.get_all(name).iter();
+    let first = values.next()?.to_str().ok()?.trim();
+    (!first.is_empty() && values.next().is_none()).then_some(first)
+}
 
 struct Window {
     start: Instant,

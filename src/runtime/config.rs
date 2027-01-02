@@ -3,7 +3,7 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::Error;
+use super::error::Error;
 use crate::model::Timeout;
 use crate::workers::{self, Workers};
 use envutil::{Env, SecretString};

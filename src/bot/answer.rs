@@ -1,7 +1,8 @@
 use super::{Action, Bot, Error};
 use crate::category::Category;
 use crate::command::Question;
-use crate::decisions::{FailedJudgment, Outcome as Screened, PropertyTrace};
+use crate::decisions::failure::FailedJudgment;
+use crate::decisions::{Outcome as Screened, PropertyTrace};
 use crate::game::judgment::{PropertyEvidence, Resolved};
 use crate::game::round::{Change, Guess, Next, QuestionRecord, Round};
 use crate::game::{Scale, Verdict};
@@ -20,7 +21,7 @@ fn rejection(
     body: &str,
 ) -> Option<Plan> {
     if matches!(question, Question::Property(_))
-        && round.questions.len() >= crate::game::round::MAX_QUESTIONS
+        && round.questions.len() >= crate::game::MAX_QUESTIONS
     {
         return Some(Plan::reply(messages.fixed("error.round_limit")));
     }

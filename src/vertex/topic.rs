@@ -3,7 +3,13 @@ use llm::{ErrorKind, anthropic, openai};
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use serde_json::Value;
 
-use super::{Error, has_media_type, metrics, parse_output, stream, valid_component};
+use super::{
+    error::Error,
+    metrics,
+    output::{has_media_type, parse_output},
+    stream,
+};
+use crate::model::valid_component;
 
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,12 @@
 use rand::seq::{IndexedRandom, IteratorRandom};
+use std::collections::{BTreeMap, HashSet};
 
-use super::{BTreeMap, Catalog, Category, HashSet, Topic, TopicRequest, literal_key};
+use super::Catalog;
+use crate::{
+    category::Category,
+    command::TopicRequest,
+    game::{Topic, literal_key},
+};
 
 impl Category {
     pub(crate) const fn topic_label(self) -> &'static str {

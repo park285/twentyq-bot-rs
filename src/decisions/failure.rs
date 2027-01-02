@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Decisions, Error, MODEL, PropertyTrace, Thresholds};
+use super::{Decisions, error::Error, response::PropertyTrace, thresholds::Thresholds};
+use crate::model::DECISION_MODEL as MODEL;
 use crate::vertex;
 
 #[derive(Serialize, Deserialize)]

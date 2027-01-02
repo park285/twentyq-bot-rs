@@ -1,4 +1,4 @@
-use super::{Clock, Error, Store};
+use super::{clock::Clock, connection::Store, error::Error};
 use sqlitedb::rusqlite::Transaction;
 use sqlitedb::{Priority, WriteOptions};
 use std::sync::atomic::{AtomicBool, Ordering};

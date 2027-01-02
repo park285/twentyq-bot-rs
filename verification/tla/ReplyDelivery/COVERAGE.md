@@ -49,7 +49,7 @@
 `FallbackOnMismatch`와 `RefreshExpired`는 각각 불확실한 충돌과 기한 만료에 대체 발송을 추가해 `NoFallbackOnUnknown`을 깨뜨린다.
 재시도 시각과 안내의 선후 관계는 모델 밖이며 실제 SQLite와 시험 시계로 검증한다.
 
-`src/store/delivery/outcome.rs`에서 SDK 응답을 분류하고 `src/store/delivery.rs`에서 커서·대체 메시지·원본 상태를 함께 커밋한다.
+`src/store/delivery/attempt.rs`가 정한 발송 정책과 시도 기록을 바탕으로 `src/store/delivery/outcome.rs`에서 SDK 응답을 분류하고 `src/store/delivery.rs`에서 커서·대체 메시지·원본 상태를 함께 커밋한다.
 전송 후 `reply_settle.sql`이 토큰과 유효한 임대를 확인하지 못하면 전체 트랜잭션이 취소된다. 토큰 없이 정산할 때는 처리 시각이 됐고 유효한 임대가 없는 행의 종료·검토만 허용한다.
 `src/store/delivery/tests.rs`는 실제 SQLite에서 불확실한 결과, 대체 전송, 재발급, 기한, 재시도 지연과 이관된 커서를 대조한다.
 
@@ -95,7 +95,7 @@
 `Restore`는 전송 전 실패가 확인된 이력과 결과가 미확정인 이력을 각각 복원합니다.
 재발급 1세대의 미확정 이력은 최소 두 번의 시도가 있어야 합니다.
 `src/store/outbox.rs`의 `History`는 시도 횟수와 최초 시도 시각을 검사합니다.
-미정산 본문은 발송 경로와 점검 경로 모두 `Payload::verified`로 확인합니다.
+발송과 점검 경로 모두 `src/store/reply_payload.rs`의 `Payload::verified`로 미정산 본문을 확인합니다.
 
 | 불변식 | 검출하는 변경 |
 |---|---|

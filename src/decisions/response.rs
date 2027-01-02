@@ -1,11 +1,17 @@
 use std::collections::BTreeMap;
 
 use llm::gemini::decisions::BadRequest;
+use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Assessment, Error, Evaluation, GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved, Scale,
-    StatusCode, Thresholds, Usage, Verdict, Vote,
+    error::Error,
+    evaluation::{Assessment, Evaluation, Usage},
+    thresholds::Thresholds,
+};
+use crate::game::{
+    Scale, Verdict,
+    judgment::{GuessEvidence, PrimaryGuess, PropertyEvidence, Resolved, Vote},
 };
 
 const PROBABILITY_TOLERANCE: f64 = 1e-5;
@@ -78,11 +84,11 @@ pub struct PropertyTrace {
 impl PropertyTrace {
     pub(crate) fn validate(&self, observed: Option<Scale>) -> Result<(), Error> {
         let limits = Thresholds::new(self.scope_min, self.answer_min, 1.0, 1.0)?;
-        if self.model != super::MODEL
+        if self.model != crate::model::DECISION_MODEL
             || self
                 .review_model
                 .as_deref()
-                .is_some_and(|model| !crate::vertex::valid_model_name(model))
+                .is_some_and(|model| !crate::model::valid_model_name(model))
         {
             return Err(Error::InvalidInput);
         }
@@ -110,7 +116,7 @@ impl Validated {
         review_model: Option<&str>,
     ) -> PropertyTrace {
         PropertyTrace {
-            model: super::MODEL.to_owned(),
+            model: crate::model::DECISION_MODEL.to_owned(),
             scope_min: thresholds.scope,
             answer_min: thresholds.answer,
             answers: self.0.answers,

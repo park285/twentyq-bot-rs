@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::judgment::{PrimaryGuess, ReviewedGuess};
-use super::{Exchange, Scale, Topic, Verdict, equality_key};
+use super::{Exchange, MAX_QUESTIONS, Scale, Topic, Verdict, equality_key};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,7 +63,7 @@ pub enum VoteResult {
 pub struct QuestionRecord {
     pub question: String,
     pub answer: Scale,
-    pub trace: Option<crate::decisions::PropertyTrace>,
+    pub trace: Option<crate::decisions::response::PropertyTrace>,
     pub chain: bool,
     pub user: Option<String>,
 }
@@ -128,7 +128,6 @@ pub struct Hint {
     pub meta: Option<HintMeta>,
 }
 
-pub const MAX_QUESTIONS: usize = 40;
 pub const MAX_WRONG_SHOWN: usize = 10;
 
 #[derive(Default)]

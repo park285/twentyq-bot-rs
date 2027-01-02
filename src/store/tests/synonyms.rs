@@ -1,6 +1,7 @@
 use super::*;
 use crate::game::literal_key;
 use crate::store::api::{Registration, Write};
+use sqlitedb::Priority;
 use std::assert_matches;
 
 fn register(name: &str, aliases: &[&str]) -> Write {

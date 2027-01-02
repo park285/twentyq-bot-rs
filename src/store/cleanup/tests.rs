@@ -6,6 +6,28 @@ use time::format_description::well_known::Rfc3339;
 const NOW: i64 = 1_800_000_000_000;
 
 #[tokio::test]
+async fn runtime_cleanup_shares_one_transaction_budget_across_tables() {
+    let (_dir, store) = setup().await;
+    store.write(Priority::Normal, |tx, _| {
+        tx.execute_batch(
+            "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<499)
+             INSERT INTO iris_nonce(scope,nonce_key,expires_at,created_at) SELECT 'twentyq','nonce-'||n,1,1 FROM seq;
+             WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<500)
+             INSERT INTO iris_webhook_inbox(scope,message_id,ordering_key,payload,status,available_at,created_at,updated_at,terminal_at)
+             SELECT 'twentyq',format('sha256:%064x',n),format('sha256:%064x',n),'{}','completed',0,0,0,1 FROM seq;"
+        )?;
+        let queue = VecDeque::from([include_str!("../queries/expire/iris_nonce.sql"), include_str!("../queries/expire/inbox_completed.sql")]);
+        let (deleted, pending) = purge_round(tx, queue, NOW, MAX_PER_TICK)?;
+        assert_eq!(deleted, 500);
+        assert_eq!(tx.query_one("SELECT COUNT(*) FROM iris_webhook_inbox", [], |r| r.get::<_, i64>(0))?, 499);
+        assert_eq!(pending.len(), 1);
+        Ok(())
+    }).await.unwrap();
+    store.clock.millis.store(NOW, Ordering::Relaxed);
+    assert_eq!(store.cleanup().await.unwrap().deleted, 499);
+}
+
+#[tokio::test]
 async fn bounded_cleanup_yields_to_all_tables_and_preserves_unsent_work() {
     let (_temp, store) = setup().await;
     store.clock.millis.store(NOW, Ordering::Relaxed);

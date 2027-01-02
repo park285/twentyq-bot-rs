@@ -1,8 +1,8 @@
 use iris_client::webhook;
 use sqlitedb::Priority;
 
-use super::queue::{Settlement, Source};
-use super::{Claim, Error, Store};
+use super::queue::{Claim, Settlement, Source};
+use super::{connection::Store, error::Error};
 use crate::scope::{Scope, token};
 use crate::turn::Turn;
 

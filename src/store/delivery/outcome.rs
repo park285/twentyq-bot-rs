@@ -1,9 +1,9 @@
 use iris_client::{self as sdk, ReplyConflict, ReplyReceipt};
 use std::time::Duration;
 
-use super::{Attempt, Delivery, DeliveryPolicy};
+use super::attempt::{Attempt, Delivery, DeliveryPolicy};
 use crate::store::outbox::request_id;
-use crate::store::{Error, deadline};
+use crate::store::{clock::deadline, error::Error};
 
 pub(super) enum ResultKind {
     Accepted { receipt: String, more: bool },
@@ -145,15 +145,15 @@ impl Attempt {
         now: i64,
         available: i64,
         policy: DeliveryPolicy,
-    ) -> Result<Option<super::outbox::Window>, Error> {
+    ) -> Result<Option<crate::store::outbox::Window>, Error> {
         let expires = self.cutoff(policy)?;
-        Ok(
-            (deadline(available, policy.timeout)? < expires).then_some(super::outbox::Window {
+        Ok((deadline(available, policy.timeout)? < expires).then_some(
+            crate::store::outbox::Window {
                 now,
                 available,
                 expires,
-            }),
-        )
+            },
+        ))
     }
 
     fn can_retry(&self, next: i64, policy: DeliveryPolicy) -> Result<bool, Error> {
@@ -177,7 +177,7 @@ pub(super) struct Settlement {
     pub available: i64,
     pub receipt: Option<String>,
     pub reason: Option<&'static str>,
-    pub fallback: Option<super::outbox::Window>,
+    pub fallback: Option<crate::store::outbox::Window>,
 }
 
 impl Settlement {

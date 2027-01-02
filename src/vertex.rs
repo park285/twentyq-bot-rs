@@ -11,16 +11,20 @@ use crate::category::Category;
 use crate::command::{Question, TopicRequest};
 use crate::game::round::{HintStage, Round};
 use crate::game::{Exchange, PlaceKind, Scale, Topic, equality_key};
-use crate::model::Timeout;
+use crate::model::{Timeout, valid_component, valid_model_name};
 use crate::topics;
 
 mod auth;
+mod error;
 mod metrics;
+mod output;
 mod review;
 mod stream;
 #[cfg(test)]
 mod tests;
 mod topic;
+pub use error::Error;
+use output::{has_media_type, parse_output};
 
 const DEFAULT_MODEL: &str = "gemini-helium";
 const MAX_HINT_CHARS: usize = 120;
@@ -31,44 +35,6 @@ const NARROWED_HINTS: usize = 3;
 pub(crate) struct HintPlan {
     pub questions: Vec<String>,
     pub stage: HintStage,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("invalid generation configuration")]
-    Config,
-    #[error("Vertex authentication failed")]
-    Auth,
-    #[error("Vertex credentials file rejected: {}", auth::reason(.0))]
-    Credentials(#[source] envutil::ReadError),
-    #[error("generation request failed")]
-    Transport,
-    #[error("generation deadline elapsed")]
-    Timeout,
-    #[error("generation returned HTTP {0}")]
-    Http(reqwest::StatusCode),
-    #[error("incomplete or invalid generation response")]
-    InvalidStream,
-    #[error("generation was blocked by the provider policy")]
-    Blocked,
-    #[error("generation stopped at the output token limit")]
-    Truncated,
-    #[error("generation response exceeds the bound")]
-    TooLarge,
-    #[error("generation output did not meet the task contract")]
-    InvalidOutput,
-    #[error("topic selection exhausted")]
-    Exhausted,
-}
-
-impl From<reqwest::Error> for Error {
-    fn from(err: reqwest::Error) -> Self {
-        if err.is_timeout() {
-            Self::Timeout
-        } else {
-            Self::Transport
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -177,18 +143,6 @@ impl Backend {
             }
         }
     }
-}
-
-fn valid_component(value: &str) -> bool {
-    !value.is_empty()
-        && !matches!(value, "." | "..")
-        && value
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-}
-
-pub(crate) fn valid_model_name(model: &str) -> bool {
-    valid_component(model) && model.starts_with("gemini-") && !model.starts_with("gemini-decision-")
 }
 
 fn model_name(env: &Env, field: &str) -> Result<String, Error> {
@@ -492,37 +446,6 @@ impl Vertex {
     }
 }
 
-fn has_media_type(response: &reqwest::Response, expected: &str) -> bool {
-    response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case(expected))
-}
-
-fn parse_output(raw: &str, system: &str) -> Result<Value, Error> {
-    let value = jsonv::from_str::<Value>(raw).map_err(|_| Error::InvalidOutput)?;
-    if !safe_output(&value, system) {
-        return Err(Error::InvalidOutput);
-    }
-    Ok(value)
-}
-
-fn safe_output(value: &Value, system: &str) -> bool {
-    match value {
-        Value::String(s) => {
-            !crate::guard::leaks(s)
-                && !system
-                    .lines()
-                    .any(|line| !line.is_empty() && s.contains(line))
-        }
-        Value::Array(items) => items.iter().all(|v| safe_output(v, system)),
-        Value::Object(map) => map.values().all(|v| safe_output(v, system)),
-        _ => true,
-    }
-}
-
 fn positive_score(history: &[Exchange<'_>]) -> usize {
     history
         .iter()
@@ -551,7 +474,7 @@ fn is_stalled(history: &[Exchange<'_>]) -> bool {
 }
 
 pub(crate) fn hint_stage(history: &[Exchange<'_>], wrong_guesses: &[String]) -> HintStage {
-    if history.len() == crate::game::round::MAX_QUESTIONS {
+    if history.len() == crate::game::MAX_QUESTIONS {
         HintStage::Exhausted
     } else if is_narrowed(history, wrong_guesses) {
         HintStage::Narrowed

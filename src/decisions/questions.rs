@@ -2,11 +2,13 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::{Error, MODEL};
+use super::error::Error;
 use crate::category::Category;
 use crate::game::{Exchange, PlaceKind, Topic};
+use crate::model::DECISION_MODEL as MODEL;
 use crate::model::PropertyPrompt;
 
+pub(super) const MAX_REQUEST: usize = 240 * 1024;
 pub const MAX_HINT_BATCH: usize = 4;
 
 macro_rules! property_scope_body {
@@ -181,7 +183,7 @@ impl Batch {
             };
             let batch = Self::encode(&input, property_choices(instructions))?;
             let size = encoded_size(&batch)?;
-            Ok((size <= super::MAX_REQUEST).then_some(batch))
+            Ok((size <= MAX_REQUEST).then_some(batch))
         };
         Self::fit_history(recent.len(), encode)
     }
@@ -224,7 +226,7 @@ impl Batch {
             };
             let batch = Self::encode(&input, questions.clone())?;
             let size = encoded_size(&batch)?;
-            Ok((size <= super::MAX_REQUEST).then_some(batch))
+            Ok((size <= MAX_REQUEST).then_some(batch))
         };
         Self::fit_history(recent.len(), encode)
     }
@@ -294,7 +296,7 @@ fn encoded_size(value: &impl Serialize) -> Result<usize, Error> {
 
 fn nonempty(text: &str) -> Result<&str, Error> {
     let value = text.trim();
-    if value.is_empty() || value.len() > super::MAX_REQUEST {
+    if value.is_empty() || value.len() > MAX_REQUEST {
         Err(Error::InvalidInput)
     } else if crate::guard::blocks(value) {
         Err(Error::Blocked)
@@ -304,9 +306,7 @@ fn nonempty(text: &str) -> Result<&str, Error> {
 }
 
 fn recent_history<'a>(history: &'a [Exchange<'a>]) -> Vec<Exchange<'a>> {
-    history[history
-        .len()
-        .saturating_sub(crate::game::round::MAX_QUESTIONS)..]
+    history[history.len().saturating_sub(crate::game::MAX_QUESTIONS)..]
         .iter()
         .filter(|x| !x.question.trim().is_empty() && !crate::guard::blocks(x.question))
         .copied()

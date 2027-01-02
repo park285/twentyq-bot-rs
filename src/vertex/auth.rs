@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use envutil::{FileAccess, ReadError, read_protected};
+use envutil::{FileAccess, read_protected};
 use google_cloud_auth::credentials::{
     Credentials, external_account, external_account_authorized_user, impersonated, service_account,
     user_account,
 };
 use serde_json::Value;
 
-use super::Error;
+use super::error::Error;
 
 const MAX_BYTES: u64 = 64 * 1024;
 const SCOPES: [&str; 1] = ["https://www.googleapis.com/auth/cloud-platform"];
@@ -19,13 +19,6 @@ fn read(path: &Path) -> Result<Value, Error> {
     let data =
         read_protected(path, MAX_BYTES, FileAccess::OwnerOnly).map_err(Error::Credentials)?;
     jsonv::from_bytes(&data).map_err(|_| Error::Auth)
-}
-
-pub(super) fn reason(error: &ReadError) -> String {
-    match error {
-        ReadError::Io { source, .. } => format!("{error}: {source}"),
-        _ => error.to_string(),
-    }
 }
 
 pub(super) fn credentials(path: &Path) -> Result<Credentials, Error> {

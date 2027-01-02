@@ -765,10 +765,9 @@ async fn review_bot_configured(
     store: &Arc<Store>,
     capture: bool,
     limits: crate::decisions::Thresholds,
-    failure: Option<&crate::decisions::FailedJudgment>,
+    failure: Option<&crate::decisions::failure::FailedJudgment>,
 ) -> (Bot, TcpListener, TcpListener) {
-    use crate::decisions::FailedJudgment;
-    use crate::decisions::tests::Cause;
+    use crate::decisions::failure::{Cause, FailedJudgment};
     let (review_model, missing_credentials) = match failure {
         Some(FailedJudgment::Review { cause, trace }) => (
             trace.review_model.as_deref(),
