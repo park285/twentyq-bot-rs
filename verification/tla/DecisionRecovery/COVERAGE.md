@@ -128,6 +128,8 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 
 `src/game/property_scale.txt` 4행의 관점이 없는 주관적 질문 기본 문구에서 특정 연령·성별 가정을 제거하고 일반적인 한국어 화자의 상식적 관점으로 정리했습니다. 1차 판정과 2차 심사가 같은 `src/game/property_scale.txt`를 공유하는 계약과 선택지 키, 하한, `Reserve`·`Invoke`·`ReviewLease`·`ReviewInvoke`·`Settle` 전이는 바뀌지 않습니다. `src/runtime/tests/review_e2e.rs`에서 1차·2차 본문 공유를 확인하며, 자연어 문구의 의미 판단은 상태 모델 범위 밖입니다.
 
+`src/decisions/questions.rs`에서 개념·표현의 40개 부분 문자열 분기를 제거해 1차 단건·힌트 배치와 2차 심사가 모두 같은 `src/game/relation_rules.txt`를 상시 공유하도록 맞췄고, `src/game/relation_rules.txt`에서 `src/game/property_scale.txt`와 중복되는 문장을 덜어내고 사자성어·속담 소재 등장의 긍정 규칙을 명시했습니다. 선택지 키, 하한, `Reserve`·`Invoke`·`ReviewLease`·`ReviewInvoke`·`Settle` 전이와 횟수 보장은 바뀌지 않습니다. 단건·힌트 배치 지침 일치는 `src/decisions/tests.rs`에서 검증합니다.
+
 ## 옛 대기열 제거
 
 `game_pending_messages`를 처리하던 작업자와 이전 형식의 변환 코드를 지웠습니다. `src/bot.rs`와 `src/bot/answer.rs`는 수신함 요청만 처리하며 요청 하나에서 질문 하나만 판정합니다. `Claim`, `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. 이전 형식의 요청이 끝나지 않은 DB는 `src/store/queries/unconverted.sql`로 기동 전에 거절합니다. 만료 정리와 복구 간격은 `webhook_inbox` 설정에서 읽습니다. 기준 커밋 `a744a5e` 위의 작업본에서 정상 설정 3개와 반례 44개를 대조했습니다.
