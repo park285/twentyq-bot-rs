@@ -1479,7 +1479,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "answer_scope": "물에 삶아 썰어 낸 고기를 가리킵니다. 쌈을 곁들여야 하는 음식은 아닙니다.",
+        "answer_scope": "물에 삶아 썰어 낸 고기를 가리킵니다.",
         "subcategory": "요리·간식·음료"
       }
     },
@@ -6045,7 +6045,7 @@
         "source": "twentyq_curated",
         "category": "음식",
         "quality": "generic_common_topic",
-        "answer_scope": "콩과 식물의 씨앗인 두류 식재료입니다. 과일이 아닙니다.",
+        "answer_scope": "콩과 식물의 씨앗인 두류 식재료입니다.",
         "subcategory": "식재료"
       }
     },
