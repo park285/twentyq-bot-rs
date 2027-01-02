@@ -1,6 +1,3 @@
-[workspace]
-members = ["crates/iris-shared-llm"]
-
 [package]
 name = "twentyq-bot"
 version = "0.1.0"
@@ -29,9 +26,9 @@ ipnet = "2.12.3"
 iris-h3 = { package = "iris-shared-h3", version = "0.4.1" }
 google-cloud-auth = { version = "1.20.0", default-features = false, features = ["default-rustls-provider"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
-iris-client = { package = "iris-client-rs", git = "https://github.com/park285/iris-client-rs.git", rev = "399cf4974c84525d0da5912206d6c1a6b65d64ff" }
+iris-client = { package = "iris-client-rs", version = "0.5.0" }
 jsonv = { package = "iris-shared-jsonv", version = "0.2.2" }
-llm = { package = "iris-shared-llm", version = "=0.1.0", path = "crates/iris-shared-llm" }
+llm = { package = "iris-shared-llm", version = "0.1.0" }
 percent-encoding = "2.3.2"
 rand = "0.10.5"
 reqwest = { version = "0.13.6", default-features = false, features = ["rustls"] }
