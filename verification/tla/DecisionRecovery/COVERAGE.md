@@ -126,6 +126,8 @@ SQLite가 정산 도중 읽기를 중단하면 개별 게임의 실패로 확정
 
 `src/vertex.rs`에 있던 힌트 단계 판정(`hint_stage`)을 기존 동작 그대로 `src/game/round.rs`로 옮기고 `src/bot.rs`와 `src/vertex.rs`가 이를 호출하도록 정리했습니다. `Reserve`, 단일 생성 호출, `check_review_lease`, 단일 `Invoke`, 최대 1회 `ReviewInvoke`, `Settle`의 순서·횟수·임대 조건과 정산 경계는 바뀌지 않습니다. 6·7문항, 21·22문항, 4·5점, 7·8점 경계와 수렴·정체·소진 중첩은 `src/game/round/tests.rs`에서 검증합니다.
 
+`src/game/property_scale.txt` 4행의 관점이 없는 주관적 질문 기본 문구에서 특정 연령·성별 가정을 제거하고 일반적인 한국어 화자의 상식적 관점으로 정리했습니다. 1차 판정과 2차 심사가 같은 `src/game/property_scale.txt`를 공유하는 계약과 선택지 키, 하한, `Reserve`·`Invoke`·`ReviewLease`·`ReviewInvoke`·`Settle` 전이는 바뀌지 않습니다. `src/runtime/tests/review_e2e.rs`에서 1차·2차 본문 공유를 확인하며, 자연어 문구의 의미 판단은 상태 모델 범위 밖입니다.
+
 ## 옛 대기열 제거
 
 `game_pending_messages`를 처리하던 작업자와 이전 형식의 변환 코드를 지웠습니다. `src/bot.rs`와 `src/bot/answer.rs`는 수신함 요청만 처리하며 요청 하나에서 질문 하나만 판정합니다. `Claim`, `Reserve`, `Invoke`, `ReviewLease`, `ReviewInvoke`, `Settle`의 조건과 횟수는 같습니다. 이전 형식의 요청이 끝나지 않은 DB는 `src/store/queries/unconverted.sql`로 기동 전에 거절합니다. 만료 정리와 복구 간격은 `webhook_inbox` 설정에서 읽습니다. 기준 커밋 `a744a5e` 위의 작업본에서 정상 설정 3개와 반례 44개를 대조했습니다.
