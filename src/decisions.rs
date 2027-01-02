@@ -18,7 +18,7 @@ mod evaluation;
 pub(crate) mod failure;
 mod metrics;
 mod questions;
-pub(crate) mod response;
+mod response;
 mod thresholds;
 pub(crate) use response::PropertyTrace;
 

@@ -49,6 +49,15 @@ pub enum Error {
     WalRecoveryRequired,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    CommitUnknown,
+    Fenced,
+    Stale,
+    Contention,
+    Other,
+}
+
 impl Error {
     pub(super) fn stored(source: rusqlite::Error) -> Self {
         match source {
@@ -68,41 +77,56 @@ impl Error {
         )))
     }
 
-    pub(crate) fn commit_unknown(&self) -> bool {
+    fn class(&self) -> Class {
         match self {
-            Self::Shared(err) => err.commit_unknown(),
-            Self::CommitUnknown(_) => true,
-            _ => false,
+            Self::Shared(error) => error.class(),
+            Self::CommitUnknown(_) => Class::CommitUnknown,
+            Self::Fenced => Class::Fenced,
+            Self::Stale => Class::Stale,
+            Self::Expired | Self::Database(sqlitedb::Error::Deadline) => Class::Contention,
+            Self::Sql(source) | Self::Database(sqlitedb::Error::Sqlite { source, .. })
+                if busy(source) =>
+            {
+                Class::Contention
+            }
+            Self::Close { .. }
+            | Self::MissingOrigin
+            | Self::Inspect(_)
+            | Self::Unconverted
+            | Self::NotEmpty
+            | Self::InvalidPath
+            | Self::Time
+            | Self::Database(_)
+            | Self::Sql(_)
+            | Self::CompletionConflict
+            | Self::InvalidData
+            | Self::Identity
+            | Self::WalRecoveryRequired => Class::Other,
         }
+    }
+
+    pub(crate) fn commit_unknown(&self) -> bool {
+        self.class() == Class::CommitUnknown
     }
 
     pub(crate) fn is_fenced(&self) -> bool {
-        match self {
-            Self::Shared(err) => err.is_fenced(),
-            Self::Fenced => true,
-            _ => false,
-        }
+        self.class() == Class::Fenced
     }
 
     pub(crate) fn is_fenced_or_stale(&self) -> bool {
-        match self {
-            Self::Shared(err) => err.is_fenced_or_stale(),
-            Self::Fenced | Self::Stale => true,
-            _ => false,
-        }
+        matches!(self.class(), Class::Fenced | Class::Stale)
     }
 
     pub(crate) fn is_contention(&self) -> bool {
-        match self {
-            Self::Shared(err) => err.is_contention(),
-            Self::Expired | Self::Database(sqlitedb::Error::Deadline) => true,
-            Self::Sql(source) | Self::Database(sqlitedb::Error::Sqlite { source, .. }) => matches!(
-                source.sqlite_error_code(),
-                Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
-            ),
-            _ => false,
-        }
+        self.class() == Class::Contention
     }
+}
+
+fn busy(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+    )
 }
 
 impl From<WriteError<Self>> for Error {

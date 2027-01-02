@@ -71,11 +71,11 @@ pub(super) const MIGRATIONS: &[Migration] = &[
     ),
 ];
 
-pub(super) const CONVERTED_SCHEMA: i64 = 16;
+const CONVERTED_SCHEMA: i64 = 16;
 
 pub(super) const EMPTY: &str = include_str!("queries/empty.sql");
 
-pub(super) const READ_ORIGIN: &str = include_str!("queries/read_origin.sql");
+const READ_ORIGIN: &str = include_str!("queries/read_origin.sql");
 
 pub(super) const RECORD_ORIGIN: &str = include_str!("queries/record_origin.sql");
 
